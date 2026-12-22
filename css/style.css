@@ -1113,3 +1113,82 @@ body {
   }
   .prog-fill, .energy-bar div { transition: width .4s ease !important; }
 }
+
+/* ============================================================
+   v6 — АНИМЕ-ИНФУЗИЯ: лепестки сакуры, энергия, аура
+  Аддитивный слой поверх v3–v5: превращает нейтральный тёмный
+   HUD в аниме-атмосферу. Ничего не ломает — только добавляет.
+   ============================================================ */
+
+/* --- более сочная энергия фракции: двухслойное свечение --- */
+:root {
+  --glow:
+    0 0 10px color-mix(in srgb, var(--fc) 55%, transparent),
+    0 0 28px color-mix(in srgb, var(--fc) 25%, transparent);
+}
+
+/* --- Падающие лепестки/энергия: два параллакс-слоя позади контента.
+       З-index:-1 => над фоном, но под #app; pointer-events:none. --- */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+body::before {
+  background-image:
+    radial-gradient(ellipse 4px 8px at 12% 18%, color-mix(in srgb, var(--fc) 60%, transparent), transparent 68%),
+    radial-gradient(ellipse 3px 6px at 40% 55%, color-mix(in srgb, var(--fc2) 48%, transparent), transparent 68%),
+    radial-gradient(ellipse 5px 9px at 68% 26%, color-mix(in srgb, var(--fc) 48%, transparent), transparent 68%),
+    radial-gradient(ellipse 3px 7px at 24% 80%, color-mix(in srgb, var(--fc2) 52%, transparent), transparent 68%),
+    radial-gradient(ellipse 4px 8px at 58% 90%, color-mix(in srgb, var(--fc) 42%, transparent), transparent 68%),
+    radial-gradient(ellipse 3px 6px at 88% 58%, color-mix(in srgb, var(--fc2) 44%, transparent), transparent 68%);
+  background-size: 320px 320px;
+  opacity: .45;
+  animation: petalFallA 22s linear infinite;
+}
+body::after {
+  background-image:
+    radial-gradient(ellipse 3px 6px at 20% 32%, color-mix(in srgb, var(--fc2) 42%, transparent), transparent 70%),
+    radial-gradient(ellipse 4px 7px at 52% 66%, color-mix(in srgb, var(--fc) 40%, transparent), transparent 70%),
+    radial-gradient(ellipse 3px 5px at 80% 42%, color-mix(in srgb, var(--fc2) 46%, transparent), transparent 70%),
+    radial-gradient(ellipse 4px 6px at 36% 92%, color-mix(in srgb, var(--fc) 36%, transparent), transparent 70%),
+    radial-gradient(ellipse 3px 6px at 64% 12%, color-mix(in srgb, var(--fc2) 40%, transparent), transparent 70%),
+    radial-gradient(ellipse 3px 5px at 8% 70%, color-mix(in srgb, var(--fc) 38%, transparent), transparent 70%);
+  background-size: 240px 240px;
+  opacity: .3;
+  animation: petalFallB 34s linear infinite;
+}
+@keyframes petalFallA {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to   { background-position: -24px 320px, 28px 320px, -16px 320px, 20px 320px, -32px 320px, 12px 320px; }
+}
+@keyframes petalFallB {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to   { background-position: 22px 240px, -26px 240px, 14px 240px, -18px 240px, 30px 240px, -12px 240px; }
+}
+
+/* --- Аниме-аура: экран выбора рас (лицо темы) --- */
+.game-title {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--fc) 45%, transparent));
+}
+.ob-logo {
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--fc) 55%, transparent));
+}
+.fc-emblem {
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .5)) drop-shadow(0 0 12px color-mix(in srgb, var(--fc) 55%, transparent));
+}
+.faction-card.picked .fc-emblem {
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .5)) drop-shadow(0 0 20px color-mix(in srgb, var(--fc) 80%, transparent));
+}
+
+/* --- Энергия активного навигационного таба --- */
+.tabbar button.act {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--fc) 65%, transparent);
+}
+.tabbar button.act::before {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fc) 80%, transparent);
+}
