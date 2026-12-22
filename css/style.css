@@ -1045,3 +1045,71 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .lb-list .lb-row { margin-bottom: 6px; }
 .lb-row.top2 { border-color: #94a3b8; }
 .lb-row.top3 { border-color: #b45309; }
+
+/* ============================================================
+   v5 — ПОЛИРОВКА: глубина, типографика, доступность
+  Аддитивный слой поверх v3/v4: не меняет разметку и логику,
+   только доводит атмосферу, читаемость цифр и отклик.
+   ============================================================ */
+
+/* --- Атмосферный фон: вторая подсветка снизу-справа для глубины --- */
+body {
+  background:
+    radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--fc) 10%, transparent), transparent 60%),
+    radial-gradient(900px 650px at 108% 112%, color-mix(in srgb, var(--fc2) 8%, transparent), transparent 55%),
+    var(--bg);
+}
+
+/* --- «Стеклянная» кромка: свет ловит верхний край тёмных панелей --- */
+.panel, .modal {
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* --- Табличные цифры: колонки не прыгают при обновлении --- */
+.ri-val, .tb-gold, .cap-stat b, .ah-card b, .uc-have, .prog span,
+.bc-lvl, .gen-lvl-row, .gm-stat b, .op-cell b, .lb-pos, .rd-row b,
+.tm-stepper b, .frm-stepper b, .frm-have, .gc-lvl, .ur-cost, .bc-cost,
+.uc-cost, .bm-cost, .mc-gen {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Тонкие скроллбары у вертикальных прокручиваемых списков --- */
+.bm-modal, .frm-modal, .gm-modal, .rd-modal, .gen-modal,
+.chat-box, .tgt-list, .obj-panel {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.bm-modal::-webkit-scrollbar, .frm-modal::-webkit-scrollbar, .gm-modal::-webkit-scrollbar,
+.rd-modal::-webkit-scrollbar, .gen-modal::-webkit-scrollbar,
+.chat-box::-webkit-scrollbar, .tgt-list::-webkit-scrollbar, .obj-panel::-webkit-scrollbar { width: 5px; }
+.bm-modal::-webkit-scrollbar-track, .frm-modal::-webkit-scrollbar-track, .gm-modal::-webkit-scrollbar-track,
+.rd-modal::-webkit-scrollbar-track, .gen-modal::-webkit-scrollbar-track,
+.chat-box::-webkit-scrollbar-track, .tgt-list::-webkit-scrollbar-track, .obj-panel::-webkit-scrollbar-track { background: transparent; }
+.bm-modal::-webkit-scrollbar-thumb, .frm-modal::-webkit-scrollbar-thumb, .gm-modal::-webkit-scrollbar-thumb,
+.rd-modal::-webkit-scrollbar-thumb, .gen-modal::-webkit-scrollbar-thumb,
+.chat-box::-webkit-scrollbar-thumb, .tgt-list::-webkit-scrollbar-thumb, .obj-panel::-webkit-scrollbar-thumb {
+  background: var(--line); border-radius: 99px;
+}
+.bm-modal::-webkit-scrollbar-thumb:hover, .chat-box::-webkit-scrollbar-thumb:hover,
+.tgt-list::-webkit-scrollbar-thumb:hover, .obj-panel::-webkit-scrollbar-thumb:hover { background: var(--fc); }
+
+/* --- Видимый фокус (клавиатура / переключатели) --- */
+:focus-visible {
+  outline: 2px solid var(--fc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.btn:focus-visible, .tabbar button:focus-visible, .chip:focus-visible {
+  outline-offset: 3px;
+}
+
+/* --- Уважение к prefers-reduced-motion: гасим декор, оставляем прогресс --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .prog-fill, .energy-bar div { transition: width .4s ease !important; }
+}
