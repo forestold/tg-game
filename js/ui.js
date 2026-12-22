@@ -1,0 +1,1586 @@
+/* ui.js v3 — полная визуальная переработка: Anime Fantasy Strategy MMO.
+   Экраны: Дом, Замок, Армия, Мир, Социум + под-экраны (Генералы, Наука).
+   Дизайн-система: css/style.css, фракционные темы через data-f на #app. */
+
+let S = null;            // текущее состояние
+let screen = "home";     // home | castle | army | world | social | generals | research
+let prevScreen = null;   // для кнопки «назад» на под-экранах
+
+/* ---- состояние карты ---- */
+let worldView = { x: 0, y: 0, s: 1 };
+let mapFilter = "all";
+let selectedObj = null;
+let mapInteracting = false;
+
+/* ---- состояние экранов ---- */
+let armyTab = "all";
+let castleTab = "city";
+let socialTab = "ally";
+let formation = null;    // { targetId, action, sel:{uid:n}, gi }
+let selBuilding = null;  // id здания в модалке
+let selGeneral = null;   // индекс генерала в модалке
+let showResDetail = false;
+let trainModal = null;   // { uid, n }
+
+/* ---------- Утилиты ---------- */
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+
+function fmtTime(ms) {
+  if (ms <= 0) return "готово";
+  const s = Math.ceil(ms / 1000);
+  if (s < 60) return `${s}с`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}м ${s % 60}с`;
+  return `${Math.floor(m / 60)}ч ${m % 60}м`;
+}
+
+function toast(msg, ms = 2600) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add("show"), 10);
+  setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, ms);
+}
+
+function confirmBox(text, onYes) {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-wrap";
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-text">${text}</div>
+      <div class="modal-btns">
+        <button class="btn ghost" data-x="no">Отмена</button>
+        <button class="btn danger" data-x="yes">Подтвердить</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.addEventListener("click", (e) => {
+    const x = e.target.dataset.x;
+    if (x === "yes") { wrap.remove(); onYes(); }
+    if (x === "no" || e.target === wrap) wrap.remove();
+  });
+}
+
+function resLine(cost) {
+  return Object.entries(cost).map(([r, v]) =>
+    `<span class="${(S.res[r] || 0) >= v ? "ok" : "bad"}">${RES_ICON[r] || ""}${Math.ceil(v)}</span>`).join(" ");
+}
+
+function progressHTML(item, now) {
+  const total = item.endTime - item.startTime;
+  const done = Math.min(1, (now - item.startTime) / total);
+  const pct = Math.round(done * 100);
+  const left = Math.max(0, item.endTime - now);
+  return `<div class="prog"><div class="prog-fill" style="width:${pct}%"></div><span>${pct}% · ${fmtTime(left)}</span></div>`;
+}
+
+function closeModal() {
+  formation = null; selBuilding = null; selGeneral = null;
+  showResDetail = false; trainModal = null;
+  render();
+}
+
+/* ---------- Онбординг ---------- */
+
+function showOnboarding() {
+  const app = $("#app");
+  const saved = load();
+  if (saved) {
+    S = saved;
+    const off = offlineProgress(S);
+    if (off.done.length) setTimeout(() => toast(off.done.join(" · ")), 600);
+    screen = "home";
+    render();
+    return;
+  }
+
+  let picked = null;
+  function draw() {
+    app.innerHTML = `
+      <div class="onboard">
+        <div class="ob-title">
+          <div class="ob-logo">⚔️</div>
+          <h1 class="game-title">КОРОЛЕВСТВА</h1>
+          <p class="onboard-sub">Пять рас. Пять судеб. Выбери свой народ.</p>
+        </div>
+        <div class="faction-grid">
+          ${FACTIONS.map(f => `
+            <div class="faction-card ${picked === f.id ? "picked" : ""}" data-f="${f.id}" style="--fc:${f.color};--fc2:${f.color2}">
+              <div class="fc-emblem">${emblemSVG(f.id)}</div>
+              <div class="fc-portraits">
+                <div class="fc-portrait">${portraitSVG(f.id, "m")}</div>
+                <div class="fc-portrait">${portraitSVG(f.id, "f")}</div>
+              </div>
+              <h2>${f.name}</h2>
+              <div class="fc-title">${f.title}</div>
+              <div class="fc-race">Раса: ${f.race} · Столица: ${f.capital}</div>
+              <p class="fc-lore">${f.lore}</p>
+              <div class="fc-energy">${f.energyIcon} ${f.energyName}</div>
+              <div class="fc-bonus">✔ ${f.bonusText}</div>
+              <div class="fc-penalty">✘ ${f.penaltyText}</div>
+            </div>`).join("")}
+        </div>
+        <div class="ob-start">
+          <input id="nick" maxlength="16" placeholder="Твоё имя">
+          <button class="btn primary big" id="ob-go" ${picked ? "" : "disabled"}>Начать путь</button>
+        </div>
+      </div>`;
+    app.addEventListener("click", (e) => {
+      const card = e.target.closest(".faction-card");
+      if (card) {
+        picked = card.dataset.f;
+        $$(".faction-card").forEach(c => c.classList.toggle("picked", c === card));
+        $("#ob-go").disabled = false;
+      }
+    });
+    $("#ob-go").onclick = () => {
+      const nick = ($("#nick").value.trim() || "Владыка").slice(0, 16);
+      S = newState(nick, picked);
+      save(S);
+      toast(`Добро пожаловать, ${nick}! Ваш народ — ${factionById(picked).name}.`);
+      screen = "home";
+      render();
+    };
+  }
+  draw();
+}
+
+/* ---------- Каркас ---------- */
+
+const TABS = [
+  { id: "home", icon: "🏰", name: "Дом" },
+  { id: "castle", icon: "🏯", name: "Замок" },
+  { id: "army", icon: "⚔️", name: "Армия" },
+  { id: "world", icon: "🗺️", name: "Мир" },
+  { id: "social", icon: "👥", name: "Социум" },
+];
+
+function render() {
+  const app = $("#app");
+  const f = factionOf(S);
+  const now = Date.now();
+  const r = rates(S);
+  const lvl = playerLevel(S);
+
+  const buffActive = S.buff && S.buff.until > now;
+  const buffLeft = buffActive ? Math.max(0, S.buff.until - now) : 0;
+
+  app.dataset.f = S.faction;
+  document.body.dataset.faction = S.faction;
+  app.innerHTML = `
+    <header class="topbar" style="--fc:${f.color}">
+      <div class="tb-left">
+        <div class="tb-emblem">${emblemSVG(S.faction)}</div>
+        <div class="tb-id">
+          <div class="tb-game">КОРОЛЕВСТВА</div>
+          <div class="tb-name">${S.nickname} <span class="tb-title">· ${playerTitle(lvl)}</span></div>
+          <div class="tb-faction">${f.name} · ур. ${lvl}</div>
+        </div>
+      </div>
+      <div class="tb-right">
+        <button class="tb-gold" data-resdetail="1">💰 ${Math.floor(S.res.gold)}</button>
+        <div class="tb-energy" title="${f.energyName}">
+          <span>${f.energyIcon} ${S.energy || 0}</span>
+          <div class="energy-bar"><div style="width:${(S.energy || 0)}%"></div></div>
+        </div>
+      </div>
+    </header>
+    ${buffActive ? `<div class="buff-bar" style="--fc:${f.color}">${S.buff.name} активна · ещё ${fmtTime(buffLeft)}</div>` : ""}
+    <div class="resbar" data-resdetail="1">
+      ${RES.map(res => `<div class="res-item" title="${RES_NAME[res]}: +${r[res]}/ч">
+        <span class="ri-icon">${RES_ICON[res]}</span>
+        <span class="ri-val">${Math.floor(S.res[res])}</span>
+        <span class="ri-rate">+${r[res]}/ч</span>
+      </div>`).join("")}
+    </div>
+    <main id="screen" class="screen"></main>
+    <nav class="tabbar">
+      ${TABS.map(t => `<button data-s="${t.id}" class="${screen === t.id ? "act" : ""}">${t.icon}<span>${t.name}</span></button>`).join("")}
+    </nav>
+    <div id="modal-root"></div>`;
+
+  const host = $("#screen");
+  if (screen === "home") renderHome(host);
+  else if (screen === "castle") renderCastle(host);
+  else if (screen === "army") renderArmy(host);
+  else if (screen === "world") renderWorld(host);
+  else if (screen === "social") renderSocial(host);
+  else if (screen === "generals") renderGenerals(host);
+  else if (screen === "research") renderResearch(host);
+
+  $$(".tabbar button").forEach(b => b.onclick = () => { screen = b.dataset.s; prevScreen = null; render(); });
+  $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
+
+  renderModals();
+}
+
+/* ---------- Модалки ---------- */
+
+function renderModals() {
+  const root = $("#modal-root");
+  if (!root) return;
+  root.innerHTML = "";
+  if (formation) root.appendChild(formationModal());
+  else if (selBuilding) root.appendChild(buildingModal(selBuilding));
+  else if (selGeneral != null) root.appendChild(generalModal(selGeneral));
+  else if (showResDetail) root.appendChild(resDetailModal());
+  else if (trainModal) root.appendChild(trainModalEl());
+
+  // клик по фону — закрыть
+  $$("#modal-root .modal-wrap").forEach(w => {
+    w.addEventListener("click", (e) => { if (e.target === w) closeModal(); });
+  });
+  root.querySelectorAll("[data-close]").forEach(b => b.onclick = closeModal);
+}
+
+function modalWrap(inner, cls = "") {
+  const w = document.createElement("div");
+  w.className = "modal-wrap";
+  w.innerHTML = `<div class="modal ${cls}">${inner}</div>`;
+  return w;
+}
+
+/* ---------- Дом ---------- */
+
+function renderHome(host) {
+  const f = factionOf(S);
+  const now = Date.now();
+  const r = rates(S);
+  const lvl = playerLevel(S);
+  const p = armyPower(S);
+  const g = activeGeneral(S);
+  const upkeep = totalUpkeep(S);
+  const quests = QUESTS.filter(q => !S.quests[q.id]).slice(0, 3);
+  const marches = S.marches || [];
+
+  const cityIndicators = [
+    { icon: "⚔️", label: "Сила армии", val: p.atk },
+    { icon: "🛡️", label: "Защита", val: p.def },
+    { icon: "👥", label: "Население", val: `${armyPop(S)}/${r.popCap}` },
+    { icon: "🍖", label: "Содержание", val: `−${upkeep}/ч` },
+  ];
+
+  host.innerHTML = `
+    <section class="home-hero" style="--fc:${f.color}">
+      <div class="capital-art">${capitalArtSVG(S.faction)}</div>
+      <div class="hero-scrim"></div>
+      <div class="home-hero-info">
+        <div class="hh-faction">${f.name}</div>
+        <h2 class="hh-capital">${f.capital}</h2>
+        <div class="hh-sub">Столица · уровень города ${lvl} · ${playerTitle(lvl)}</div>
+        <div class="hh-chips">
+          ${cityIndicators.map(c => `<span class="chip">${c.icon} ${c.label}: <b>${c.val}</b></span>`).join("")}
+        </div>
+        <div class="hh-general">
+          ${g ? `🎖️ Генерал столицы: <b>${g.name}</b> «${g.title}»` : `🎖️ Генерал не назначен`}
+        </div>
+        ${S.starving ? `<div class="hh-warn">⚠️ Голод! Армия без продовольствия слабеет.</div>` : ""}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">📜 Квесты советника</div>
+      ${quests.length ? quests.map(q => `
+        <div class="qrow">
+          <span>⬜ ${q.text}</span>
+          <span class="q-reward">${Object.entries(q.reward).map(([rr, v]) => `${RES_ICON[rr] || ""}${v}`).join(" ")}</span>
+        </div>`).join("") : `<p class="empty">Все квесты выполнены! Советник доволен.</p>`}
+    </section>
+
+    ${(S.build || S.train || (S.research || []).length || (S.expeditions || []).length || marches.length) ? `
+    <section class="panel">
+      <div class="panel-head">⏳ Очереди и события</div>
+      ${S.build ? (() => {
+        const b = bDef(S.build.id, S.faction);
+        return `<div class="queue-card"><b>🔨 ${b.name}</b> → ур. ${bLevel(S, S.build.id) + 1} ${progressHTML(S.build, now)}</div>`;
+      })() : ""}
+      ${S.train ? (() => {
+        const u = unitDef(S.train.uid);
+        return `<div class="queue-card"><b>⚔️ ${u.name} ×${S.train.count}</b> ${progressHTML(S.train, now)}</div>`;
+      })() : ""}
+      ${(S.research || []).map(a => {
+        const t = techDef(a.id);
+        return `<div class="queue-card"><b>📚 ${t.name}</b> ${progressHTML(a, now)}</div>`;
+      }).join("")}
+      ${(S.expeditions || []).map(e => `<div class="queue-card"><b>🏕️ Экспедиция (${e.minutes} мин)</b> ${progressHTML(e, now)}</div>`).join("")}
+      ${marches.map(m => {
+        const o = objById(S, m.targetId);
+        const a = ACTIONS[m.action] || { icon: "⚔️", name: m.action };
+        return `<div class="queue-card march-card"><b>${a.icon} Марш: ${a.name}</b> → ${o ? o.name : "?"} ${progressHTML(m, now)}</div>`;
+      }).join("")}
+    </section>` : ""}
+
+    <section class="panel">
+      <div class="panel-head">${f.energyIcon} Расовые способности</div>
+      <div class="ability-row">
+        ${f.abilities.map(a => {
+          const can = canUseAbility(S, a.id).ok;
+          const active = S.buff && S.buff.id === a.id;
+          return `<button class="ability-btn ${active ? "active" : ""} ${can ? "" : "dis"}" data-ab="${a.id}" style="--fc:${f.color}">
+            <span class="ab-icon">${a.icon}</span>
+            <span class="ab-name">${a.name}</span>
+            <span class="ab-cost">⚡${a.energy}</span>
+          </button>`;
+        }).join("")}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">⚡ Быстрые действия</div>
+      <div class="quick-grid">
+        <button class="quick-btn" data-go="castle">🔨<span>Строить</span></button>
+        <button class="quick-btn" data-go="army">🎯<span>Тренировать</span></button>
+        <button class="quick-btn" data-go="army">⚔️<span>Армия</span></button>
+        <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
+        <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
+        <button class="quick-btn" data-go="social">👥<span>Альянс</span></button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">📰 Военные события</div>
+      ${marches.length ? marches.map(m => {
+        const o = objById(S, m.targetId);
+        return `<div class="event-row">🚩 Армия в пути к «${o ? o.name : "?"}» — прибытие через ${fmtTime(m.endTime - now)}</div>`;
+      }).join("") : ""}
+      ${S.captured.length ? `<div class="event-row">🚩 Захвачено объектов: ${S.captured.length}</div>` : ""}
+      ${!marches.length && !S.captured.length ? `<p class="empty">Пока тихо. Отправь армию на карту мира — события появятся здесь.</p>` : ""}
+    </section>`;
+
+  host.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { screen = b.dataset.go; render(); });
+  host.querySelectorAll("[data-ab]").forEach(btn => {
+    btn.onclick = () => {
+      const res = activateAbility(S, btn.dataset.ab);
+      if (res.ok) { toast(`${res.a.icon} ${res.a.name} активирована!`); render(); }
+      else toast(res.why);
+    };
+  });
+}
+
+/* ---------- Замок ---------- */
+
+function renderCastle(host) {
+  const f = factionOf(S);
+  host.innerHTML = `
+    <div class="subtabs">
+      <button class="subtab ${castleTab === "city" ? "act" : ""}" data-ct="city">🏙️ Город</button>
+      <button class="subtab ${castleTab === "research" ? "act" : ""}" data-ct="research">📚 Наука</button>
+    </div>
+    <div id="castle-body"></div>`;
+
+  host.querySelectorAll("[data-ct]").forEach(b => b.onclick = () => { castleTab = b.dataset.ct; render(); });
+
+  const body = $("#castle-body");
+  if (castleTab === "city") renderCastleCity(body);
+  else renderResearch(body);
+}
+
+function renderCastleCity(body) {
+  const f = factionOf(S);
+  const built = Object.values(S.buildings).filter(l => l > 0).length;
+  const total = allBuildings(S.faction).length;
+
+  body.innerHTML = `
+    <section class="panel city-panel">
+      <div class="panel-head">🏯 ${f.capital} <span class="head-note">построек: ${built}/${total}</span></div>
+      <div class="city-wrap" style="--fc:${f.color}">
+        ${citySVG(S.faction, S)}
+      </div>
+      <p class="city-hint">Нажми на постройку, чтобы открыть её карточку и улучшить.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">🏗️ Все постройки</div>
+      <div class="bgrid">
+        ${allBuildings(S.faction).map(b => {
+          const lvl = bLevel(S, b.id);
+          const c = canBuild(S, b.id);
+          const cost = c.ok ? c.cost : costFor(b, Math.min(lvl + 1, b.max));
+          return `<div class="bcard ${lvl ? "built" : ""}" data-bcard="${b.id}">
+            <div class="bc-top"><span class="bc-icon">${b.icon}</span><b>${b.name}</b><span class="bc-lvl">${lvl ? "ур. " + lvl : "не построено"}</span></div>
+            <div class="bc-desc">${b.desc || ""}</div>
+            ${lvl < b.max ? `<div class="bc-cost">${resLine(cost)}</div>
+            <button class="btn sm ${c.ok ? "primary" : "ghost dis"}" data-build="${b.id}" ${c.ok ? "" : "disabled"}>
+              ${c.ok ? "Строить" : c.why || "Максимум"}
+            </button>` : `<div class="bc-cost ok">Максимальный уровень</div>`}
+          </div>`;
+        }).join("")}
+      </div>
+    </section>`;
+
+  // клик по участку города
+  body.querySelectorAll(".city-plot").forEach(g => {
+    g.style.cursor = "pointer";
+    g.addEventListener("click", () => {
+      const bid = g.dataset.b;
+      if (bid) { selBuilding = bid; render(); }
+    });
+  });
+
+  body.querySelectorAll("[data-build]").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const res = startBuild(S, btn.dataset.build);
+      if (res.ok) { toast(`Строительство начато: ${bDef(btn.dataset.build, S.faction).name}`); render(); }
+      else toast(res.why);
+    };
+  });
+  body.querySelectorAll("[data-bcard]").forEach(card => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-build]")) return;
+      selBuilding = card.dataset.bcard; render();
+    });
+  });
+}
+
+function buildingModal(bid) {
+  const f = factionOf(S);
+  const b = bDef(bid, S.faction);
+  const lvl = bLevel(S, bid);
+  const now = Date.now();
+  const c = canBuild(S, bid);
+  const nextCost = costFor(b, Math.min(lvl + 1, b.max));
+  const isBuilding = S.build && S.build.id === bid;
+  const maxed = lvl >= b.max;
+
+  // текущий эффект
+  let effectText = b.desc || "—";
+  if (b.prod) {
+    effectText = Object.entries(b.prod).map(([r, v]) => `+${v * Math.max(lvl, 1)} ${RES_NAME[r]}/час`).join(", ");
+    if (lvl === 0) effectText = `При постройке: +${b.prod[Object.keys(b.prod)[0]]}/час`;
+  }
+  if (b.pop && lvl > 0) effectText = `+${b.pop * lvl} населения`;
+  if (b.cap && lvl > 0) effectText = `+${b.cap * lvl} к лимиту ресурсов`;
+
+  const inner = `
+    <div class="bm-head" style="--fc:${f.color}">
+      <div class="bm-icon">${b.icon}</div>
+      <div>
+        <div class="bm-name">${b.name}</div>
+        <div class="bm-sub">${maxed ? `Максимальный уровень (${lvl})` : `Уровень ${lvl} → ${lvl + 1}`}</div>
+      </div>
+      <button class="bm-close" data-close="1">✕</button>
+    </div>
+    <div class="bm-body">
+      <div class="bm-effect">${effectText}</div>
+      ${isBuilding ? `
+        <div class="bm-progress">${progressHTML(S.build, now)}</div>
+        <p class="bm-note">🔨 Стройка уже идёт. Дождитесь завершения.</p>` : ""}
+      ${!maxed && !isBuilding ? `
+        <div class="bm-next">
+          <div class="bm-next-title">Следующий уровень</div>
+          <div class="bm-cost">${resLine(nextCost)}</div>
+          <div class="bm-time">⏱️ ${fmtTime(buildTimeMs(lvl + 1, S))}</div>
+          ${c.ok ? `<button class="btn primary big" data-dobuild="${bid}">${lvl === 0 ? "Построить" : "Улучшить"}</button>`
+                 : `<div class="bm-why">🔒 ${c.why}</div>`}
+        </div>` : ""}
+    </div>`;
+  const w = modalWrap(inner, "bm-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-dobuild]").forEach(btn => {
+      btn.onclick = () => {
+        const res = startBuild(S, btn.dataset.dobuild);
+        if (res.ok) { toast(`Строительство начато: ${bDef(btn.dataset.dobuild, S.faction).name}`); closeModal(); }
+        else { toast(res.why); }
+      };
+    });
+  }, 0);
+  return w;
+}
+
+/* ---------- Исследования ---------- */
+
+function renderResearch(host) {
+  const now = Date.now();
+  const slots = researchSlots(S);
+  const active = S.research || [];
+  const done = S.researchDone || [];
+
+  host.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">📚 Ячейки исследований: ${active.length}/${slots}</div>
+      ${slots === 0 ? `<p class="empty">Построй Академию, чтобы начать исследования.</p>` : ""}
+      ${active.map(a => {
+        const t = techDef(a.id);
+        return `<div class="queue-card"><b>${t.icon} ${t.name}</b> ${progressHTML(a, now)}</div>`;
+      }).join("")}
+    </section>
+    <section class="panel">
+      <div class="panel-head">Открытые технологии</div>
+      <div class="ulist">
+        ${TECHS.filter(t => !done.includes(t.id)).map(t => {
+          const c = canResearch(S, t.id);
+          return `<div class="urow">
+            <div class="ur-icon">${t.icon}</div>
+            <div class="ur-info">
+              <b>${t.name}</b>
+              <div class="ur-sub">${t.desc} · ${Math.round(t.time / 60)} мин</div>
+              <div class="ur-cost">${resLine(t.cost)}</div>
+            </div>
+            <div class="ur-right">
+              <button class="btn sm ${c.ok ? "primary" : "ghost dis"}" data-res="${t.id}" ${c.ok ? "" : "disabled"}>
+                ${c.ok ? "Изучить" : c.why}
+              </button>
+            </div>
+          </div>`;
+        }).join("") || `<p class="empty">Все технологии изучены!</p>`}
+      </div>
+    </section>`;
+
+  host.querySelectorAll("[data-res]").forEach(btn => {
+    btn.onclick = () => {
+      const res = startResearch(S, btn.dataset.res);
+      if (res.ok) { toast(`Исследование начато: ${techDef(btn.dataset.res).name}`); render(); }
+      else toast(res.why);
+    };
+  });
+}
+
+/* ---------- Армия ---------- */
+
+const ARMY_TABS = [
+  { id: "all", name: "Все войска" },
+  { id: "inf", name: "Пехота" },
+  { id: "arch", name: "Стрелки" },
+  { id: "cav", name: "Кавалерия" },
+  { id: "mag", name: "Магия" },
+  { id: "spec", name: "Спец." },
+  { id: "garrison", name: "Гарнизон" },
+  { id: "marches", name: "В походе" },
+];
+const SPEC_CLS = ["beast", "scout", "elite", "cart"];
+
+function renderArmy(host) {
+  const now = Date.now();
+  const p = armyPower(S);
+  const r = rates(S);
+  const pop = armyPop(S);
+  const upkeep = totalUpkeep(S);
+  const marches = S.marches || [];
+  const myUnits = UNITS.filter(u => u.faction === S.faction || !u.faction);
+  const tabCount = (id) => {
+    if (id === "all") return myUnits.length;
+    if (id === "garrison") return Object.keys(S.garrison || {}).length;
+    if (id === "marches") return marches.length;
+    if (id === "spec") return myUnits.filter(u => SPEC_CLS.includes(u.cls)).length;
+    return myUnits.filter(u => u.cls === id).length;
+  };
+
+  host.innerHTML = `
+    <section class="army-head">
+      <div class="ah-card"><span>⚔️ Атака</span><b>${p.atk}</b></div>
+      <div class="ah-card"><span>🛡️ Защита</span><b>${p.def}</b></div>
+      <div class="ah-card"><span>👥 Население</span><b>${pop}/${r.popCap}</b></div>
+      <div class="ah-card"><span>🍖 Содержание</span><b>−${upkeep}/ч</b></div>
+    </section>
+
+    <div class="army-tabs">
+      ${ARMY_TABS.map(t => `<button class="chip ${armyTab === t.id ? "act" : ""}" data-at="${t.id}">${t.name} · ${tabCount(t.id)}</button>`).join("")}
+    </div>
+
+    <div id="army-body"></div>
+
+    <section class="panel">
+      <div class="panel-head">🎖️ Улучшения и экспедиции</div>
+      <div class="bgrid">
+        ${["atk", "def"].map(stat => {
+          const lvl = S.upgrades[stat];
+          const c = canUpgrade(S, stat);
+          const cost = upgradeCost(stat, lvl);
+          return `<div class="bcard built">
+            <div class="bc-top"><span class="bc-icon">${stat === "atk" ? "⚔️" : "🛡️"}</span>
+            <b>${stat === "atk" ? "Атака войск" : "Защита войск"}</b><span class="bc-lvl">ур. ${lvl}</span></div>
+            <div class="bc-desc">+5% к силе за уровень</div>
+            <div class="bc-cost">${resLine(cost)}</div>
+            <button class="btn sm ${c.ok ? "primary" : "ghost dis"}" data-up="${stat}" ${c.ok ? "" : "disabled"}>
+              ${c.ok ? "Улучшить" : c.why}
+            </button>
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="exp-row">
+        ${EXPEDITIONS.map(e => `<button class="btn ghost sm" data-exp="${e.id}">🏕️ ${e.name}</button>`).join("")}
+      </div>
+      ${(S.expeditions || []).length ? S.expeditions.map(e => `
+        <div class="queue-card"><b>🏕️ Экспедиция (${e.minutes} мин)</b> ${progressHTML(e, now)}</div>`).join("") : ""}
+    </section>`;
+
+  host.querySelectorAll("[data-at]").forEach(b => b.onclick = () => { armyTab = b.dataset.at; render(); });
+
+  const body = $("#army-body");
+  if (armyTab === "garrison") renderGarrison(body);
+  else if (armyTab === "marches") renderMarches(body);
+  else renderUnitList(body);
+
+  host.querySelectorAll("[data-up]").forEach(btn => {
+    btn.onclick = () => {
+      const res = upgradeUnit(S, btn.dataset.up);
+      if (res.ok) { toast("Улучшение применено"); render(); }
+      else toast(res.why);
+    };
+  });
+  host.querySelectorAll("[data-exp]").forEach(btn => {
+    btn.onclick = () => {
+      const e = EXPEDITIONS.find(x => x.id === btn.dataset.exp);
+      confirmBox(`Отправить армию в экспедицию «${e.name}»?`, () => {
+        const res = startExpedition(S, btn.dataset.exp);
+        if (res.ok) { toast("Экспедиция отправлена"); render(); }
+        else toast(res.why);
+      });
+    };
+  });
+}
+
+function renderUnitList(body) {
+  const myUnits = UNITS.filter(u => u.faction === S.faction || !u.faction)
+    .filter(u => armyTab === "all" ? true : armyTab === "spec" ? SPEC_CLS.includes(u.cls) : u.cls === armyTab);
+
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">⚔️ Подразделения</div>
+      <div class="ucards">
+        ${myUnits.map(u => {
+          const have = S.army[u.id] || 0;
+          const avail = unitAvailable(S, u);
+          const c = canTrain(S, u.id, 1);
+          const cls = UNIT_CLASSES[u.cls];
+          return `<div class="ucard ${avail ? "" : "locked"}" data-ucard="${u.id}">
+            <div class="uart">${unitArtSVG(S.faction, u.cls)}</div>
+            <div class="uc-info">
+              <div class="uc-top"><b>${u.name}</b><span class="uc-cls">${cls.icon} ${cls.name}</span></div>
+              <div class="uc-stats">
+                <span>⚔️ ${u.atk}</span><span>🛡️ ${u.def}</span><span>❤️ ${u.hp}</span>
+                <span>👟 ${u.speed}</span><span>🍖 ${u.upkeep}/ч</span><span>⏱️ ${u.time}с</span>
+              </div>
+              <div class="uc-special">✨ ${u.special}</div>
+              <div class="uc-cost">${resLine(u.cost)}</div>
+              ${!avail ? `<div class="ur-req">🔒 ${Object.entries(u.req || {}).map(([bid, lvl]) =>
+                `${bDef(bid, S.faction)?.name || bid} ур. ${lvl}`).join(" · ")}</div>` : ""}
+            </div>
+            <div class="uc-right">
+              <div class="uc-have">${have ? "×" + have : "—"}</div>
+              <button class="btn sm primary" data-train="${u.id}" data-n="1" ${c.ok ? "" : "disabled"}>+1</button>
+              <button class="btn sm ghost" data-train="${u.id}" data-n="5" ${canTrain(S, u.id, 5).ok ? "" : "disabled"}>+5</button>
+            </div>
+          </div>`;
+        }).join("") || `<p class="empty">Нет подразделений этого типа.</p>`}
+      </div>
+      <button class="btn primary big full" data-form="1" ${totalArmy(S) > 0 ? "" : "disabled"}>🚩 Сформировать армию и отправить на карту</button>
+    </section>`;
+
+  body.querySelectorAll("[data-train]").forEach(btn => {
+    btn.onclick = () => {
+      const n = +btn.dataset.n;
+      const res = startTrain(S, btn.dataset.train, n);
+      if (res.ok) { toast(`Тренировка: ${unitDef(btn.dataset.train).name} ×${n}`); render(); }
+      else toast(res.why);
+    };
+  });
+  body.querySelectorAll("[data-ucard]").forEach(card => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-train]")) return;
+      trainModal = { uid: card.dataset.ucard, n: 1 };
+      render();
+    });
+  });
+  const formBtn = body.querySelector("[data-form]");
+  if (formBtn) formBtn.onclick = () => { formation = { targetId: null, action: "attack", sel: {}, gi: S.activeGeneral }; render(); };
+}
+
+function trainModalEl() {
+  const u = unitDef(trainModal.uid);
+  const n = trainModal.n;
+  const totalCost = {};
+  for (const [r, v] of Object.entries(u.cost)) totalCost[r] = v * n;
+  const time = trainTimeMs(u, n, S);
+  const c = canTrain(S, u.id, n);
+  const inner = `
+    <div class="tm-head" style="--fc:${factionOf(S).color}">
+      <div class="tm-art">${unitArtSVG(S.faction, u.cls)}</div>
+      <div>
+        <div class="bm-name">${u.name}</div>
+        <div class="bm-sub">${UNIT_CLASSES[u.cls].name} · тренировка ×${n}</div>
+      </div>
+      <button class="bm-close" data-close="1">✕</button>
+    </div>
+    <div class="bm-body">
+      <div class="tm-stepper">
+        <button class="btn ghost" data-tn="-1">−</button>
+        <b>${n}</b>
+        <button class="btn ghost" data-tn="1">+</button>
+        <button class="btn ghost sm" data-tn="max">Макс</button>
+      </div>
+      <div class="tm-stats">
+        <span>⚔️ ${u.atk}</span><span>🛡️ ${u.def}</span><span>❤️ ${u.hp}</span>
+        <span>👟 ${u.speed}</span><span>🍖 ${u.upkeep * n}/ч</span>
+      </div>
+      <div class="bm-cost">${resLine(totalCost)}</div>
+      <div class="bm-time">⏱️ ${fmtTime(time)}</div>
+      <button class="btn primary big" data-dotrain="${u.id}" ${c.ok ? "" : "disabled"}>${c.ok ? "Тренировать" : c.why}</button>
+    </div>`;
+  const w = modalWrap(inner, "bm-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => {
+      const v = b.dataset.tn;
+      if (v === "max") {
+        let max = 1;
+        while (canTrain(S, u.id, max + 1).ok && max < 999) max++;
+        trainModal.n = max;
+      } else {
+        trainModal.n = Math.max(1, Math.min(999, trainModal.n + +v));
+      }
+      render();
+    });
+    w.querySelectorAll("[data-dotrain]").forEach(b => b.onclick = () => {
+      const res = startTrain(S, b.dataset.dotrain, trainModal.n);
+      if (res.ok) { toast(`Тренировка: ${u.name} ×${trainModal.n}`); closeModal(); }
+      else toast(res.why);
+    });
+  }, 0);
+  return w;
+}
+
+function renderGarrison(body) {
+  const entries = Object.entries(S.garrison || {});
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">🛡️ Гарнизоны на захваченных объектах</div>
+      ${entries.length ? entries.map(([oid, units]) => {
+        const o = objById(S, oid);
+        const list = Object.entries(units).map(([uid, n]) => {
+          const u = unitDef(uid);
+          return `<div class="gar-row"><span>${u ? u.name : uid} ×${n}</span></div>`;
+        }).join("");
+        return `<div class="gar-card">
+          <div class="gar-head">🚩 ${o ? o.name : oid}</div>
+          ${list}
+        </div>`;
+      }).join("") : `<p class="empty">Гарнизоны пусты. Захвати объект и отправь подкрепление.</p>`}
+    </section>`;
+}
+
+function renderMarches(body) {
+  const marches = S.marches || [];
+  const now = Date.now();
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">🚩 Армии в походе (${marches.length}/3)</div>
+      ${marches.length ? marches.map(m => {
+        const o = objById(S, m.targetId);
+        const a = ACTIONS[m.action] || { icon: "⚔️", name: m.action };
+        const comp = Object.entries(m.army).map(([uid, n]) => {
+          const u = unitDef(uid);
+          return `${u ? u.name : uid} ×${n}`;
+        }).join(", ");
+        const g = m.general != null ? S.generals[m.general] : null;
+        return `<div class="march-card full">
+          <div class="mc-head"><b>${a.icon} ${a.name}</b> → ${o ? o.name : "?"}</div>
+          <div class="mc-comp">${comp}</div>
+          <div class="mc-gen">${g ? `🎖️ ${g.name}` : "🎖️ без генерала"}</div>
+          ${progressHTML(m, now)}
+        </div>`;
+      }).join("") : `<p class="empty">Все армии дома. Сформируй армию и отправься на карту мира.</p>`}
+      <button class="btn primary big full" data-form="1" ${totalArmy(S) > 0 ? "" : "disabled"}>🚩 Сформировать новую армию</button>
+    </section>`;
+  body.querySelector("[data-form]").onclick = () => { formation = { targetId: null, action: "attack", sel: {}, gi: S.activeGeneral }; render(); };
+}
+
+/* ---------- Формирование армии ---------- */
+
+function formationModal() {
+  const f = factionOf(S);
+  const myUnits = UNITS.filter(u => (S.army[u.id] || 0) > 0);
+  const captured = S.captured || [];
+
+  // доступные цели
+  const targets = (S.world || []).filter(o => {
+    if (formation.action === "reinforce") return captured.includes(o.id);
+    return o.type !== "capital" && !captured.includes(o.id) && CAPTURABLE_TYPES.includes(o.type);
+  });
+  const o = formation.targetId ? objById(S, formation.targetId) : null;
+
+  const targetList = targets.map(t => {
+    const cap = captured.includes(t.id);
+    return `<div class="tgt-row ${formation.targetId === t.id ? "act" : ""}" data-tgt="${t.id}">
+      <span>${MAP_TYPES[t.type].icon} ${t.name}</span>
+      <span class="tgt-sub">${MAP_TYPES[t.type].name} · ур. ${t.level}${cap ? " · ✅ мой" : ""}</span>
+    </div>`;
+  }).join("") || `<p class="empty">Нет доступных целей для этого действия.</p>`;
+
+  const unitRows = myUnits.map(u => {
+    const n = formation.sel[u.id] || 0;
+    const have = S.army[u.id] || 0;
+    return `<div class="frm-row">
+      <span class="frm-name">${UNIT_CLASSES[u.cls].icon} ${u.name}</span>
+      <span class="frm-have">есть ${have}</span>
+      <div class="frm-stepper">
+        <button class="btn ghost sm" data-fs="${u.id}" data-fd="-1">−</button>
+        <b>${n}</b>
+        <button class="btn ghost sm" data-fs="${u.id}" data-fd="1">+</button>
+        <button class="btn ghost sm" data-fs="${u.id}" data-fd="max">Макс</button>
+      </div>
+    </div>`;
+  }).join("") || `<p class="empty">Войска отсутствуют. Тренируй войска в разделе «Армия».</p>`;
+
+  const generalOptions = S.generals.map((g, i) =>
+    `<option value="${i}" ${formation.gi === i ? "selected" : ""} ${g.alive ? "" : "disabled"}>${g.name} «${g.title}» (ур. ${g.lvl})${g.alive ? "" : " — ПАЛ"}</option>`).join("");
+
+  let preview = "";
+  if (o) {
+    const total = Object.values(formation.sel).reduce((a, b) => a + b, 0);
+    if (total > 0) {
+      const mp = marchArmyPower(S, formation.sel, formation.gi);
+      const t = marchTimeMs(S, CAPITAL_POS[S.faction], o, formation.sel, formation.gi);
+      preview = `<div class="frm-preview">
+        <span>⚔️ ${mp.atk}</span><span>🛡️ ${mp.def}</span><span>👥 ${total}</span><span>⏱️ ${fmtTime(t)}</span>
+      </div>`;
+    }
+  }
+
+  const actionBtns = ["attack", "raid", "siege", "reinforce"].map(act => {
+    const a = ACTIONS[act];
+    const disabled = act === "reinforce" && !captured.length;
+    return `<button class="chip ${formation.action === act ? "act" : ""} ${disabled ? "dis" : ""}" data-fa="${act}" ${disabled ? "disabled" : ""}>${a.icon} ${a.name}</button>`;
+  }).join("");
+
+  const inner = `
+    <div class="frm-head" style="--fc:${f.color}">
+      <b>🚩 Формирование армии</b>
+      <button class="bm-close" data-close="1">✕</button>
+    </div>
+    <div class="frm-body">
+      <div class="frm-section">Действие</div>
+      <div class="chip-row">${actionBtns}</div>
+      <div class="frm-section">Цель ${o ? `: <b>${o.name}</b>` : ""}</div>
+      ${o ? "" : `<div class="tgt-list">${targetList}</div>`}
+      <div class="frm-section">Войска</div>
+      <div class="frm-units">${unitRows}</div>
+      <div class="frm-section">Генерал</div>
+      <select class="frm-select" data-fgen>
+        <option value="">Без генерала</option>
+        ${generalOptions}
+      </select>
+      ${preview}
+      <button class="btn primary big full" data-fsend="1" ${o && Object.values(formation.sel).some(v => v > 0) ? "" : "disabled"}>
+        ${o ? `Отправить: ${ACTIONS[formation.action].name}` : "Выберите цель"}
+      </button>
+    </div>`;
+
+  const w = modalWrap(inner, "frm-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-fa]").forEach(b => b.onclick = () => {
+      formation.action = b.dataset.fa;
+      formation.targetId = null;
+      render();
+    });
+    w.querySelectorAll("[data-tgt]").forEach(b => b.onclick = () => {
+      formation.targetId = b.dataset.tgt;
+      render();
+    });
+    w.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => {
+      const uid = b.dataset.fs;
+      const have = S.army[uid] || 0;
+      if (b.dataset.fd === "max") formation.sel[uid] = have;
+      else {
+        const n = (formation.sel[uid] || 0) + +b.dataset.fd;
+        formation.sel[uid] = Math.max(0, Math.min(have, n));
+        if (formation.sel[uid] === 0) delete formation.sel[uid];
+      }
+      render();
+    });
+    const genSel = w.querySelector("[data-fgen]");
+    if (genSel) genSel.onchange = () => { formation.gi = genSel.value === "" ? null : +genSel.value; render(); };
+    const sendBtn = w.querySelector("[data-fsend]");
+    if (sendBtn) sendBtn.onclick = () => {
+      const res = sendMarch(S, formation.targetId, formation.action, formation.sel, formation.gi);
+      if (res.ok) {
+        toast(`🚩 Армия выступает! Прибытие через ${fmtTime(res.time)}`, 3600);
+        closeModal();
+        screen = "world";
+      } else toast(res.why);
+    };
+  }, 0);
+  return w;
+}
+
+/* ---------- Мир ---------- */
+
+function renderWorld(host) {
+  const now = Date.now();
+  const captured = S.captured || [];
+  const filter = MAP_FILTERS.find(x => x.id === mapFilter) || MAP_FILTERS[0];
+
+  const objs = (S.world || []).filter(o => {
+    if (filter.types === "captured") return captured.includes(o.id);
+    if (!filter.types) return true;
+    return filter.types.includes(o.type);
+  });
+
+  const marches = S.marches || [];
+  const home = CAPITAL_POS[S.faction];
+
+  const marchLines = marches.map(m => {
+    const o = objById(S, m.targetId);
+    if (!o) return "";
+    const prog = Math.min(1, Math.max(0, (now - m.startTime) / (m.endTime - m.startTime)));
+    const x = home.x + (o.x - home.x) * prog;
+    const y = home.y + (o.y - home.y) * prog;
+    const a = ACTIONS[m.action] || { icon: "⚔️" };
+    const color = m.action === "reinforce" ? "#22c55e" : m.action === "raid" ? "#fbbf24" : "#ef4444";
+    return `
+      <line x1="${home.x}" y1="${home.y}" x2="${o.x}" y2="${o.y}" stroke="${color}" stroke-width="2" stroke-dasharray="6 6" opacity=".5"/>
+      <g class="march-marker" data-mid="${m.id}">
+        <circle cx="${x}" cy="${y}" r="11" fill="${color}" stroke="#fff" stroke-width="2"/>
+        <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11">${a.icon}</text>
+      </g>`;
+  }).join("");
+
+  const selObj = selectedObj ? objById(S, selectedObj) : null;
+
+  host.innerHTML = `
+    <section class="panel map-panel">
+      <div class="panel-head">🗺️ Карта королевств
+        <span class="map-zoom">
+          <button class="btn ghost sm" data-zoom="in">＋</button>
+          <button class="btn ghost sm" data-zoom="out">－</button>
+          <button class="btn ghost sm" data-zoom="reset">⌂</button>
+        </span>
+      </div>
+      <div class="map-filters">
+        ${MAP_FILTERS.map(fl => `<button class="chip ${mapFilter === fl.id ? "act" : ""}" data-mf="${fl.id}">${fl.name}</button>`).join("")}
+      </div>
+      <div class="map-wrap" style="--fc:${factionOf(S).color}">
+        <svg viewBox="0 0 1000 700" class="worldmap">
+          <defs>
+            <radialGradient id="mapbg" cx="50%" cy="50%"><stop offset="0%" stop-color="#1a2233"/><stop offset="100%" stop-color="#0b0f1a"/></radialGradient>
+          </defs>
+          <rect width="1000" height="700" fill="url(#mapbg)"/>
+          <g id="worldG" transform="translate(${worldView.x},${worldView.y}) scale(${worldView.s})">
+            ${territoriesSVG()}
+            ${TERRITORIES.map(t => {
+              const fc = factionById(t.id);
+              const p = CAPITAL_POS[t.id];
+              return `<text x="${p.x}" y="${p.y - 42}" text-anchor="middle" font-size="20" fill="${fc.color}" opacity=".9" font-weight="bold">${fc.name}</text>`;
+            }).join("")}
+            ${objs.map(o => mapObjectSVG(o, captured.includes(o.id), o.id === selectedObj)).join("")}
+            ${marchLines}
+          </g>
+        </svg>
+        <div class="map-legend">
+          ${Object.entries(MAP_TYPES).map(([k, v]) => `<span>${v.icon} ${v.name}</span>`).join("")}
+        </div>
+      </div>
+      ${selObj ? objectInfoPanel(selObj) : `<p class="map-hint">Нажми на объект на карте, чтобы открыть панель управления. Перетаскивай карту, масштабируй щипком.</p>`}
+    </section>
+
+    ${marches.length ? `
+    <section class="panel">
+      <div class="panel-head">🚩 Армии в пути</div>
+      ${marches.map(m => {
+        const o = objById(S, m.targetId);
+        const a = ACTIONS[m.action] || { icon: "⚔️", name: m.action };
+        return `<div class="event-row">${a.icon} ${a.name} → ${o ? o.name : "?"} · ${fmtTime(m.endTime - now)}</div>`;
+      }).join("")}
+    </section>` : ""}`;
+
+  // фильтры
+  host.querySelectorAll("[data-mf]").forEach(b => b.onclick = () => { mapFilter = b.dataset.mf; selectedObj = null; render(); });
+  // зум-кнопки
+  host.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => {
+    const z = b.dataset.zoom;
+    if (z === "in") worldView.s = Math.min(4, worldView.s * 1.3);
+    else if (z === "out") worldView.s = Math.max(0.5, worldView.s / 1.3);
+    else { worldView = { x: 0, y: 0, s: 1 }; }
+    render();
+  });
+
+  bindMapInteractions(host);
+  bindObjectPanel(host);
+}
+
+function objectInfoPanel(o) {
+  const captured = (S.captured || []).includes(o.id);
+  const scouted = (S.scouted || []).includes(o.id);
+  const f = o.faction ? factionById(o.faction) : null;
+  const mt = MAP_TYPES[o.type];
+  const isCapital = o.type === "capital";
+  const capturable = CAPTURABLE_TYPES.includes(o.type) && !captured && !isCapital;
+
+  let rows = "";
+  if (o.type === "castle" || o.type === "fortress" || o.type === "citadel") {
+    rows = `
+      <div class="ip-row"><span>Владелец</span><b>${scouted || captured ? (o.owner || "—") : "???"}</b></div>
+      <div class="ip-row"><span>Первоначальная фракция</span><b style="color:${f ? f.color : "#9ca3af"}">${f ? f.name : "Нейтралы"}</b></div>
+      <div class="ip-row"><span>Уровень</span><b>${o.level}</b></div>
+      <div class="ip-row"><span>Гарнизон</span><b>${scouted || captured ? (o.garrison ?? o.guard ?? "—") : "???"}</b></div>
+      <div class="ip-row"><span>Генерал</span><b>${scouted || captured ? (o.general || "—") : "???"}</b></div>
+      <div class="ip-row"><span>Защита</span><b>${scouted || captured ? (o.defense ?? o.guard ?? "—") : "???"}</b></div>`;
+  } else {
+    rows = `
+      <div class="ip-row"><span>Тип</span><b>${mt.name}</b></div>
+      <div class="ip-row"><span>Уровень</span><b>${o.level}</b></div>
+      ${o.res ? `<div class="ip-row"><span>Ресурс</span><b>${RES_NAME[o.res] || o.res}</b></div>` : ""}
+      ${o.bonus ? `<div class="ip-row"><span>Бонус</span><b>+${Math.round(o.bonus * 100)}% добычи</b></div>` : ""}
+      ${o.tribute ? `<div class="ip-row"><span>Дань</span><b>💰${o.tribute}/час</b></div>` : ""}`;
+  }
+
+  const actions = [];
+  actions.push(`<button class="act-btn" data-act="scout" data-obj="${o.id}">🔭 Разведка<span>⚡${ACTIONS.scout.energy}</span></button>`);
+  if (!isCapital) {
+    if (!captured) {
+      actions.push(`<button class="act-btn danger" data-act="attack" data-obj="${o.id}">⚔️ Нападение</button>`);
+      actions.push(`<button class="act-btn" data-act="raid" data-obj="${o.id}">💰 Грабёж</button>`);
+      actions.push(`<button class="act-btn" data-act="siege" data-obj="${o.id}">🪨 Осада</button>`);
+      if (capturable) actions.push(`<button class="act-btn primary" data-act="capture" data-obj="${o.id}">🚩 Захват</button>`);
+    } else {
+      actions.push(`<button class="act-btn" data-act="reinforce" data-obj="${o.id}">🛡️ Подкрепление</button>`);
+    }
+  }
+
+  return `
+    <div class="info-panel" style="--fc:${f ? f.color : "#9ca3af"}">
+      <div class="ip-head">
+        <span class="ip-icon">${o.type === "oasis" ? o.icon : mt.icon}</span>
+        <div>
+          <div class="ip-name">${o.name} ${captured ? "✅" : ""}</div>
+          <div class="ip-sub">${mt.name}${isCapital ? " · столицу захватить нельзя" : ""}</div>
+        </div>
+        <button class="bm-close" data-ipsel="">✕</button>
+      </div>
+      ${rows}
+      ${actions.length ? `<div class="ip-actions">${actions.join("")}</div>` : ""}
+    </div>`;
+}
+
+function bindObjectPanel(host) {
+  host.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    const act = b.dataset.act;
+    const oid = b.dataset.obj;
+    if (act === "scout") {
+      const res = scoutObject(S, oid);
+      if (!res.ok) { toast(res.why); return; }
+      const o = res.o;
+      toast(`🔭 ${o.name}: стража ~${o.guard}${o.garrison ? `, гарнизон ${o.garrison}` : ""}${o.tribute ? `, дань 💰${o.tribute}/ч` : ""}`, 4200);
+      render();
+      return;
+    }
+    // боевые действия → модалка формирования
+    const action = act === "capture" ? "attack" : act;
+    formation = { targetId: oid, action, sel: {}, gi: S.activeGeneral };
+    render();
+  });
+  const closeBtn = host.querySelector("[data-ipsel]");
+  if (closeBtn) closeBtn.onclick = () => { selectedObj = null; render(); };
+}
+
+function bindMapInteractions(host) {
+  const wrap = host.querySelector(".map-wrap");
+  if (!wrap) return;
+  const svg = wrap.querySelector("svg");
+  const g = wrap.querySelector("#worldG");
+  if (!svg || !g) return;
+
+  const pointers = new Map();
+  let dragStart = null;
+  let moved = 0;
+  let pinchStart = null;
+
+  const apply = () => g.setAttribute("transform", `translate(${worldView.x},${worldView.y}) scale(${worldView.s})`);
+
+  const toSvgScale = () => 1000 / (wrap.clientWidth || 1);
+
+  wrap.addEventListener("pointerdown", (e) => {
+    wrap.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, vx: worldView.x, vy: worldView.y };
+      moved = 0;
+    } else if (pointers.size === 2) {
+      const [p1, p2] = [...pointers.values()];
+      pinchStart = { d: Math.hypot(p2.x - p1.x, p2.y - p1.y), s: worldView.s };
+    }
+    mapInteracting = true;
+  });
+
+  wrap.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointers.size === 2 && pinchStart) {
+      const [p1, p2] = [...pointers.values()];
+      const d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      worldView.s = clamp(pinchStart.s * (d / pinchStart.d), 0.5, 4);
+      apply();
+      moved = 99;
+      return;
+    }
+    if (dragStart && pointers.size === 1) {
+      const k = toSvgScale();
+      const dx = (e.clientX - dragStart.x) * k;
+      const dy = (e.clientY - dragStart.y) * k;
+      moved = Math.max(moved, Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y));
+      worldView.x = dragStart.vx + dx;
+      worldView.y = dragStart.vy + dy;
+      apply();
+    }
+  });
+
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchStart = null;
+    if (pointers.size === 0) {
+      dragStart = null;
+      setTimeout(() => { mapInteracting = false; }, 50);
+    }
+  };
+  wrap.addEventListener("pointerup", endPointer);
+  wrap.addEventListener("pointercancel", endPointer);
+
+  wrap.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const k = e.deltaY > 0 ? 1 / 1.15 : 1.15;
+    worldView.s = clamp(worldView.s * k, 0.5, 4);
+    apply();
+  }, { passive: false });
+
+  // выбор объекта (если не было перетаскивания)
+  svg.addEventListener("click", (e) => {
+    if (moved > 8) return;
+    const el = e.target.closest("[data-id]");
+    if (el) {
+      selectedObj = el.dataset.id;
+      render();
+    }
+  });
+}
+
+/* ---------- Генералы ---------- */
+
+function renderGenerals(host) {
+  const f = factionOf(S);
+  const stars = { common: 1, rare: 2, epic: 3 };
+  const canHire = bLevel(S, "hq") >= 1 && S.generals.length < 3 && canAfford(S, { food: 200, gold: 50 });
+
+  host.innerHTML = `
+    <div class="subhead">
+      <button class="btn ghost sm" data-back="1">← Назад</button>
+      <b>🎖️ Генералы · ${f.name}</b>
+    </div>
+    <section class="panel">
+      <div class="gcard-grid">
+        ${S.generals.length ? S.generals.map((g, i) => {
+          const ab = (GENERAL_ABILITIES[g.faction || S.faction] || [])[0];
+          return `<div class="gcard r-${g.rarity} ${i === S.activeGeneral ? "active" : ""} ${g.alive ? "" : "dead"}" data-gen="${i}">
+            <div class="gc-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1)}</div>
+            <div class="gc-rarity">${g.rarity === "epic" ? "ЭПИК" : g.rarity === "rare" ? "РЕДКИЙ" : "ОБЫЧНЫЙ"}</div>
+            <div class="gc-info">
+              <b>${g.name}</b>
+              <div class="gc-title">${g.title}</div>
+              <div class="gc-lvl">Уровень ${g.lvl} · ${g.xp} оп${g.alive ? "" : " · 💀 ПАЛ"}</div>
+              <div class="prog sm"><div class="prog-fill" style="width:${g.xp % 100}%"></div></div>
+              ${ab ? `<div class="gc-ability">${ab.icon} ${ab.name}</div>` : ""}
+              <div class="gc-equip">${EQUIP_SLOTS.map(sl => g.equip[sl.slot] ? (EQUIP_ITEMS.find(x => x.id === g.equip[sl.slot]) || {}).icon || "•" : "▫").join(" ")}</div>
+            </div>
+            ${i === S.activeGeneral ? `<div class="gc-active-badge">АКТИВНЫЙ</div>` : ""}
+          </div>`;
+        }).join("") : `<p class="empty">У вас нет генералов. Построй Зал генералов и найми воинов славы.</p>`}
+      </div>
+      <button class="btn primary big full" data-hire="1" ${canHire ? "" : "disabled"}>
+        ${bLevel(S, "hq") < 1 ? "🔒 Нужен Зал генералов" : S.generals.length >= 3 ? "Максимум 3 генерала" : "Нанять генерала · 🍖200 💰50"}
+      </button>
+    </section>`;
+
+  host.querySelectorAll("[data-gen]").forEach(card => {
+    card.onclick = () => { selGeneral = +card.dataset.gen; render(); };
+  });
+  host.querySelector("[data-back]").onclick = () => { screen = prevScreen || "home"; prevScreen = null; render(); };
+  host.querySelector("[data-hire]").onclick = () => {
+    const res = trainGeneral(S);
+    if (res.ok) {
+      const g = S.generals[S.generals.length - 1];
+      toast(`Нанят генерал: ${g.name} «${g.title}»`);
+      render();
+    } else toast(res.why);
+  };
+}
+
+function generalModal(gi) {
+  const g = S.generals[gi];
+  if (!g) return modalWrap(`<p class="empty">Генерал не найден</p>`);
+  const f = factionById(g.faction || S.faction);
+  const stars = { common: 1, rare: 2, epic: 3 };
+  const abilities = GENERAL_ABILITIES[g.faction || S.faction] || [];
+  const passives = GENERAL_PASSIVES.map(p => ({ ...p, val: g.params[p.param] || 0 }));
+  const artifacts = Object.entries(S.artifacts || {});
+
+  const inner = `
+    <div class="gm-hero r-${g.rarity}" style="--fc:${f.color}">
+      <div class="gm-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1)}</div>
+      <button class="bm-close" data-close="1">✕</button>
+      <div class="gm-hero-info">
+        <div class="gm-name">${g.name}</div>
+        <div class="gm-title">${g.title}</div>
+        <div class="gm-tags">
+          <span class="badge r-${g.rarity}">${g.rarity === "epic" ? "ЭПИК" : g.rarity === "rare" ? "РЕДКИЙ" : "ОБЫЧНЫЙ"}</span>
+          <span class="badge">${f.name}</span>
+          <span class="badge">Уровень ${g.lvl}</span>
+          ${g.alive ? "" : `<span class="badge dead">💀 ПАЛ</span>`}
+        </div>
+      </div>
+    </div>
+    <div class="gm-body">
+      <div class="gm-xp">
+        <span>Опыт: ${g.xp}</span>
+        <div class="prog sm"><div class="prog-fill" style="width:${g.xp % 100}%"></div></div>
+      </div>
+
+      <div class="gm-section">Характеристики</div>
+      <div class="gm-params">
+        ${GENERAL_PARAMS.map(p => `
+          <div class="gm-param">
+            <span>${p.name}</span><b>${g.params[p.id]}</b>
+            ${g.alive ? `<button class="btn ghost sm" data-xp="${gi}" data-p="${p.id}" ${g.xp >= 1 ? "" : "disabled"}>+1</button>` : ""}
+          </div>`).join("")}
+      </div>
+
+      <div class="gm-section">Способности</div>
+      ${abilities.map(a => `<div class="gm-ability">${a.icon} <b>${a.name}</b> — ${a.desc}</div>`).join("") || `<p class="empty">Нет активных способностей.</p>`}
+
+      <div class="gm-section">Пассивные навыки</div>
+      ${passives.map(p => `<div class="gm-passive">${p.name}: <b>${p.val}</b> — ${p.desc}</div>`).join("")}
+
+      <div class="gm-section">Экипировка</div>
+      ${EQUIP_SLOTS.map(sl => {
+        const equipped = g.equip[sl.slot] ? EQUIP_ITEMS.find(x => x.id === g.equip[sl.slot]) : null;
+        const options = EQUIP_ITEMS.filter(x => x.slot === sl.slot && (!equipped || x.id !== equipped.id));
+        return `<div class="gm-slot">
+          <div class="gm-slot-head">${sl.icon} ${sl.name}: ${equipped ? `<b>${equipped.name}</b> (${equipped.desc})` : "пусто"}</div>
+          ${g.alive && options.length ? options.map(it => `
+            <button class="btn ghost sm" data-equip="${gi}" data-item="${it.id}" ${canAfford(S, it.cost) ? "" : "disabled"}>
+              ${it.icon} ${it.name} · ${Object.entries(it.cost).map(([r, v]) => `${RES_ICON[r] || ""}${v}`).join(" ")}
+            </button>`).join("") : ""}
+        </div>`;
+      }).join("")}
+
+      <div class="gm-section">Артефакты (${artifacts.length})</div>
+      ${artifacts.length ? artifacts.map(([aid, n]) => {
+        const a = ARTIFACTS.find(x => x.id === aid);
+        return `<div class="gm-artifact">${a.name} ×${n} — ${a.desc}</div>`;
+      }).join("") : `<p class="empty">Артефакты добываются в экспедициях и руинах.</p>`}
+
+      <div class="gm-section">История развития</div>
+      ${(g.history || []).slice(-6).reverse().map(h => `
+        <div class="gm-history">${new Date(h.ts).toLocaleDateString()} — ${h.text}</div>`).join("") || `<p class="empty">История пуста.</p>`}
+
+      <div class="gm-actions">
+        ${g.alive && gi !== S.activeGeneral ? `<button class="btn primary" data-gact="1" data-gi="${gi}">Сделать активным</button>` : ""}
+        ${!g.alive ? `<button class="btn primary" data-revive="${gi}" ${canAfford(S, { gold: 30 * g.lvl }) ? "" : "disabled"}>Воскресить 💰${30 * g.lvl}</button>` : ""}
+      </div>
+    </div>`;
+
+  const w = modalWrap(inner, "gm-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-xp]").forEach(b => b.onclick = () => {
+      const res = spendXp(S, +b.dataset.xp, b.dataset.p);
+      if (res.ok) render(); else toast(res.why);
+    });
+    w.querySelectorAll("[data-equip]").forEach(b => b.onclick = () => {
+      const res = equipItem(S, +b.dataset.equip, b.dataset.item);
+      if (res.ok) { toast(`Экипировано: ${res.item.name}`); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-revive]").forEach(b => b.onclick = () => {
+      const res = reviveGeneral(S, +b.dataset.revive);
+      if (res.ok) { toast("Генерал восстал!"); render(); } else toast(res.why);
+    });
+    const actBtn = w.querySelector("[data-gact]");
+    if (actBtn) actBtn.onclick = () => { S.activeGeneral = +actBtn.dataset.gi; toast("Генерал активен"); closeModal(); };
+  }, 0);
+  return w;
+}
+
+/* ---------- Социум ---------- */
+
+function renderSocial(host) {
+  host.innerHTML = `
+    <div class="subtabs">
+      <button class="subtab ${socialTab === "ally" ? "act" : ""}" data-st="ally">👥 Альянс</button>
+      <button class="subtab ${socialTab === "board" ? "act" : ""}" data-st="board">🏆 Рейтинг</button>
+      <button class="subtab ${socialTab === "events" ? "act" : ""}" data-st="events">📜 События</button>
+      <button class="subtab ${socialTab === "set" ? "act" : ""}" data-st="set">⚙️ Ещё</button>
+    </div>
+    <div id="social-body"></div>`;
+
+  host.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { socialTab = b.dataset.st; render(); });
+
+  const body = $("#social-body");
+  if (socialTab === "ally") renderAlliance(body);
+  else if (socialTab === "board") renderBoard(body);
+  else if (socialTab === "events") renderEvents(body);
+  else renderSettings(body);
+}
+
+function renderAlliance(body) {
+  const myAlly = S.alliance ? allianceDef(S.alliance.id) : null;
+
+  if (myAlly) {
+    const members = myAlly.membersList.map((m, i) =>
+      `<div class="mem-row"><span class="mem-role">${i === 0 ? "👑 Лидер" : "🛡️ Ветеран"}</span><span>${m}</span></div>`).join("")
+      + `<div class="mem-row me"><span class="mem-role">${S.alliance.role === "leader" ? "👑 Лидер" : "⚔️ Член"}</span><span>${S.nickname} (ты)</span></div>`;
+
+    const diploRows = ALLIANCES.filter(a => a.id !== myAlly.id).map(a => {
+      const ds = diploState(S, a.id);
+      const label = { ally: "🤝 Союз", war: "⚔️ Война", truce: "🕊️ Перемирие", neutral: "⚪ Нейтралитет" }[ds];
+      return `<div class="diplo-row">
+        <span>${a.name}</span>
+        <b class="diplo-${ds}">${label}</b>
+        <span class="diplo-btns">
+          <button class="btn ghost sm" data-dip="${a.id}" data-ds="ally">🤝</button>
+          <button class="btn ghost sm" data-dip="${a.id}" data-ds="war">⚔️</button>
+          <button class="btn ghost sm" data-dip="${a.id}" data-ds="truce">🕊️</button>
+        </span>
+      </div>`;
+    }).join("");
+
+    const chat = (S.allyChat || []).map(m => `
+      <div class="chat-msg ${m.me ? "me" : ""}">
+        <span class="chat-author">${m.author}</span>
+        <span class="chat-text">${m.text}</span>
+        <span class="chat-time">${new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+      </div>`).join("");
+
+    body.innerHTML = `
+      <section class="panel ally-detail" style="--fc:${(factionById(myAlly.faction) || {}).color || "#888"}">
+        <div class="panel-head">👥 ${myAlly.name} [${myAlly.tag}]</div>
+        <div class="ally-info">
+          <div class="ally-motto">«${myAlly.motto}»</div>
+          <div class="ally-meta">
+            <span>👑 ${myAlly.leader}</span>
+            <span>👥 ${myAlly.members} игроков</span>
+            <span>💪 ${myAlly.power} силы</span>
+            <span>🏛️ ${(factionById(myAlly.faction) || {}).name || "—"}</span>
+            <span>📅 ${myAlly.founded}</span>
+          </div>
+          <div class="ally-bonus">✔ Бонус членства: ${myAlly.desc} + Посольство</div>
+        </div>
+        <div class="ally-members">${members}</div>
+        <button class="btn danger sm" data-leave="1">Покинуть альянс</button>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">🕊️ Дипломатия</div>
+        ${diploRows}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">💬 Чат альянса</div>
+        <div class="chat-box">${chat || `<p class="empty">Чат пуст. Напиши первым!</p>`}</div>
+        <div class="chat-input-row">
+          <input id="chat-in" maxlength="200" placeholder="Сообщение альянсу...">
+          <button class="btn primary sm" data-chatsend="1">➤</button>
+        </div>
+      </section>`;
+
+    body.querySelectorAll("[data-dip]").forEach(b => b.onclick = () => {
+      const res = setDiplomacy(S, b.dataset.dip, b.dataset.ds);
+      if (res.ok) {
+        const a = allianceDef(b.dataset.dip);
+        const label = { ally: "союз", war: "война", truce: "перемирие", neutral: "нейтралитет" }[b.dataset.ds];
+        toast(`Дипломатия с «${a.name}»: ${label}`);
+        render();
+      } else toast(res.why);
+    });
+    body.querySelector("[data-leave]").onclick = () => {
+      confirmBox(`Покинуть альянс «${myAlly.name}»?`, () => {
+        const res = leaveAlliance(S);
+        if (res.ok) { toast("Вы покинули альянс"); render(); } else toast(res.why);
+      });
+    };
+    const sendChat = () => {
+      const inp = $("#chat-in");
+      const res = allyChatSend(S, inp.value);
+      if (res.ok) { inp.value = ""; render(); } else toast(res.why);
+    };
+    body.querySelector("[data-chatsend]").onclick = sendChat;
+    $("#chat-in").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+
+  } else {
+    body.innerHTML = `
+      <section class="panel">
+        <div class="panel-head">👥 Альянсы мира</div>
+        <p class="panel-note">Вступай в альянс: бонус к добыче, дипломатия и общий чат.</p>
+        <div class="ally-list">
+          ${ALLIANCES.map(a => {
+            const fc = factionById(a.faction);
+            const ds = diploState(S, a.id);
+            return `<div class="ally-item" style="--fc:${(fc || {}).color || "#888"}">
+              <div class="ai-head">
+                <span class="ai-tag">[${a.tag}]</span>
+                <b>${a.name}</b>
+                <span class="ai-diplo diplo-${ds}">${{ ally: "🤝", war: "⚔️", truce: "🕊️", neutral: "⚪" }[ds]}</span>
+              </div>
+              <div class="ai-meta">👑 ${a.leader} · 👥 ${a.members} · 💪 ${a.power}</div>
+              <div class="ai-motto">«${a.motto}»</div>
+              <div class="ai-desc">${a.desc} · ${(fc || {}).name || "—"}</div>
+              <button class="btn primary sm" data-ally="${a.id}">Вступить</button>
+            </div>`;
+          }).join("")}
+        </div>
+      </section>`;
+
+    body.querySelectorAll("[data-ally]").forEach(btn => {
+      btn.onclick = () => {
+        const res = joinAlliance(S, btn.dataset.ally);
+        if (res.ok) { toast(`Вы вступили в «${res.a.name}»!`); render(); }
+        else toast(res.why);
+      };
+    });
+  }
+}
+
+function renderBoard(body) {
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">🏆 Рейтинг игроков</div>
+      <div class="lb-list">
+        ${leaderboard(S).slice(0, 20).map((e, i) => `
+          <div class="lb-row ${e.me ? "me" : ""} ${i < 3 ? "top" + (i + 1) : ""}">
+            <span class="lb-pos">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</span>
+            <span class="lb-name">${e.name}</span><b>${e.power}</b>
+          </div>`).join("")}
+      </div>
+    </section>`;
+}
+
+function renderEvents(body) {
+  const quests = QUESTS.map(q => ({ ...q, done: !!S.quests[q.id] }));
+  const artEntries = Object.entries(S.artifacts || {});
+
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">📜 Квесты советника</div>
+      <div class="qlist">
+        ${quests.map(q => `<div class="qrow ${q.done ? "done" : ""}">
+          <span>${q.done ? "✅" : "⬜"} ${q.text}</span>
+          <span class="q-reward">${Object.entries(q.reward).map(([r, v]) => `${RES_ICON[r] || ""}${v}`).join(" ")}</span>
+        </div>`).join("")}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">🏆 Артефакты (${artEntries.length})</div>
+      ${artEntries.length ? `<div class="art-list">${artEntries.map(([aid, n]) => {
+        const a = ARTIFACTS.find(x => x.id === aid);
+        return `<div class="art-item"><b>${a.name}</b> ×${n}<span>${a.desc}</span></div>`;
+      }).join("")}</div>` : `<p class="empty">Артефакты добываются в экспедициях и руинах.</p>`}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">📊 Статистика lordа</div>
+      <div class="ip-row"><span>Захвачено объектов</span><b>${(S.captured || []).length}</b></div>
+      <div class="ip-row"><span>Разведано объектов</span><b>${(S.scouted || []).length}</b></div>
+      <div class="ip-row"><span>Тренировано войск</span><b>${Object.values(S.trainedTotal || {}).reduce((a, b) => a + b, 0)}</b></div>
+      <div class="ip-row"><span>Способностей активировано</span><b>${S.abilitiesUsed || 0}</b></div>
+    </section>`;
+}
+
+function renderSettings(body) {
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">⚙️ Настройки</div>
+      <div class="set-row">
+        <button class="btn danger" data-reset="1">🗑️ Начать заново (удалить мир)</button>
+      </div>
+      <p class="empty">v3 · Королевства — Anime Fantasy Strategy MMO.<br>Пять рас: Кагэри, Эйдзэн, Арквель, Ноктари, Хикарис.</p>
+    </section>`;
+
+  body.querySelector("[data-reset]").onclick = () => {
+    confirmBox("Удалить весь прогресс и начать заново?", () => {
+      wipe(); S = null; screen = "home"; showOnboarding();
+    });
+  };
+}
+
+/* ---------- Модалка ресурсов ---------- */
+
+function resDetailModal() {
+  const r = rates(S);
+  const upkeep = totalUpkeep(S);
+  const inner = `
+    <div class="rd-head">
+      <b>📊 Ресурсы и производство</b>
+      <button class="bm-close" data-close="1">✕</button>
+    </div>
+    <div class="rd-body">
+      ${RES.map(res => `
+        <div class="rd-row">
+          <span>${RES_ICON[res]} ${RES_NAME[res]}</span>
+          <b>${Math.floor(S.res[res])} / ${r.cap}</b>
+          <span class="rd-rate">+${r[res]}/ч</span>
+        </div>`).join("")}
+      <div class="rd-row"><span>💰 Золото</span><b>${Math.floor(S.res.gold)}</b><span class="rd-rate">+${r.gold}/ч</span></div>
+      <div class="rd-row"><span>🍖 Содержание армии</span><b>−${upkeep}/ч</b></div>
+      <div class="rd-row"><span>👥 Население</span><b>${armyPop(S)} / ${r.popCap}</b></div>
+      <div class="rd-row"><span>⚡ Энергия</span><b>${S.energy || 0} / ${ENERGY_MAX}</b></div>
+      ${bLevel(S, "market") > 0 ? `
+        <div class="rd-trade">
+          ${RES.map(res => `<button class="btn ghost sm" data-trade="${res}">${RES_ICON[res]} → 💰10</button>`).join("")}
+        </div>` : `<p class="empty">Построй Рынок, чтобы торговать ресурсами.</p>`}
+    </div>`;
+  const w = modalWrap(inner, "rd-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-trade]").forEach(b => b.onclick = () => {
+      const res = trade(S, b.dataset.trade);
+      if (res.ok) { toast(`Продано: ${RES_NAME[b.dataset.trade]}`); render(); }
+      else toast(res.why);
+    });
+  }, 0);
+  return w;
+}
+
+/* ---------- Игровой цикл ---------- */
+
+let saveTimer = 0;
+
+function tick() {
+  if (!S) return;
+  const now = Date.now();
+  energyTick(S, now);
+  const done = completeTimers(S, now);
+  const newQuests = checkQuests(S);
+  for (const d of done) toast(d);
+  for (const q of newQuests) toast(`📜 Квест выполнен: ${q.text}`);
+
+  // лёгкое обновление: ресурсы, энергия, бафф
+  $$(".res-item").forEach((el, i) => {
+    const res = RES[i];
+    el.querySelector(".ri-val").textContent = Math.floor(S.res[res]);
+  });
+  const goldEl = $(".tb-gold");
+  if (goldEl) goldEl.textContent = "💰 " + Math.floor(S.res.gold);
+  const enEl = $(".tb-energy span");
+  if (enEl) enEl.textContent = `${factionOf(S).energyIcon} ${S.energy || 0}`;
+  const enBar = $(".energy-bar div");
+  if (enBar) enBar.style.width = (S.energy || 0) + "%";
+
+  // перерисовка при активных делах (но не во время взаимодействия с картой)
+  const busy = S.build || S.train || (S.research || []).length || (S.expeditions || []).length || (S.marches || []).length || (S.buff && S.buff.until > now);
+  if (busy && !mapInteracting && now - saveTimer > 900) {
+    saveTimer = now;
+    render();
+  }
+
+  // автосейв
+  S.lastTick = now;
+  if (Math.floor(now / 5000) !== Math.floor((now - 1000) / 5000)) save(S);
+}
+
+function boot() {
+  showOnboarding();
+  setInterval(tick, 1000);
+  window.addEventListener("beforeunload", () => { if (S) save(S); });
+}
+
+document.addEventListener("DOMContentLoaded", boot);

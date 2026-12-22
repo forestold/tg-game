@@ -1,0 +1,233 @@
+/* state.js v2 — состояние игры, генерация мира, сохранение. */
+
+const SAVE_KEY = "tg-anime-mmortals-v2";
+
+function rnd(seed) {
+  // детерминированный псевдослучайный генератор (mulberry32)
+  let t = seed + 0x6D2B79F5;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function hashId(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+
+/* Имена NPC-владельцев замков (детерминированно). */
+const NPC_OWNERS = [
+  "Лорд Айдэн", "Владыка Морвейн", "Барон Тэсс", "Магистр Онри", "Дожень Каэлин",
+  "Сеньор Юэн", "Герцог Равен", "Мажор Селт", "Граф Нэйр", "Прайм Хоси",
+  "Воевода Дан", "Старейшина Илл", "Капитан Рон", "Легат Сэй", "Тайкун Хара",
+];
+
+function genCastleMeta(o) {
+  const f = factionById(o.faction);
+  const h = hashId(o.id);
+  const owner = NPC_OWNERS[h % NPC_OWNERS.length];
+  const gen = f.generals[(h >> 3) % f.generals.length];
+  const garrison = Math.round(40 + o.level * 25 + (h % 7) * 12);
+  const defense = Math.round(o.guard * 1.4 + garrison * 3);
+  return {
+    owner, ownerFaction: f.id,
+    general: `${gen.name} «${gen.title}»`,
+    garrison, defense,
+  };
+}
+
+function genWorld() {
+  const world = [];
+  const FID = FACTIONS.map(f => f.id);
+
+  // Столицы пяти фракций (недоступны для атаки)
+  for (const f of FACTIONS) {
+    const p = CAPITAL_POS[f.id];
+    world.push({
+      id: "cap_" + f.id, type: "capital", faction: f.id, name: f.capital,
+      x: p.x, y: p.y, level: 10, guard: 0, loot: {}, tribute: 0,
+    });
+  }
+
+  // Замки NPC-владельцев (по 3 на фракцию)
+  const castlePos = {
+    kageri: [[110, 260], [280, 110], [300, 250]],
+    eizen: [[720, 110], [880, 230], [750, 270]],
+    hikaris: [[430, 250], [580, 250], [500, 410]],
+    arkvel: [[130, 450], [290, 560], [120, 570]],
+    noktari: [[700, 470], [870, 560], [690, 570]],
+  };
+  let ci = 0;
+  for (const fid of FID) {
+    castlePos[fid].forEach((p, i) => {
+      const level = 2 + i;
+      world.push({
+        id: "cas_" + fid + "_" + i, type: "castle", faction: fid,
+        name: CASTLE_NAMES[ci++ % CASTLE_NAMES.length],
+        x: p[0], y: p[1], level,
+        guard: 80 + level * 60,
+        loot: { wood: 150 + level * 80, stone: 150 + level * 80, iron: 80 + level * 50, food: 150 + level * 80, gold: 10 + level * 5 },
+        tribute: 4 + level,
+        ...genCastleMeta({ id: "cas_" + fid + "_" + i, faction: fid, level, guard: 80 + level * 60 }),
+      });
+    });
+  }
+
+  // Пограничные крепости (спорные зоны между фракциями)
+  const fortPos = [[340, 240], [660, 240], [340, 450], [660, 450], [200, 330]];
+  fortPos.forEach((p, i) => {
+    const level = 4 + (i % 3);
+    const id = "for_" + i;
+    world.push({
+      id, type: "fortress", faction: null, name: "Крепость «" + CASTLE_NAMES[(i + 5) % CASTLE_NAMES.length] + "»",
+      x: p[0], y: p[1], level,
+      guard: 300 + level * 90,
+      loot: { wood: 400 + level * 100, stone: 400 + level * 100, iron: 250 + level * 70, food: 400 + level * 100, gold: 30 + level * 8 },
+      tribute: 12 + level * 2,
+      owner: "Нейтральный гарнизон", general: "—",
+      garrison: Math.round(150 + level * 40), defense: Math.round((300 + level * 90) * 1.5),
+    });
+  });
+
+  // Военные цитадели (ценные трофеи)
+  const citPos = [[500, 230], [430, 480], [760, 330]];
+  citPos.forEach((p, i) => {
+    const level = 6 + i;
+    world.push({
+      id: "cit_" + i, type: "citadel", faction: null, name: "Цитадель " + ["Первой Зари", "Тихого Предела", "Эхо"][i],
+      x: p[0], y: p[1], level,
+      guard: 600 + level * 120,
+      loot: { wood: 700 + level * 120, stone: 700 + level * 120, iron: 450 + level * 90, food: 700 + level * 120, gold: 60 + level * 10 },
+      tribute: 25 + level * 3,
+      owner: "Орден Хранителей", general: "—",
+      garrison: Math.round(300 + level * 60), defense: Math.round((600 + level * 120) * 1.6),
+    });
+  });
+
+  // Ресурсные территории (бонус к добыче при захвате)
+  const resPos = [
+    { res: "wood", p: [250, 310], name: "Лесной край" },
+    { res: "stone", p: [610, 170], name: "Гранитные поля" },
+    { res: "iron", p: [290, 520], name: "Рудные копи" },
+    { res: "food", p: [760, 460], name: "Пшеничные равнины" },
+  ];
+  resPos.forEach((r, i) => {
+    const level = 3 + i;
+    world.push({
+      id: "res_" + i, type: "resource", res: r.res, faction: null, name: r.name,
+      x: r.p[0], y: r.p[1], level,
+      guard: 200 + level * 70,
+      loot: { [r.res]: 300 + level * 100, gold: 20 + level * 5 },
+      tribute: 0,
+    });
+  });
+
+  // Оазисы (бонус ко всей добыче)
+  OASES.forEach(o => {
+    world.push({
+      id: o.id, type: "oasis", res: o.res, bonus: o.bonus, faction: null, name: o.name, icon: o.icon,
+      x: o.x, y: o.y, level: 3, guard: o.guard, loot: { gold: 25 }, tribute: 0,
+    });
+  });
+
+  // Руины (разовый грабёж + шанс артефакта)
+  const ruinPos = [[170, 290], [830, 280], [250, 470], [760, 600]];
+  ruinPos.forEach((p, i) => {
+    const level = 3 + (i % 4);
+    world.push({
+      id: "ruin_" + i, type: "ruin", faction: null, name: "Руины " + ["Древних Печатей", "Павших Императоров", "Первого Рассвета", "Заброшенных Гильдий"][i],
+      x: p[0], y: p[1], level, guard: 150 + level * 80, loot: {}, tribute: 0,
+    });
+  });
+
+  return world;
+}
+
+function newState(nickname, factionId) {
+  return {
+    version: VERSION,
+    nickname: nickname || "Владыка",
+    faction: factionId,
+    res: { wood: 1000, stone: 1000, iron: 500, food: 1000, gold: 50 },
+    buildings: { castle: 1, farm: 1, lumber: 1, quarters: 1 },
+    build: null,
+    train: null,
+    army: {},
+    trainedTotal: {},
+    upgrades: { atk: 0, def: 0 },
+    artifacts: {},
+    generals: [],
+    activeGeneral: null,
+    expeditions: [],
+    captured: [],
+    marches: [],        // армии в походе на карту
+    scouted: [],        // разведанные объекты
+    garrison: {},       // подкрепления на захваченных объектах: { objId: {uid: n} }
+    world: genWorld(),
+    alliance: null,     // { id, role, joinedAt }
+    diplomacy: {},      // { allianceId: "ally" | "war" | "truce" | "neutral" }
+    allyChat: [],       // сообщения альянса
+    quests: {},
+    research: [],
+    researchDone: [],
+    energy: ENERGY_MAX,
+    lastEnergy: Date.now(),
+    buff: null,
+    abilitiesUsed: 0,
+    lastTick: Date.now(),
+    created: Date.now(),
+  };
+}
+
+function save(s) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* quota */ }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || s.version !== VERSION) return null; // миграция со старой версии — новая игра
+    // достраиваем поля, которых может не быть
+    s.research = s.research || [];
+    s.researchDone = s.researchDone || [];
+    s.captured = s.captured || [];
+    s.quests = s.quests || {};
+    s.artifacts = s.artifacts || {};
+    s.expeditions = s.expeditions || [];
+    s.marches = s.marches || [];
+    s.scouted = s.scouted || [];
+    s.garrison = s.garrison || {};
+    s.generals = s.generals || [];
+    s.trainedTotal = s.trainedTotal || {};
+    s.diplomacy = s.diplomacy || {};
+    s.allyChat = s.allyChat || [];
+    // генералы: достраиваем экипировку и историю для старых сохранений
+    for (const g of s.generals || []) {
+      g.equip = g.equip || {};
+      g.history = g.history || [{ text: "Вступил в строй", ts: Date.now() }];
+    }
+    s.world = (s.world && s.world.length) ? s.world : genWorld();
+    s.energy = s.energy == null ? ENERGY_MAX : s.energy;
+    s.abilitiesUsed = s.abilitiesUsed || 0;
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
+function wipe() {
+  localStorage.removeItem(SAVE_KEY);
+}
+
+/* Оффлайн-прогресс: производство за прошлые часы + энергия + таймеры. */
+function offlineProgress(s) {
+  const now = Date.now();
+  const hours = Math.max(0, (now - (s.lastTick || now)) / 3600000);
+  applyProduction(s, Math.min(hours, 24)); // максимум 24 часа оффлайн-производства
+  energyTick(s, now);
+  const done = completeTimers(s, now);
+  s.lastTick = now;
+  return { hours, done };
+}

@@ -1,0 +1,803 @@
+/* logic.js v2 — игровые механики (чистые функции, без DOM).
+   Фракции, здания, войска, генералы, способности, бой, экспедиции. */
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+/* ---- Доступ к данным ---- */
+
+function factionOf(s) { return factionById(s.faction); }
+function bLevel(s, id) { return s.buildings[id] || 0; }
+
+function costFor(b, level) {
+  const out = {};
+  for (const [r, base] of Object.entries(b.cost)) out[r] = Math.ceil(base * Math.pow(1.6, level - 1));
+  return out;
+}
+function buildTimeMs(level, s) {
+  const speed = effectMult(s).buildSpeed;
+  return Math.ceil((30 + level * 60) * 1000 * (1 - clamp(speed, 0, 0.5)));
+}
+function trainTimeMs(u, count, s) {
+  const speed = effectMult(s).trainSpeed;
+  return Math.ceil(u.time * 1000 * count * (1 - clamp(speed, 0, 0.5)));
+}
+function researchTimeMs(t, s) {
+  const speed = effectMult(s).research;
+  return Math.ceil(t.time * 1000 * (1 - clamp(speed, 0, 0.5)));
+}
+
+function costStr(cost) {
+  return Object.entries(cost).map(([r, v]) => `${RES_ICON[r]}${Math.ceil(v)}`).join(" ");
+}
+function canAfford(s, cost) {
+  return Object.entries(cost).every(([r, v]) => (s.res[r] || 0) >= v);
+}
+function payCost(s, cost) {
+  for (const [r, v] of Object.entries(cost)) s.res[r] -= v;
+}
+
+function armyPop(s) {
+  let p = 0;
+  for (const [uid, n] of Object.entries(s.army)) {
+    const u = unitDef(uid);
+    if (u) p += u.cap * n;
+  }
+  return p;
+}
+function totalArmy(s) {
+  return Object.values(s.army).reduce((a, b) => a + b, 0);
+}
+
+/* ---- Множители: здания + технологии + раса + артефакты + генерал + бафф ---- */
+
+function effectMult(s) {
+  const m = { atk: 0, def: 0, prod: 0, loot: 0, research: 0, trainSpeed: 0, losses: 0, speed: 0, protect: 0, gold: 0, genXp: 0, buildSpeed: 0, popCap: 0, allyBonus: 0 };
+  const add = (obj) => {
+    if (!obj) return;
+    for (const [k, v] of Object.entries(obj)) if (k in m) m[k] += v;
+  };
+  // здания (общие + уникальные фракции)
+  for (const b of allBuildings(s.faction)) {
+    const lvl = bLevel(s, b.id);
+    if (lvl && b.effect) add(b.effect);
+  }
+  // технологии
+  for (const tid of s.researchDone || []) {
+    const t = techDef(tid);
+    if (t) add(t.effect);
+  }
+  // раса
+  add(factionOf(s).bonus);
+  // артефакты
+  for (const [aid, n] of Object.entries(s.artifacts || {})) {
+    const a = ARTIFACTS.find(x => x.id === aid);
+    if (a) for (const k of ["atk", "def", "prod"]) if (a.effect[k]) m[k] += a.effect[k] * n;
+  }
+  // активный генерал
+  const g = activeGeneral(s);
+  if (g) {
+    m.atk += g.params.cmdAtk * 0.005;
+    m.def += g.params.cmdDef * 0.005;
+    m.losses -= Math.min(0.3, g.params.medicine * 0.01);
+    m.loot += g.params.war * 0.005;
+  }
+  // расовая способность (активный бафф)
+  if (s.buff && s.buff.until > Date.now()) add(s.buff.effect);
+  // альянс
+  if (s.alliance) m.allyBonus += 0.05;
+  // голод: армия без продовольствия слабеет
+  if (s.starving) m.atk -= 0.15;
+  return m;
+}
+
+function activeGeneral(s) {
+  if (s.activeGeneral == null) return null;
+  const g = s.generals[s.activeGeneral];
+  return g && g.alive ? g : null;
+}
+
+/* ---- Производство ---- */
+
+function rates(s) {
+  const m = effectMult(s);
+  const r = { wood: 0, stone: 0, iron: 0, food: 0 };
+  for (const b of allBuildings(s.faction)) {
+    if (!b.prod) continue;
+    const lvl = bLevel(s, b.id);
+    if (!lvl) continue;
+    for (const [res, amt] of Object.entries(b.prod)) r[res] += amt * lvl;
+  }
+  let prodMult = (1 + m.prod) * (1 + m.allyBonus);
+  // захваченные оазисы и ресурсные зоны
+  for (const oid of s.captured || []) {
+    const o = (s.world || []).find(w => w.id === oid);
+    if (!o) continue;
+    if (o.type === "oasis") {
+      if (o.res === "all") for (const res of RES) r[res] *= 1 + o.bonus;
+      else r[o.res] *= 1 + o.bonus;
+    } else if (o.type === "resource") {
+      r[o.res] *= 1.10;
+    }
+  }
+  for (const res of RES) r[res] = Math.round(r[res] * prodMult);
+
+  let gold = (10 + bLevel(s, "townhall") * 5 + bLevel(s, "treasury") * 4) * (1 + m.gold);
+  for (const cid of s.captured || []) {
+    const o = (s.world || []).find(w => w.id === cid);
+    if (o && o.tribute) gold += o.tribute;
+  }
+
+  return {
+    ...r, gold: Math.round(gold),
+    cap: 1000 + bLevel(s, "warehouse") * 3500,
+    popCap: Math.round((100 + bLevel(s, "quarters") * 50) * (1 + m.popCap)),
+  };
+}
+
+function applyProduction(s, hours) {
+  if (hours <= 0) return;
+  const r = rates(s);
+  for (const res of RES) s.res[res] = Math.min(s.res[res] + r[res] * hours, r.cap);
+  s.res.gold += r.gold * hours;
+  // содержание армии: продовольствие в час
+  const upkeep = totalUpkeep(s);
+  if (upkeep > 0) {
+    s.res.food = Math.max(0, s.res.food - upkeep * hours);
+    s.starving = s.res.food <= 0 && r.food < upkeep;
+  } else {
+    s.starving = false;
+  }
+}
+
+/* ---- Энергия ---- */
+
+const ENERGY_MAX = 100;
+const ENERGY_REGEN_MS = 90000; // +1 каждые 90 секунд
+
+function energyTick(s, now = Date.now()) {
+  if (s.lastEnergy == null) s.lastEnergy = now;
+  const ticks = Math.floor((now - s.lastEnergy) / ENERGY_REGEN_MS);
+  if (ticks > 0) {
+    s.energy = Math.min(ENERGY_MAX, (s.energy || 0) + ticks);
+    s.lastEnergy += ticks * ENERGY_REGEN_MS;
+  }
+}
+
+/* ---- Сила армии ---- */
+
+function armyPower(s) {
+  const m = effectMult(s);
+  let atk = 0, def = 0;
+  for (const [uid, n] of Object.entries(s.army)) {
+    const u = unitDef(uid);
+    if (!u || !n) continue;
+    atk += u.atk * n;
+    def += u.def * n;
+  }
+  atk *= (1 + s.upgrades.atk * 0.05) * (1 + m.atk);
+  def *= (1 + s.upgrades.def * 0.05) * (1 + m.def) * (1 + bLevel(s, "wall") * 0.08) * (1 + bLevel(s, "cannon") * 0.05);
+  return { atk: Math.round(atk), def: Math.round(def) };
+}
+
+function playerPower(s) {
+  const p = armyPower(s);
+  let bsum = 0;
+  for (const lvl of Object.values(s.buildings)) bsum += lvl * 15;
+  return Math.round((p.atk + p.def) / 2 + bsum + s.generals.length * 50 + (s.researchDone || []).length * 30);
+}
+
+function applyLosses(s, rate) {
+  let lost = 0;
+  for (const uid of Object.keys(s.army)) {
+    const l = Math.floor(s.army[uid] * rate);
+    s.army[uid] -= l;
+    lost += l;
+    if (s.army[uid] <= 0) delete s.army[uid];
+  }
+  if (totalArmy(s) === 0) {
+    const g = activeGeneral(s);
+    if (g && Math.random() < 0.5) g.alive = false;
+  }
+  return lost;
+}
+
+/* ---- Здания ---- */
+
+function maxLevelFor(s, id) {
+  const b = bDef(id, s.faction);
+  if (!b) return 0;
+  if (id === "castle") return b.max;
+  return Math.min(b.max, bLevel(s, "castle") + 2);
+}
+
+function canBuild(s, id) {
+  const b = bDef(id, s.faction);
+  if (!b) return { ok: false, why: "Неизвестное здание" };
+  if (s.build) return { ok: false, why: "Уже строится" };
+  const lvl = bLevel(s, id);
+  if (lvl >= b.max) return { ok: false, why: "Максимальный уровень" };
+  if (id !== "castle" && lvl + 1 > maxLevelFor(s, id)) {
+    return { ok: false, why: `Нужна резиденция ур. ${lvl - 1}` };
+  }
+  const cost = costFor(b, lvl + 1);
+  if (!canAfford(s, cost)) return { ok: false, why: "Не хватает ресурсов", cost };
+  return { ok: true, cost };
+}
+
+function startBuild(s, id) {
+  const c = canBuild(s, id);
+  if (!c.ok) return c;
+  payCost(s, c.cost);
+  s.build = { id, startTime: Date.now(), endTime: Date.now() + buildTimeMs(bLevel(s, id) + 1, s) };
+  return { ok: true };
+}
+
+/* ---- Тренировка войск ---- */
+
+function unitAvailable(s, u) {
+  if (!u.req) return true;
+  for (const [bid, lvl] of Object.entries(u.req)) {
+    if (bLevel(s, bid) < lvl) return false;
+  }
+  return true;
+}
+
+function canTrain(s, uid, count = 1) {
+  const u = unitDef(uid);
+  if (!u) return { ok: false, why: "Неизвестный юнит" };
+  if (s.train) return { ok: false, why: "Тренировка уже идёт" };
+  if (!unitAvailable(s, u)) {
+    const reqNames = Object.keys(u.req || {}).map(bid => `${bDef(bid, s.faction)?.name || bid} ур. ${u.req[bid]}`);
+    return { ok: false, why: `Нужно: ${reqNames.join(", ")}` };
+  }
+  const r = rates(s);
+  if (armyPop(s) + u.cap * count > r.popCap) return { ok: false, why: "Не хватает населения" };
+  const cost = {};
+  for (const [res, v] of Object.entries(u.cost)) cost[res] = v * count;
+  if (!canAfford(s, cost)) return { ok: false, why: "Не хватает ресурсов", cost };
+  return { ok: true, cost };
+}
+
+function startTrain(s, uid, count = 1) {
+  const c = canTrain(s, uid, count);
+  if (!c.ok) return c;
+  payCost(s, c.cost);
+  s.train = { uid, count, startTime: Date.now(), endTime: Date.now() + trainTimeMs(unitDef(uid), count, s) };
+  return { ok: true };
+}
+
+/* ---- Улучшения войск ---- */
+
+function upgradeCost(stat, lvl) {
+  return { iron: 100 * (lvl + 1), gold: 20 * (lvl + 1) };
+}
+function canUpgrade(s, stat) {
+  if (bLevel(s, "smithy") < 1) return { ok: false, why: "Построй Кузницу" };
+  const cost = upgradeCost(stat, s.upgrades[stat]);
+  if (!canAfford(s, cost)) return { ok: false, why: "Не хватает ресурсов", cost };
+  return { ok: true, cost };
+}
+function upgradeUnit(s, stat) {
+  const c = canUpgrade(s, stat);
+  if (!c.ok) return c;
+  payCost(s, c.cost);
+  s.upgrades[stat]++;
+  return { ok: true };
+}
+
+/* ---- Исследования ---- */
+
+function researchSlots(s) {
+  return (bLevel(s, "academy") >= 1 ? 1 : 0) + (bLevel(s, "university") >= 1 ? 1 : 0);
+}
+
+function canResearch(s, tid) {
+  const t = techDef(tid);
+  if (!t) return { ok: false, why: "Неизвестная технология" };
+  if ((s.researchDone || []).includes(tid)) return { ok: false, why: "Уже изучено" };
+  if ((s.research || []).length >= researchSlots(s)) return { ok: false, why: "Нет свободных ячеек (Академия/Университет)" };
+  for (const [bid, lvl] of Object.entries(t.req || {})) {
+    if (bLevel(s, bid) < lvl) return { ok: false, why: `Нужно: ${bDef(bid, s.faction)?.name || bid} ур. ${lvl}` };
+  }
+  if (!canAfford(s, t.cost)) return { ok: false, why: "Не хватает ресурсов", cost: t.cost };
+  return { ok: true, cost: t.cost };
+}
+
+function startResearch(s, tid) {
+  const c = canResearch(s, tid);
+  if (!c.ok) return c;
+  const t = techDef(tid);
+  payCost(s, t.cost);
+  s.research = s.research || [];
+  s.research.push({ id: tid, startTime: Date.now(), endTime: Date.now() + researchTimeMs(t, s) });
+  return { ok: true };
+}
+
+/* ---- Торговля ---- */
+
+function trade(s, resId) {
+  if (bLevel(s, "market") < 1) return { ok: false, why: "Построй Рынок" };
+  if (s.res[resId] < 200) return { ok: false, why: "Нужно 200 ресурсов" };
+  s.res[resId] -= 200;
+  s.res.gold += 10;
+  return { ok: true };
+}
+
+/* ---- Бой с объектами мира ---- */
+
+function attackObject(s, targetId) {
+  const o = (s.world || []).find(w => w.id === targetId);
+  if (!o) return { ok: false, why: "Объект не найден" };
+  if (o.type === "capital") return { ok: false, why: "Столицы недоступны для атаки" };
+  if ((s.captured || []).includes(targetId)) return { ok: false, why: "Уже захвачено" };
+  if (totalArmy(s) === 0) return { ok: false, why: "Армия пуста" };
+
+  const m = effectMult(s);
+  const p = armyPower(s);
+  const my = (p.atk + p.def) / 2;
+  const roll = 0.8 + Math.random() * 0.4;
+  const win = my * roll > o.guard;
+  const hos = clamp(1 + m.losses, 0.3, 1); // лазарет, некрополь, генерал, способность
+
+  if (o.type === "ruin") {
+    // руины: разовый грабёж, шанс артефакта
+    if (win) {
+      s.captured.push(targetId);
+      const loot = { wood: 200 + o.level * 150, stone: 200 + o.level * 150, iron: 100 + o.level * 100, food: 200 + o.level * 150, gold: 15 + o.level * 10 };
+      for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
+      let artifact = null;
+      if (Math.random() < 0.4) {
+        artifact = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+        s.artifacts[artifact] = (s.artifacts[artifact] || 0) + 1;
+      }
+      addGeneralXp(s, 10 + o.level * 4);
+      return { ok: true, win: true, loot, artifact, lost: 0 };
+    }
+    const lost = applyLosses(s, 0.25 * hos);
+    return { ok: true, win: false, lost };
+  }
+
+  if (win) {
+    const rate = clamp(0.15 + (o.guard / (my * roll)) * 0.2, 0.1, 0.5) * hos;
+    const lost = applyLosses(s, rate);
+    s.captured.push(targetId);
+    addGeneralXp(s, 10 + o.level * 5);
+    const loot = { ...o.loot };
+    for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + m.loot));
+    for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
+    return { ok: true, win: true, lost, loot, o };
+  } else {
+    const rate = clamp(0.3 + (my / o.guard) * 0.1, 0.2, 0.6) * hos;
+    const lost = applyLosses(s, rate);
+    addGeneralXp(s, 5);
+    return { ok: true, win: false, lost, o };
+  }
+}
+
+/* ---- Экспедиции ---- */
+
+function canExpedition(s) {
+  if (totalArmy(s) === 0) return { ok: false, why: "Армия пуста" };
+  if (s.expeditions.length >= 3) return { ok: false, why: "Максимум 3 экспедиции" };
+  return { ok: true };
+}
+
+function startExpedition(s, expId) {
+  const c = canExpedition(s);
+  if (!c.ok) return c;
+  const exp = EXPEDITIONS.find(e => e.id === expId);
+  if (!exp) return { ok: false, why: "Неизвестная экспедиция" };
+  const army = s.army;
+  s.army = {};
+  const speed = effectMult(s).speed;
+  const time = Math.ceil(exp.time * (1 - clamp(speed, 0, 0.3)));
+  s.expeditions.push({
+    id: "exp" + Date.now(), army,
+    startTime: Date.now(), end: Date.now() + time,
+    minutes: Math.round(time / 60000),
+  });
+  return { ok: true };
+}
+
+function rollLoot(minutes) {
+  const mult = minutes <= 2 ? 1 : minutes <= 5 ? 2 : 3;
+  const res = {};
+  for (const r of RES) res[r] = 100 * mult + Math.floor(Math.random() * 200 * mult);
+  const chance = minutes <= 2 ? 0.2 : minutes <= 5 ? 0.45 : 0.7;
+  let artifact = null;
+  if (Math.random() < chance) {
+    const pool = ARTIFACTS.filter(a =>
+      minutes <= 2 ? a.rarity === "common" : minutes <= 5 ? a.rarity !== "epic" : true);
+    artifact = pool[Math.floor(Math.random() * pool.length)].id;
+  }
+  return { res, artifact };
+}
+
+/* ---- Расовые способности ---- */
+
+function canUseAbility(s, aid) {
+  const f = factionOf(s);
+  const a = f.abilities.find(x => x.id === aid);
+  if (!a) return { ok: false, why: "Неизвестная способность" };
+  if (s.buff && s.buff.until > Date.now()) return { ok: false, why: "Бафф уже активен" };
+  if ((s.energy || 0) < a.energy) return { ok: false, why: `Нужно ⚡${a.energy} энергии` };
+  return { ok: true, a };
+}
+
+function activateAbility(s, aid) {
+  const c = canUseAbility(s, aid);
+  if (!c.ok) return c;
+  s.energy -= c.a.energy;
+  s.buff = { id: c.a.id, name: c.a.name, until: Date.now() + c.a.duration * 1000, effect: c.a.effect };
+  s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
+  return { ok: true, a: c.a };
+}
+
+/* ---- Генералы ---- */
+
+function trainGeneral(s) {
+  if (bLevel(s, "hq") < 1) return { ok: false, why: "Построй Зал генералов" };
+  if (s.generals.length >= 3) return { ok: false, why: "Максимум 3 генерала" };
+  const f = factionOf(s);
+  const pool = f.generals.filter(g => !s.generals.some(x => x.name === g.name));
+  if (!pool.length) return { ok: false, why: "Все генералы этой расы наняты" };
+  const cost = { food: 200, gold: 50 };
+  if (!canAfford(s, cost)) return { ok: false, why: "Не хватает ресурсов", cost };
+  payCost(s, cost);
+  const g = pool[Math.floor(Math.random() * pool.length)];
+  s.generals.push({
+    name: g.name, title: g.title, rarity: g.rarity, faction: f.id,
+    lvl: 1, xp: 0, alive: true, params: { ...g.params },
+    equip: {}, history: [{ text: "Вступил в строй", ts: Date.now() }],
+  });
+  s.activeGeneral = s.generals.length - 1;
+  return { ok: true };
+}
+
+function addGeneralXp(s, amount) {
+  const m = effectMult(s);
+  for (const g of s.generals) {
+    if (!g.alive) continue;
+    g.xp += Math.ceil(amount * (1 + g.params.career * 0.1) * (1 + m.genXp));
+    g.lvl = 1 + Math.floor(g.xp / 100);
+  }
+}
+
+function spendXp(s, gi, param) {
+  const g = s.generals[gi];
+  if (!g || !g.alive) return { ok: false, why: "Генерал недоступен" };
+  if (g.xp < 1) return { ok: false, why: "Нет опыта" };
+  g.xp -= 1;
+  g.params[param]++;
+  return { ok: true };
+}
+
+function reviveGeneral(s, gi) {
+  const g = s.generals[gi];
+  if (!g) return { ok: false, why: "Не найден" };
+  if (g.alive) return { ok: false, why: "Генерал жив" };
+  const cost = { gold: 30 * g.lvl };
+  if (!canAfford(s, cost)) return { ok: false, why: `Нужно 💰${cost.gold}`, cost };
+  payCost(s, cost);
+  g.alive = true;
+  return { ok: true };
+}
+
+/* ---- Марши армий на карту мира ---- */
+
+function objById(s, id) { return (s.world || []).find(w => w.id === id); }
+
+function marchArmyPower(s, army, gi) {
+  const m = effectMult(s);
+  let atk = 0, def = 0;
+  for (const [uid, n] of Object.entries(army)) {
+    const u = unitDef(uid);
+    if (!u || !n) continue;
+    atk += u.atk * n;
+    def += u.def * n;
+  }
+  // генерал марша вместо активного
+  const g = gi != null ? s.generals[gi] : activeGeneral(s);
+  if (g && g.alive) {
+    atk *= (1 + g.params.cmdAtk * 0.005 + g.params.atk * 0.01);
+    def *= (1 + g.params.cmdDef * 0.005 + g.params.def * 0.01);
+  }
+  atk *= (1 + s.upgrades.atk * 0.05) * (1 + m.atk);
+  def *= (1 + s.upgrades.def * 0.05) * (1 + m.def);
+  return { atk: Math.round(atk), def: Math.round(def) };
+}
+
+function marchArmySpeed(s, army) {
+  let spd = 4, total = 0;
+  for (const [uid, n] of Object.entries(army)) {
+    const u = unitDef(uid);
+    if (!u || !n) continue;
+    spd += u.speed * n;
+    total += n;
+  }
+  if (total > 0) spd = spd / (total + 1);
+  return clamp(spd * 0.1 + 0.8, 0.8, 3);
+}
+
+function marchTimeMs(s, from, to, army, gi) {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  let speed = marchArmySpeed(s, army);
+  const g = gi != null ? s.generals[gi] : null;
+  if (g && g.alive && g.faction) speed *= 1 + (GENERAL_ABILITIES[g.faction]?.[0]?.id === "ga_hunt" ? 0.15 : 0);
+  // способность расы/артефакты скорости
+  speed *= 1 + clamp(effectMult(s).speed, 0, 0.5);
+  return Math.max(15000, Math.round(dist * 700 / speed)); // ~700мс на единицу дистанции
+}
+
+function canMarch(s, targetId, action) {
+  const o = objById(s, targetId);
+  if (!o) return { ok: false, why: "Объект не найден" };
+  if (o.type === "capital") return { ok: false, why: "Столицы нельзя атаковать или захватывать" };
+  if (action === "reinforce") {
+    if (!(s.captured || []).includes(targetId)) return { ok: false, why: "Подкрепление только на свои объекты" };
+    if (totalArmy(s) === 0) return { ok: false, why: "Армия пуста" };
+    return { ok: true, o };
+  }
+  if ((s.captured || []).includes(targetId) && action !== "raid") return { ok: false, why: "Объект уже захвачен" };
+  if (totalArmy(s) === 0) return { ok: false, why: "Армия пуста" };
+  if (s.marches.length >= 3) return { ok: false, why: "Максимум 3 армии в поле" };
+  return { ok: true, o };
+}
+
+/* armySel: { uid: count } — выборка из s.army */
+function sendMarch(s, targetId, action, armySel, gi) {
+  const c = canMarch(s, targetId, action);
+  if (!c.ok) return c;
+  const o = c.o;
+  const army = {};
+  let total = 0;
+  for (const [uid, n] of Object.entries(armySel)) {
+    const have = s.army[uid] || 0;
+    const take = Math.min(have, Math.max(0, Math.floor(n)));
+    if (take > 0) { army[uid] = take; total += take; }
+  }
+  if (total === 0) return { ok: false, why: "Выберите войска" };
+  for (const [uid, n] of Object.entries(army)) s.army[uid] -= n;
+  for (const uid of Object.keys(s.army)) if (s.army[uid] <= 0) delete s.army[uid];
+
+  const home = CAPITAL_POS[s.faction];
+  const realTime = marchTimeMs(s, home, o, army, gi);
+  s.marches.push({
+    id: "m" + Date.now() + Math.floor(Math.random() * 1000),
+    targetId, action, army, general: gi == null ? null : gi,
+    startTime: Date.now(), endTime: Date.now() + realTime,
+    from: { x: home.x, y: home.y },
+  });
+  return { ok: true, time: realTime };
+}
+
+function resolveMarch(s, m) {
+  const o = objById(s, m.targetId);
+  if (!o) return { text: "Марш растерян: цель исчезла", lost: 0 };
+  const hos = clamp(1 + effectMult(s).losses, 0.3, 1);
+  const g = m.general != null ? s.generals[m.general] : null;
+
+  if (m.action === "reinforce") {
+    if (!(s.captured || []).includes(m.targetId)) return { text: "Цель потеряна", lost: 0 };
+    s.garrison[m.targetId] = s.garrison[m.targetId] || {};
+    for (const [uid, n] of Object.entries(m.army)) {
+      s.garrison[m.targetId][uid] = (s.garrison[m.targetId][uid] || 0) + n;
+    }
+    return { text: `Гарнизон «${o.name}» пополнен`, lost: 0 };
+  }
+
+  const mp = marchArmyPower(s, m.army, m.general);
+  const my = (mp.atk + mp.def) / 2;
+  let guard = o.guard || 0;
+  // гарнизон игрока усиливает оборону цели при атаке на неё? Нет — цель вражеская.
+  if (m.action === "siege") guard = Math.round(guard * 0.7);
+  const roll = 0.8 + Math.random() * 0.4;
+  const win = my * roll > guard;
+
+  const lossesOf = (rate) => {
+    let lost = 0;
+    for (const uid of Object.keys(m.army)) {
+      const l = Math.floor(m.army[uid] * rate);
+      m.army[uid] -= l;
+      lost += l;
+      if (m.army[uid] <= 0) delete m.army[uid];
+    }
+    return lost;
+  };
+
+  if (m.action === "raid") {
+    // набег: добыча без захвата, потери выше
+    const rate = clamp(0.3 + (guard / (my * roll)) * 0.15, 0.15, 0.6) * hos;
+    const lost = lossesOf(rate);
+    if (win) {
+      const cartMult = Object.keys(m.army).some(uid => unitDef(uid)?.cls === "cart") ? 1.2 : 1;
+      const loot = {};
+      for (const [r, v] of Object.entries(o.loot || {})) {
+        loot[r] = Math.round(v * 0.5 * (1 + effectMult(s).loot) * cartMult);
+      }
+      for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
+      addGeneralXp(s, 8 + o.level * 3);
+      return { text: `Набег на «${o.name}»: ${costStr(loot)}${lost ? `, потери ${lost}` : ""}`, lost, loot };
+    }
+    return { text: `Набег на «${o.name}» отбит. Потери: ${lost}`, lost };
+  }
+
+  // attack / siege
+  if (win) {
+    const rate = clamp(0.15 + (guard / (my * roll)) * 0.2, 0.1, 0.5) * hos;
+    const lost = lossesOf(rate);
+    s.captured.push(m.targetId);
+    addGeneralXp(s, 12 + o.level * 5);
+    const loot = { ...(o.loot || {}) };
+    for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + effectMult(s).loot));
+    for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
+    let txt = `Захвачен «${o.name}»! Трофеи: ${costStr(loot)}`;
+    if (o.type === "ruin" && Math.random() < 0.4) {
+      const a = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+      s.artifacts[a] = (s.artifacts[a] || 0) + 1;
+      txt += " + " + ARTIFACTS.find(x => x.id === a).name;
+    }
+    return { text: txt + (lost ? `, потери ${lost}` : ""), lost, loot };
+  }
+  const rate = clamp(0.3 + (my / guard) * 0.1, 0.2, 0.6) * hos;
+  const lost = lossesOf(rate);
+  addGeneralXp(s, 5);
+  return { text: `Штурм «${o.name}» отбит. Потери: ${lost}`, lost };
+}
+
+/* ---- Разведка ---- */
+
+function scoutObject(s, targetId) {
+  const o = objById(s, targetId);
+  if (!o) return { ok: false, why: "Объект не найден" };
+  if ((s.scouted || []).includes(targetId)) return { ok: true, known: true, o };
+  if ((s.energy || 0) < ACTIONS.scout.energy) return { ok: false, why: `Нужно ⚡${ACTIONS.scout.energy} энергии` };
+  s.energy -= ACTIONS.scout.energy;
+  s.scouted.push(targetId);
+  addGeneralXp(s, 3);
+  return { ok: true, o };
+}
+
+/* ---- Дипломатия и альянс ---- */
+
+function diploState(s, aid) { return s.diplomacy?.[aid] || allianceDef(aid)?.state || "neutral"; }
+
+function joinAlliance(s, aid) {
+  if (s.alliance) return { ok: false, why: "Вы уже в альянсе" };
+  const a = allianceDef(aid);
+  if (!a) return { ok: false, why: "Альянс не найден" };
+  s.alliance = { id: aid, role: "member", joinedAt: Date.now() };
+  s.diplomacy[aid] = "ally";
+  return { ok: true, a };
+}
+
+function leaveAlliance(s) {
+  if (!s.alliance) return { ok: false, why: "Вы не в альянсе" };
+  const aid = s.alliance.id;
+  s.alliance = null;
+  if (s.diplomacy[aid] === "ally") s.diplomacy[aid] = "neutral";
+  return { ok: true };
+}
+
+function setDiplomacy(s, aid, state) {
+  if (!["ally", "war", "truce", "neutral"].includes(state)) return { ok: false, why: "Неизвестный статус" };
+  s.diplomacy[aid] = state;
+  return { ok: true };
+}
+
+function allyChatSend(s, text) {
+  text = String(text || "").trim().slice(0, 200);
+  if (!text) return { ok: false, why: "Пустое сообщение" };
+  s.allyChat.push({ author: s.nickname, text, ts: Date.now(), me: true });
+  if (s.allyChat.length > 50) s.allyChat.shift();
+  return { ok: true };
+}
+
+/* ---- Экипировка генералов ---- */
+
+function equipItem(s, gi, itemId) {
+  const g = s.generals[gi];
+  const item = EQUIP_ITEMS.find(x => x.id === itemId);
+  if (!g || !item) return { ok: false, why: "Не найдено" };
+  if (!g.alive) return { ok: false, why: "Генерал пал" };
+  if (g.equip[item.slot] === itemId) return { ok: false, why: "Уже надето" };
+  if (!canAfford(s, item.cost)) return { ok: false, why: "Не хватает ресурсов", cost: item.cost };
+  // снять старую вещь
+  const old = g.equip[item.slot];
+  if (old) {
+    const oldItem = EQUIP_ITEMS.find(x => x.id === old);
+    if (oldItem) for (const [p, v] of Object.entries(oldItem.params)) g.params[p] -= v;
+  }
+  payCost(s, item.cost);
+  g.equip[item.slot] = itemId;
+  for (const [p, v] of Object.entries(item.params)) g.params[p] += v;
+  g.history = g.history || [];
+  g.history.push({ text: `Экипирован: ${item.name}`, ts: Date.now() });
+  return { ok: true, item };
+}
+
+/* ---- Квесты советника ---- */
+
+function checkQuests(s) {
+  const done = [];
+  for (const q of QUESTS) {
+    if (!s.quests[q.id] && q.check(s)) {
+      s.quests[q.id] = true;
+      for (const [r, v] of Object.entries(q.reward)) s.res[r] = (s.res[r] || 0) + v;
+      done.push(q);
+    }
+  }
+  return done;
+}
+
+/* ---- Завершение таймеров (стройка, тренировка, исследования, экспедиции) ---- */
+
+function completeTimers(s, now = Date.now()) {
+  const done = [];
+
+  if (s.build && now >= s.build.endTime) {
+    s.buildings[s.build.id] = bLevel(s, s.build.id) + 1;
+    const b = bDef(s.build.id, s.faction);
+    done.push(`Построено: ${b.name} ур. ${s.buildings[s.build.id]}`);
+    s.build = null;
+  }
+
+  if (s.train && now >= s.train.endTime) {
+    const u = unitDef(s.train.uid);
+    s.army[s.train.uid] = (s.army[s.train.uid] || 0) + s.train.count;
+    s.trainedTotal[s.train.uid] = (s.trainedTotal[s.train.uid] || 0) + s.train.count;
+    done.push(`Подготовлено: ${u.name} ×${s.train.count}`);
+    s.train = null;
+  }
+
+  s.research = s.research || [];
+  for (const r of [...s.research]) {
+    if (now >= r.endTime) {
+      s.researchDone = s.researchDone || [];
+      s.researchDone.push(r.id);
+      const t = techDef(r.id);
+      done.push(`Изучено: ${t.name}`);
+      s.research = s.research.filter(x => x !== r);
+    }
+  }
+
+  for (const exp of [...s.expeditions]) {
+    if (now >= exp.end) {
+      for (const [uid, n] of Object.entries(exp.army)) {
+        s.army[uid] = (s.army[uid] || 0) + n;
+      }
+      const loot = rollLoot(exp.minutes);
+      for (const [r, v] of Object.entries(loot.res)) s.res[r] += v;
+      let txt = RES.map(r => `${RES_ICON[r]}${loot.res[r]}`).join(" ");
+      if (loot.artifact) {
+        s.artifacts[loot.artifact] = (s.artifacts[loot.artifact] || 0) + 1;
+        txt += " + " + ARTIFACTS.find(x => x.id === loot.artifact).name;
+      }
+      done.push(`Экспедиция вернулась: ${txt}`);
+      s.expeditions = s.expeditions.filter(e => e !== exp);
+    }
+  }
+
+  // марши армий на карту
+  s.marches = s.marches || [];
+  for (const m of [...s.marches]) {
+    if (now >= m.endTime) {
+      const res = resolveMarch(s, m);
+      done.push(res.text);
+      s.marches = s.marches.filter(x => x !== m);
+    }
+  }
+
+  return done;
+}
+
+/* ---- Рейтинг ---- */
+
+function leaderboard(s) {
+  const fake = ["xXx", "DarkLord", "Queen", "IronFan", "Nomad", "Viking", "Mage", "Hunter", "Titan", "Ghost",
+    "Wolf", "Fox", "Bear", "Hawk", "Shark", "Panther", "Viper", "Storm", "Blaze", "Frost"]
+    .map((n, i) => ({ name: n, power: 400 + ((i * 7919 + 13) % 3200) }));
+  const all = [...fake, { name: s.nickname + " (ты)", power: playerPower(s), me: true }];
+  all.sort((a, b) => b.power - a.power);
+  return all;
+}

@@ -1,0 +1,576 @@
+/* =========================================================
+   DATA v2 — «Аниме-фэнтези MMO»: пять фракций и рас.
+   Единая конфигурация проекта: расы, здания, войска,
+   генералы, способности, технологии, мир.
+   Оригинальный контент — не копия чужих вселенных.
+   ========================================================= */
+
+const VERSION = 2;
+const GAME_TITLE = "Королевства";
+
+const RES = ["wood", "stone", "iron", "food"];
+const RES_ICON = { wood: "🪵", stone: "🪨", iron: "⛏️", food: "🍖", gold: "💰" };
+const RES_NAME = { wood: "Дерево", stone: "Камень", iron: "Железо", food: "Продовольствие", gold: "Золото" };
+
+/* ================= ФРАКЦИИ И РАСЫ ================= */
+
+const FACTIONS = [
+  {
+    id: "kageri",
+    name: "Кагэри",
+    race: "Кагэрины",
+    title: "Союз теневых кланов",
+    energyName: "Чакра",
+    energyIcon: "🌀",
+    color: "#a78bfa",
+    color2: "#5b21b6",
+    capital: "Крепость Пяти Печатей",
+    lore: "Кагэрины — народ теневых кланов, скрывающий силу за печатями и молчанием. Их воины движутся бесшумно, как туман над рисовыми полями, а чакра течёт по их жилам руслами горных рек. Они не воюют первыми — но помнят каждую обиду.",
+    bonus: { atk: 0.25, loot: 0.20, def: -0.10 },
+    bonusText: "+25% атака в засадах и набегах, +20% добыча, −10% защита",
+    penaltyText: "Слабая оборона: теневые кланы живут атакой, а не стеной.",
+    uniqueBuildings: [
+      { id: "hall_seals", name: "Зал клановых печатей", icon: "🔯", max: 10, cost: { stone: 400, iron: 200, gold: 30 }, effect: { genXp: 0.08 }, desc: "+8% опыта генералов за уровень" },
+      { id: "covert_ops", name: "Центр скрытых операций", icon: "🕶️", max: 10, cost: { wood: 350, stone: 350, gold: 25 }, effect: { loot: 0.08 }, desc: "+8% добычи с набегов за уровень" },
+      { id: "elemental_shrine", name: "Святилище стихий", icon: "🌊", max: 10, cost: { stone: 300, iron: 300, gold: 30 }, effect: { atk: 0.06 }, desc: "+6% атака за уровень" },
+      { id: "shadow_blades", name: "Двор теневых клинков", icon: "🗡️", max: 5, cost: { wood: 400, iron: 350, gold: 40 }, effect: { atk: 0.05 }, desc: "Открывает элиту теней. +5% атака за уровень" },
+      { id: "spatial_tower", name: "Башня пространственных меток", icon: "🗼", max: 5, cost: { stone: 450, iron: 250, gold: 45 }, effect: { loot: 0.04, def: 0.04 }, desc: "+4% добыча, +4% защита за уровень" },
+    ],
+    units: [
+      ["Клановый боец", "inf", 12, 10, 5, 1, { food: 60, wood: 40 }, 60, { barracks: 1 }],
+      ["Теневой разведчик", "scout", 6, 6, 12, 1, { food: 40 }, 30, { barracks: 1 }],
+      ["Метатель печатей", "arch", 18, 8, 5, 1, { food: 80, wood: 50, iron: 20 }, 90, { barracks: 2 }],
+      ["Стихийный боец", "mag", 24, 14, 5, 2, { food: 100, wood: 60, iron: 60 }, 150, { elemental_shrine: 1 }],
+      ["Клинок ночи", "elite", 34, 16, 8, 2, { food: 150, iron: 100, gold: 10 }, 200, { shadow_blades: 1 }],
+      ["Призыватель зверя", "beast", 28, 20, 4, 3, { food: 180, wood: 100, iron: 80 }, 240, { elemental_shrine: 2 }],
+      ["Мастер барьеров", "mag", 20, 30, 4, 2, { food: 120, wood: 80, iron: 100 }, 220, { hall_seals: 2 }],
+      ["Теневой командир", "elite", 50, 35, 6, 4, { food: 300, wood: 200, iron: 250, gold: 30 }, 400, { barracks: 4 }],
+    ],
+    generals: [
+      { name: "Райдзен Куро", title: "Громовой наследник", rarity: "epic", params: { atk: 6, def: 3, cmdAtk: 5, cmdDef: 2, medicine: 1, career: 3, war: 5 } },
+      { name: "Мэйра Сэн", title: "Хозяйка теней", rarity: "rare", params: { atk: 4, def: 3, cmdAtk: 3, cmdDef: 3, medicine: 2, career: 4, war: 3 } },
+      { name: "Дзэн Кагэ", title: "Старейшина печатей", rarity: "rare", params: { atk: 2, def: 5, cmdAtk: 2, cmdDef: 4, medicine: 3, career: 5, war: 2 } },
+    ],
+    abilities: [
+      { id: "thunder_command", name: "Громовой приказ", icon: "⚡", energy: 30, duration: 600, effect: { atk: 0.30 }, desc: "+30% атака на 10 минут" },
+      { id: "false_trail", name: "Ложный след", icon: "🌫️", energy: 25, duration: 600, effect: { loot: 0.35 }, desc: "+35% добыча на 10 минут" },
+      { id: "clan_barrier", name: "Клановый барьер", icon: "🛡️", energy: 35, duration: 600, effect: { def: 0.30 }, desc: "+30% защита на 10 минут" },
+    ],
+    techs: [
+      { id: "seal_of_speed", name: "Печать скорости", icon: "💨", cost: { food: 500, gold: 40 }, time: 300, effect: { atk: 0.06 }, req: { academy: 1 }, desc: "+6% атака" },
+      { id: "shadow_step", name: "Скитание теней", icon: "👣", cost: { wood: 500, gold: 40 }, time: 300, effect: { loot: 0.10 }, req: { covert_ops: 1 }, desc: "+10% добыча" },
+    ],
+  },
+  {
+    id: "eizen",
+    name: "Эйдзэн",
+    race: "Эйдзэри",
+    title: "Империя духовного клинка",
+    energyName: "Духовная сила",
+    energyIcon: "🔥",
+    color: "#f87171",
+    color2: "#991b1b",
+    capital: "Тронный город Сэйхо",
+    lore: "Эйдзэри куют свою силу в пламени духовни: каждый клинок их мастеров пропитан волей предков. Они не терпят отступлений — их империя держится на стальных стройках и обетах, данных предкам.",
+    bonus: { atk: 0.15, trainSpeed: 0.20, prod: -0.10 },
+    bonusText: "+15% атака, +20% скорость тренировки, −10% добыча ресурсов",
+    penaltyText: "Мало ресурсов: клинки важнее зерна.",
+    uniqueBuildings: [
+      { id: "spirit_temple", name: "Храм духовного оружия", icon: "⛩️", max: 10, cost: { stone: 400, iron: 300, gold: 30 }, effect: { atk: 0.06 }, desc: "+6% атака за уровень" },
+      { id: "pressure_tower", name: "Башня духовного давления", icon: "🌋", max: 10, cost: { stone: 450, iron: 200, gold: 30 }, effect: { def: 0.06 }, desc: "+6% защита за уровень" },
+      { id: "release_hall", name: "Зал высвобождения", icon: "💥", max: 5, cost: { wood: 400, stone: 400, iron: 200, gold: 45 }, effect: { atk: 0.08 }, desc: "Открывает высвобождённых воинов. +8% атака за уровень" },
+      { id: "memory_necropolis", name: "Некрополь памяти", icon: "🕯️", max: 10, cost: { stone: 350, iron: 250, gold: 25 }, effect: { losses: -0.05 }, desc: "−5% потерь в боях за уровень" },
+      { id: "elder_court", name: "Двор старших клинков", icon: "🏯", max: 5, cost: { wood: 350, stone: 450, iron: 300, gold: 50 }, effect: { atk: 0.05, def: 0.05 }, desc: "+5% атака и защита за уровень" },
+    ],
+    units: [
+      ["Духовный пехотинец", "inf", 14, 12, 4, 1, { food: 60, wood: 50 }, 60, { barracks: 1 }],
+      ["Клинок стража", "inf", 18, 18, 4, 1, { food: 80, wood: 60, iron: 30 }, 90, { barracks: 2 }],
+      ["Лучник душ", "arch", 20, 10, 5, 1, { food: 70, wood: 80 }, 90, { archery: 1 }],
+      ["Духовный дуэлянт", "elite", 30, 18, 6, 2, { food: 140, iron: 90 }, 180, { barracks: 3 }],
+      ["Освобождённый воин", "inf", 26, 24, 4, 2, { food: 160, wood: 100, iron: 70 }, 200, { release_hall: 1 }],
+      ["Призрачный всадник", "cav", 32, 20, 9, 3, { food: 180, wood: 80, iron: 120 }, 240, { stable: 2 }],
+      ["Хранитель печати", "elite", 28, 34, 4, 3, { food: 200, wood: 150, iron: 150 }, 280, { pressure_tower: 1 }],
+      ["Аватар клинка", "elite", 55, 40, 5, 4, { food: 350, wood: 250, iron: 300, gold: 40 }, 420, { elder_court: 1 }],
+    ],
+    generals: [
+      { name: "Сэйран Арк", title: "Владыка клинка", rarity: "epic", params: { atk: 7, def: 3, cmdAtk: 6, cmdDef: 2, medicine: 1, career: 3, war: 6 } },
+      { name: "Акира Нэцу", title: "Пылающая душа", rarity: "epic", params: { atk: 6, def: 4, cmdAtk: 5, cmdDef: 3, medicine: 2, career: 2, war: 5 } },
+      { name: "Рэйдэн Сё", title: "Первый хранитель", rarity: "rare", params: { atk: 3, def: 6, cmdAtk: 2, cmdDef: 5, medicine: 4, career: 4, war: 3 } },
+    ],
+    abilities: [
+      { id: "release", name: "Высвобождение", icon: "💥", energy: 35, duration: 600, effect: { atk: 0.35 }, desc: "+35% атака на 10 минут" },
+      { id: "spirit_press", name: "Духовный натиск", icon: "🌪️", energy: 30, duration: 600, effect: { atk: 0.20, def: 0.15 }, desc: "+20% атака, +15% защита на 10 минут" },
+      { id: "firm_stance", name: "Непоколебимый строй", icon: "🛡️", energy: 30, duration: 600, effect: { def: 0.35 }, desc: "+35% защита на 10 минут" },
+    ],
+    techs: [
+      { id: "blade_release", name: "Высвобождение клинка", icon: "⚔️", cost: { iron: 500, gold: 40 }, time: 300, effect: { atk: 0.08 }, req: { spirit_temple: 1 }, desc: "+8% атака" },
+      { id: "spirit_body", name: "Тело духа", icon: "👻", cost: { stone: 500, gold: 40 }, time: 300, effect: { def: 0.06 }, req: { pressure_tower: 1 }, desc: "+6% защита" },
+    ],
+  },
+  {
+    id: "arkvel",
+    name: "Арквель",
+    race: "Арквели",
+    title: "Великие гильдии охотников",
+    energyName: "Аура",
+    energyIcon: "🍃",
+    color: "#4ade80",
+    color2: "#166534",
+    capital: "Великий бастион Вельд",
+    lore: "Арквели — народ гильдий: каждый второй носит след зверя на плече, каждый третий — карту трофейных земель. Они торгуют трофеями, охотятся на чудовищ и живут аурой дикой земли, которая откликается на их зов.",
+    bonus: { prod: 0.20, loot: 0.15, def: -0.10 },
+    bonusText: "+20% добыча ресурсов, +15% добыча с набегов и экспедиций, −10% защита",
+    penaltyText: "Охотники не сидят за стенами: оборона слабее.",
+    uniqueBuildings: [
+      { id: "trial_guild", name: "Гильдия испытаний", icon: "🏹", max: 10, cost: { wood: 400, stone: 300, gold: 25 }, effect: { atk: 0.05, def: 0.03 }, desc: "+5% атака, +3% защита за уровень" },
+      { id: "beast_lab", name: "Лаборатория существ", icon: "🧪", max: 5, cost: { wood: 350, stone: 350, iron: 200, gold: 40 }, effect: { atk: 0.06 }, desc: "Открывает звериные отряды. +6% атака за уровень" },
+      { id: "aura_hall", name: "Зал ауры", icon: "🌿", max: 10, cost: { wood: 300, stone: 300, gold: 25 }, effect: { prod: 0.06 }, desc: "+6% добыча ресурсов за уровень" },
+      { id: "hunting_armory", name: "Охотничий арсенал", icon: "🎯", max: 10, cost: { wood: 350, iron: 300, gold: 30 }, effect: { atk: 0.06 }, desc: "+6% атака за уровень" },
+      { id: "beast_nursery", name: "Звериный питомник", icon: "🐾", max: 5, cost: { wood: 400, stone: 250, food: 300, gold: 35 }, effect: { def: 0.04, popCap: 0.05 }, desc: "+4% защита, +5% лимит населения за уровень" },
+    ],
+    units: [
+      ["Ученик охотника", "inf", 11, 9, 6, 1, { food: 55, wood: 35 }, 55, { barracks: 1 }],
+      ["Следопыт", "scout", 8, 7, 11, 1, { food: 45, wood: 20 }, 35, { barracks: 1 }],
+      ["Лучник гильдии", "arch", 19, 9, 6, 1, { food: 75, wood: 70 }, 85, { archery: 1 }],
+      ["Мастер ауры", "mag", 22, 16, 5, 2, { food: 110, wood: 70, iron: 50 }, 140, { aura_hall: 1 }],
+      ["Зверолов", "beast", 26, 18, 6, 2, { food: 150, wood: 120, iron: 40 }, 190, { beast_nursery: 1 }],
+      ["Охотник-ветеран", "inf", 30, 22, 5, 2, { food: 170, wood: 100, iron: 90 }, 210, { trial_guild: 1 }],
+      ["Укротитель", "beast", 34, 26, 5, 3, { food: 220, wood: 160, iron: 100 }, 260, { beast_lab: 1 }],
+      ["Великий охотник", "elite", 48, 32, 7, 4, { food: 320, wood: 240, iron: 220, gold: 30 }, 400, { trial_guild: 2 }],
+    ],
+    generals: [
+      { name: "Кайр Вельд", title: "Великий охотник", rarity: "epic", params: { atk: 5, def: 4, cmdAtk: 4, cmdDef: 4, medicine: 2, career: 5, war: 4 } },
+      { name: "Сельва Найт", title: "Следопыт гильдий", rarity: "rare", params: { atk: 3, def: 3, cmdAtk: 3, cmdDef: 3, medicine: 3, career: 6, war: 2 } },
+      { name: "Драл Мугаш", title: "Укротитель чудовищ", rarity: "rare", params: { atk: 5, def: 5, cmdAtk: 3, cmdDef: 3, medicine: 4, career: 2, war: 4 } },
+    ],
+    abilities: [
+      { id: "hunter_gaze", name: "Взгляд следопыта", icon: "👁️", energy: 25, duration: 600, effect: { loot: 0.30 }, desc: "+30% добыча на 10 минут" },
+      { id: "hunt_aura", name: "Аура охоты", icon: "🍃", energy: 30, duration: 600, effect: { atk: 0.25 }, desc: "+25% атака на 10 минут" },
+      { id: "beast_call", name: "Зов зверей", icon: "🐺", energy: 30, duration: 600, effect: { atk: 0.10, def: 0.20 }, desc: "+10% атака, +20% защита на 10 минут" },
+    ],
+    techs: [
+      { id: "guild_bounty", name: "Добыча гильдий", icon: "🏆", cost: { food: 500, gold: 40 }, time: 300, effect: { prod: 0.08 }, req: { aura_hall: 1 }, desc: "+8% добыча ресурсов" },
+      { id: "beast_mastery", name: "Звериное мастерство", icon: "🐾", cost: { wood: 500, gold: 40 }, time: 300, effect: { atk: 0.05, def: 0.05 }, req: { beast_lab: 1 }, desc: "+5% атака и защита" },
+    ],
+  },
+  {
+    id: "noktari",
+    name: "Ноктари",
+    race: "Ноктари",
+    title: "Владыки эфирных искусств",
+    energyName: "Эфир",
+    energyIcon: "💎",
+    color: "#38bdf8",
+    color2: "#075985",
+    capital: "Цитадель Нуар",
+    lore: "Ноктари черпают силу из эфира — ткани, что шьёт звёздная пыль между мирами. Их города парят над кристальными скалами, а барьеры Ноктари держат удары армий. Они молчаливы, потому что говорят на языке пространственных линий.",
+    bonus: { def: 0.20, research: 0.25, atk: -0.10 },
+    bonusText: "+20% защита, +25% скорость исследований, −10% атака",
+    penaltyText: "Маги эфира редки в ближнем бою: атака слабее.",
+    uniqueBuildings: [
+      { id: "crystal_spire", name: "Кристальный шпиль", icon: "🔮", max: 10, cost: { stone: 400, iron: 300, gold: 30 }, effect: { def: 0.08 }, desc: "+8% защита за уровень" },
+      { id: "aether_workshop", name: "Мастерская эфира", icon: "⚗️", max: 10, cost: { stone: 350, iron: 350, gold: 30 }, effect: { research: 0.08, prod: 0.03 }, desc: "+8% исследования, +3% добыча за уровень" },
+      { id: "mirror_hall", name: "Зал зеркал", icon: "🪞", max: 5, cost: { stone: 400, iron: 300, gold: 45 }, effect: { def: 0.05, atk: 0.05 }, desc: "+5% защита и атака за уровень" },
+      { id: "echo_observatory", name: "Обсерватория эха", icon: "🔭", max: 5, cost: { stone: 350, wood: 300, gold: 40 }, effect: { loot: 0.10 }, desc: "+10% добыча за уровень" },
+      { id: "rift_gate", name: "Врата разлома", icon: "🌀", max: 5, cost: { stone: 500, iron: 400, gold: 55 }, effect: { def: 0.06 }, desc: "Открывает архонтов нуара. +6% защита за уровень" },
+    ],
+    units: [
+      ["Ученик эфира", "mag", 10, 12, 4, 1, { food: 55, wood: 45 }, 60, { barracks: 1 }],
+      ["Ткач барьеров", "mag", 12, 20, 4, 1, { food: 75, wood: 60, iron: 30 }, 90, { crystal_spire: 1 }],
+      ["Кристальный страж", "inf", 16, 24, 3, 2, { food: 90, wood: 80, iron: 60 }, 130, { crystal_spire: 2 }],
+      ["Искатель разломов", "scout", 14, 10, 10, 1, { food: 60, wood: 30 }, 50, { echo_observatory: 1 }],
+      ["Звездочёт", "mag", 26, 18, 4, 2, { food: 130, wood: 90, iron: 70 }, 170, { echo_observatory: 2 }],
+      ["Хранитель врат", "elite", 24, 36, 3, 3, { food: 190, wood: 140, iron: 130 }, 250, { rift_gate: 1 }],
+      ["Магистр эфира", "mag", 36, 28, 4, 3, { food: 240, wood: 180, iron: 160, gold: 15 }, 300, { aether_workshop: 1 }],
+      ["Архонт Нуара", "elite", 46, 48, 4, 4, { food: 340, wood: 260, iron: 280, gold: 40 }, 430, { mirror_hall: 2 }],
+    ],
+    generals: [
+      { name: "Вестра Нуар", title: "Хранительница врат", rarity: "epic", params: { atk: 3, def: 7, cmdAtk: 2, cmdDef: 6, medicine: 3, career: 4, war: 3 } },
+      { name: "Орин Твай", title: "Звездочёт", rarity: "rare", params: { atk: 4, def: 4, cmdAtk: 3, cmdDef: 4, medicine: 2, career: 6, war: 2 } },
+      { name: "Магистер Вейл", title: "Архонт эфира", rarity: "epic", params: { atk: 5, def: 6, cmdAtk: 4, cmdDef: 5, medicine: 2, career: 3, war: 4 } },
+    ],
+    abilities: [
+      { id: "aether_barrier", name: "Эфирный барьер", icon: "💠", energy: 35, duration: 600, effect: { def: 0.40 }, desc: "+40% защита на 10 минут" },
+      { id: "space_warp", name: "Искажение пространства", icon: "🌀", energy: 30, duration: 600, effect: { loot: 0.30, def: 0.10 }, desc: "+30% добыча, +10% защита на 10 минут" },
+      { id: "crystal_guard", name: "Кристальная гарда", icon: "🛡️", energy: 30, duration: 600, effect: { atk: 0.10, def: 0.25 }, desc: "+10% атака, +25% защита на 10 минут" },
+    ],
+    techs: [
+      { id: "aether_focus", name: "Фокус эфира", icon: "💎", cost: { iron: 500, gold: 40 }, time: 300, effect: { research: 0.10, prod: 0.04 }, req: { aether_workshop: 1 }, desc: "+10% исследования, +4% добыча" },
+      { id: "rift_wisdom", name: "Мудрость разлома", icon: "🌌", cost: { stone: 500, gold: 40 }, time: 300, effect: { def: 0.08 }, req: { crystal_spire: 1 }, desc: "+8% защита" },
+    ],
+  },
+  {
+    id: "hikaris",
+    name: "Хикарис",
+    race: "Хикариты",
+    title: "Орден Вечного Рассвета",
+    energyName: "Жизненное дыхание",
+    energyIcon: "☀️",
+    color: "#fbbf24",
+    color2: "#92400e",
+    capital: "Золотая крепость Акира",
+    lore: "Хикариты — народ рассвета: они живут в утренние часы, когда солнце касается горизонта, и черпают силу из дыхания жизни. Их стойки несокрушимы, а контрудары точны, как удар по струне самисена.",
+    bonus: { def: 0.15, prod: 0.10, popCap: 0.10, atk: -0.10 },
+    bonusText: "+15% защита, +10% добыча, +10% лимит населения, −10% атака",
+    penaltyText: "Монахи не гонятся за силой: атака слабее.",
+    uniqueBuildings: [
+      { id: "dawn_temple", name: "Храм рассвета", icon: "🌅", max: 10, cost: { stone: 400, wood: 300, gold: 30 }, effect: { atk: 0.06, def: 0.04 }, desc: "+6% атака, +4% защита за уровень" },
+      { id: "eternal_flame", name: "Зал вечного пламени", icon: "🕯️", max: 10, cost: { stone: 350, iron: 250, gold: 25 }, effect: { losses: -0.05 }, desc: "−5% потерь в боях за уровень" },
+      { id: "stance_monastery", name: "Монастырь стоек", icon: "🧘", max: 10, cost: { stone: 400, wood: 350, gold: 30 }, effect: { def: 0.08 }, desc: "+8% защита за уровень" },
+      { id: "sword_shrine", name: "Святилище клинка", icon: "⛩️", max: 5, cost: { wood: 400, iron: 350, gold: 45 }, effect: { atk: 0.07 }, desc: "Открывает клинки зари. +7% атака за уровень" },
+      { id: "first_light_tower", name: "Башня первого света", icon: "🌞", max: 5, cost: { stone: 450, iron: 250, gold: 50 }, effect: { def: 0.05, prod: 0.05 }, desc: "+5% защита, +5% добыча за уровень" },
+    ],
+    units: [
+      ["Боевой монах", "inf", 13, 13, 4, 1, { food: 60, wood: 40 }, 60, { barracks: 1 }],
+      ["Мастер стойки", "inf", 15, 19, 4, 1, { food: 80, wood: 50, iron: 30 }, 90, { stance_monastery: 1 }],
+      ["Клинок рассвета", "elite", 22, 16, 6, 2, { food: 120, iron: 80 }, 150, { sword_shrine: 1 }],
+      ["Лучник зари", "arch", 18, 10, 6, 1, { food: 70, wood: 75 }, 85, { archery: 1 }],
+      ["Хранитель дыхания", "inf", 20, 26, 4, 2, { food: 140, wood: 90, iron: 80 }, 180, { eternal_flame: 1 }],
+      ["Клинок зари", "cav", 30, 22, 8, 3, { food: 180, wood: 90, iron: 110 }, 230, { stable: 2 }],
+      ["Мастер вечного движения", "elite", 38, 30, 6, 3, { food: 230, wood: 170, iron: 150, gold: 20 }, 290, { dawn_temple: 1 }],
+      ["Гранд-мастер Акира", "elite", 50, 44, 5, 4, { food: 330, wood: 240, iron: 260, gold: 35 }, 420, { first_light_tower: 1 }],
+    ],
+    generals: [
+      { name: "Акира Сун", title: "Первый мастер стойки", rarity: "epic", params: { atk: 4, def: 6, cmdAtk: 3, cmdDef: 5, medicine: 3, career: 4, war: 5 } },
+      { name: "Хана Юки", title: "Клинок рассвета", rarity: "epic", params: { atk: 6, def: 4, cmdAtk: 5, cmdDef: 3, medicine: 2, career: 3, war: 4 } },
+      { name: "Генсин Мару", title: "Наставник вечного пламени", rarity: "rare", params: { atk: 3, def: 5, cmdAtk: 2, cmdDef: 4, medicine: 5, career: 5, war: 3 } },
+    ],
+    abilities: [
+      { id: "dawn_breath", name: "Дыхание рассвета", icon: "🌅", energy: 30, duration: 600, effect: { def: 0.20, losses: -0.30 }, desc: "+20% защита, −30% потери на 10 минут" },
+      { id: "counter_stance", name: "Стойка контрудара", icon: "⚔️", energy: 30, duration: 600, effect: { atk: 0.20, def: 0.20 }, desc: "+20% атака и защита на 10 минут" },
+      { id: "eternal_flame_ab", name: "Пламя вечности", icon: "🔥", energy: 40, duration: 600, effect: { atk: 0.30, def: 0.15 }, desc: "+30% атака, +15% защита на 10 минут" },
+    ],
+    techs: [
+      { id: "eternal_stance", name: "Вечная стойка", icon: "🧘", cost: { stone: 500, gold: 40 }, time: 300, effect: { def: 0.08 }, req: { stance_monastery: 1 }, desc: "+8% защита" },
+      { id: "breath_of_war", name: "Дыхание войны", icon: "☀️", cost: { wood: 500, gold: 40 }, time: 300, effect: { atk: 0.06, def: 0.04 }, req: { dawn_temple: 1 }, desc: "+6% атака, +4% защита" },
+    ],
+  },
+];
+
+function factionById(id) { return FACTIONS.find(f => f.id === id) || FACTIONS[0]; }
+
+/* ================= ВОЙСКА ================= */
+/* Расовые юниты + три универсальных (ополчение, разведка, обоз). */
+
+const UNIT_CLASSES = {
+  inf: { name: "Пехота", icon: "🗡️" },
+  arch: { name: "Лучники", icon: "🏹" },
+  cav: { name: "Кавалерия", icon: "🐎" },
+  mag: { name: "Магия", icon: "🔮" },
+  beast: { name: "Звери", icon: "🐾" },
+  scout: { name: "Разведка", icon: "👁️" },
+  elite: { name: "Элита", icon: "👑" },
+  cart: { name: "Обоз", icon: "🛞" },
+};
+
+const UNITS = [];
+FACTIONS.forEach(f => {
+  f.units.forEach((u, i) => {
+    UNITS.push({
+      id: `${f.id}_u${i + 1}`, faction: f.id, name: u[0], cls: u[1],
+      atk: u[2], def: u[3], speed: u[4], cap: u[5], cost: u[6], time: u[7], req: u[8] || null,
+    });
+  });
+});
+UNITS.push(
+  { id: "militia", faction: null, name: "Ополчение", cls: "inf", atk: 5, def: 5, speed: 3, cap: 1, cost: { food: 40, wood: 20 }, time: 30, req: null },
+  { id: "scout", faction: null, name: "Разведчик", cls: "scout", atk: 2, def: 3, speed: 9, cap: 1, cost: { food: 30 }, time: 20, req: null },
+  { id: "transport", faction: null, name: "Обоз", cls: "cart", atk: 0, def: 2, speed: 5, cap: 1, cost: { wood: 60, food: 20 }, time: 45, req: null },
+);
+
+function unitDef(uid) { return UNITS.find(u => u.id === uid); }
+function factionUnits(fid) { return UNITS.filter(u => u.faction === fid); }
+
+/* ================= ЗДАНИЯ (общие) ================= */
+/* Уникальные здания фракций живут в FACTIONS[].uniqueBuildings. */
+
+const BUILDINGS = [
+  { id: "castle", name: "Главная резиденция", icon: "🏰", cat: "main", max: 10, cost: { wood: 800, stone: 800, iron: 400, food: 800 }, desc: "Главная постройка. Ограничивает уровень остальных." },
+  { id: "townhall", name: "Ратуша", icon: "🏛️", cat: "main", max: 10, cost: { wood: 300, stone: 300 }, effect: { gold: 0.08 }, desc: "+8% золота за уровень" },
+  { id: "farm", name: "Ферма", icon: "🌾", cat: "res", max: 20, cost: { wood: 100, food: 40 }, prod: { food: 35 }, desc: "+35 продовольствия/час за уровень" },
+  { id: "lumber", name: "Лесопилка", icon: "🪓", cat: "res", max: 20, cost: { wood: 100, food: 50 }, prod: { wood: 30 }, desc: "+30 дерева/час за уровень" },
+  { id: "quarry", name: "Каменоломня", icon: "⛏️", cat: "res", max: 20, cost: { wood: 100, food: 50 }, prod: { stone: 25 }, desc: "+25 камня/час за уровень" },
+  { id: "ironmine", name: "Железный рудник", icon: "🔩", cat: "res", max: 20, cost: { wood: 120, food: 60 }, prod: { iron: 20 }, desc: "+20 железа/час за уровень" },
+  { id: "quarters", name: "Жилые кварталы", icon: "🛖", cat: "infra", max: 20, cost: { wood: 80, food: 40 }, pop: 50, desc: "+50 населения за уровень" },
+  { id: "warehouse", name: "Склад", icon: "📦", cat: "infra", max: 20, cost: { wood: 150, stone: 100 }, cap: 3500, desc: "+3500 к лимиту ресурсов за уровень" },
+  { id: "treasury", name: "Казначейство", icon: "🏦", cat: "infra", max: 10, cost: { stone: 300, iron: 150 }, effect: { gold: 0.06, protect: 0.05 }, desc: "+6% золота, +5% защита ресурсов за уровень" },
+  { id: "barracks", name: "Казармы", icon: "⚔️", cat: "mil", max: 10, cost: { wood: 200, stone: 150, food: 100 }, desc: "Открывает тренировку войск и сильные юниты" },
+  { id: "stable", name: "Конюшня", icon: "🐎", cat: "mil", max: 10, cost: { wood: 250, food: 150 }, effect: { speed: 0.03 }, desc: "Открывает кавалерию. +3% скорость за уровень" },
+  { id: "archery", name: "Стрельбище", icon: "🏹", cat: "mil", max: 10, cost: { wood: 200, iron: 100 }, effect: { atk: 0.03 }, desc: "Открывает лучников. +3% атака за уровень" },
+  { id: "academy", name: "Академия", icon: "📚", cat: "spec", max: 10, cost: { wood: 250, stone: 250, iron: 100 }, effect: { research: 0.05 }, desc: "Ячейка исследований. +5% скорость исследований за уровень" },
+  { id: "university", name: "Университет", icon: "🎓", cat: "spec", max: 5, cost: { stone: 400, iron: 300, gold: 40 }, effect: { research: 0.08 }, desc: "Вторая ячейка исследований. +8% скорость за уровень" },
+  { id: "smithy", name: "Кузница", icon: "🔨", cat: "mil", max: 10, cost: { wood: 150, stone: 200, iron: 100 }, desc: "Открывает улучшение атаки войск" },
+  { id: "hospital", name: "Лазарет", icon: "🏥", cat: "mil", max: 10, cost: { wood: 200, stone: 200, food: 150 }, effect: { losses: -0.06 }, desc: "−6% потерь в боях за уровень" },
+  { id: "wall", name: "Стены", icon: "🧱", cat: "mil", max: 10, cost: { stone: 300, iron: 100 }, effect: { def: 0.08 }, desc: "+8% защита за уровень" },
+  { id: "cannon", name: "Орудийная башня", icon: "💣", cat: "mil", max: 10, cost: { stone: 350, iron: 250 }, effect: { def: 0.05, atk: 0.03 }, desc: "+5% защита, +3% атака за уровень" },
+  { id: "watchtower", name: "Башня дозора", icon: "🗼", cat: "spec", max: 10, cost: { wood: 200, stone: 200 }, effect: { loot: 0.05, def: 0.03 }, desc: "+5% добыча, +3% защита за уровень" },
+  { id: "market", name: "Рынок", icon: "⚖️", cat: "spec", max: 5, cost: { wood: 200, stone: 200 }, desc: "Открывает торговлю ресурсов на золото" },
+  { id: "hq", name: "Зал генералов", icon: "🎖️", cat: "spec", max: 5, cost: { wood: 300, stone: 300, iron: 200, gold: 50 }, desc: "Открывает наём генералов" },
+  { id: "vault", name: "Тайник", icon: "🕳️", cat: "spec", max: 10, cost: { stone: 250, iron: 150 }, effect: { protect: 0.12 }, desc: "+12% защита ресурсов от грабежа за уровень" },
+  { id: "embassy", name: "Посольство", icon: "🤝", cat: "spec", max: 5, cost: { wood: 250, stone: 250, gold: 30 }, effect: { allyBonus: 0.02 }, desc: "+2% бонус альянса за уровень" },
+];
+
+function allBuildings(fid) {
+  const f = factionById(fid);
+  return [...BUILDINGS, ...f.uniqueBuildings.map(b => ({ ...b, cat: "uniq" }))];
+}
+function bDef(id, fid) {
+  return BUILDINGS.find(b => b.id === id) || (fid ? factionById(fid).uniqueBuildings.find(b => b.id === id) : null);
+}
+
+/* ================= ТЕХНОЛОГИИ ================= */
+
+const TECHS = [
+  { id: "war_craft_1", name: "Боевое искусство I", icon: "⚔️", cost: { iron: 300, gold: 30 }, time: 240, effect: { atk: 0.05 }, req: { academy: 1 }, desc: "+5% атака" },
+  { id: "war_craft_2", name: "Боевое искусство II", icon: "⚔️", cost: { iron: 600, gold: 60 }, time: 480, effect: { atk: 0.08 }, req: { academy: 3 }, desc: "+8% атака" },
+  { id: "iron_wall_1", name: "Железный свод I", icon: "🛡️", cost: { stone: 300, gold: 30 }, time: 240, effect: { def: 0.05 }, req: { academy: 1 }, desc: "+5% защита" },
+  { id: "iron_wall_2", name: "Железный свод II", icon: "🛡️", cost: { stone: 600, gold: 60 }, time: 480, effect: { def: 0.08 }, req: { academy: 3 }, desc: "+8% защита" },
+  { id: "harvest_1", name: "Щедрый урожай I", icon: "🌾", cost: { food: 300, gold: 30 }, time: 240, effect: { prod: 0.05 }, req: { academy: 1 }, desc: "+5% добыча" },
+  { id: "harvest_2", name: "Щедрый урожай II", icon: "🌾", cost: { food: 600, gold: 60 }, time: 480, effect: { prod: 0.08 }, req: { academy: 3 }, desc: "+8% добыча" },
+  { id: "swift_build", name: "Искусство зодчих", icon: "🏗️", cost: { wood: 400, gold: 40 }, time: 360, effect: { buildSpeed: 0.10 }, req: { townhall: 2 }, desc: "−10% время стройки" },
+];
+FACTIONS.forEach(f => f.techs.forEach(t => TECHS.push(t)));
+function techDef(id) { return TECHS.find(t => t.id === id); }
+
+/* ================= ОАЗИСЫ / АРТЕФАКТЫ / ЭКСПЕДИЦИИ ================= */
+
+const OASES = [
+  { id: "o1", name: "Древесный оазис", icon: "🌴", res: "wood", bonus: 0.25, guard: 150, x: 150, y: 330 },
+  { id: "o2", name: "Каменный оазис", icon: "⛰️", res: "stone", bonus: 0.25, guard: 150, x: 620, y: 120 },
+  { id: "o3", name: "Железный оазис", icon: "🗻", res: "iron", bonus: 0.25, guard: 180, x: 300, y: 560 },
+  { id: "o4", name: "Пищевой оазис", icon: "🌾", res: "food", bonus: 0.25, guard: 180, x: 560, y: 500 },
+  { id: "o5", name: "Смешанный оазис", icon: "🏝️", res: "all", bonus: 0.20, guard: 250, x: 880, y: 350 },
+];
+
+const ARTIFACTS = [
+  { id: "shield", name: "🛡️ Древний щит", rarity: "common", effect: { def: 0.05 }, desc: "+5% защиты" },
+  { id: "amulet", name: "🧿 Амулет урожая", rarity: "common", effect: { prod: 0.05 }, desc: "+5% добычи всего" },
+  { id: "sword", name: "⚔️ Меч завоевателя", rarity: "rare", effect: { atk: 0.08 }, desc: "+8% атаки" },
+  { id: "crown", name: "👑 Корона королей", rarity: "epic", effect: { atk: 0.10, def: 0.10, prod: 0.10 }, desc: "+10% ко всему" },
+];
+
+const EXPEDITIONS = [
+  { id: "short", name: "Короткая — 2 мин", time: 2 * 60000 },
+  { id: "mid", name: "Средняя — 5 мин", time: 5 * 60000 },
+  { id: "long", name: "Долгая — 10 мин", time: 10 * 60000 },
+];
+
+const GENERAL_PARAMS = [
+  { id: "atk", name: "Личная атака" },
+  { id: "def", name: "Личная защита" },
+  { id: "cmdAtk", name: "Управление атакой" },
+  { id: "cmdDef", name: "Управление защитой" },
+  { id: "medicine", name: "Медицина" },
+  { id: "career", name: "Карьера" },
+  { id: "war", name: "Военное дело" },
+];
+
+/* ================= КВЕСТЫ СОВЕТНИКА ================= */
+
+const QUESTS = [
+  { id: "q1", text: "Построй Жилые кварталы до 2 уровня", reward: { wood: 800, stone: 800, iron: 800, food: 800, gold: 50 }, check: s => (s.buildings.quarters || 0) >= 2 },
+  { id: "q2", text: "Подготовь 10 воинов", reward: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 80 }, check: s => Object.values(s.trainedTotal || {}).reduce((a, b) => a + b, 0) >= 10 },
+  { id: "q3", text: "Изучи первую технологию", reward: { wood: 1200, stone: 1200, iron: 1200, food: 1200, gold: 100 }, check: s => (s.researchDone || []).length > 0 },
+  { id: "q4", text: "Захвати крепость или цитадель", reward: { wood: 1500, stone: 1500, iron: 1500, food: 1500, gold: 150 }, check: s => (s.world || []).some(o => s.captured.includes(o.id) && (o.type === "fortress" || o.type === "citadel")) },
+  { id: "q5", text: "Активируй расовую способность", reward: { wood: 1000, stone: 1000, iron: 1000, food: 1000, gold: 100 }, check: s => (s.abilitiesUsed || 0) >= 1 },
+  { id: "q6", text: "Отправь армию на карту мира", reward: { food: 1500, gold: 120 }, check: s => (s.marches || []).length > 0 || (s.world || []).some(o => s.captured.includes(o.id)) },
+  { id: "q7", text: "Проведи разведку объекта на карте", reward: { wood: 800, stone: 800, gold: 60 }, check: s => (s.scouted || []).length > 0 },
+  { id: "q8", text: "Найми генерала в Зал генералов", reward: { iron: 1200, gold: 100 }, check: s => (s.generals || []).length > 0 },
+];
+
+/* ================= АЛЬЯНСЫ ================= */
+
+const ALLIANCES = [
+  {
+    id: "a1", name: "Багровая империя", tag: "БАГР", members: 1240, power: 98000, faction: "eizen",
+    leader: "Император Сэйро", motto: "Клинок империи не знает пощады", desc: "+5% добычи",
+    membersList: ["Император Сэйро", "Маршал Каэдэ", "Генерал Рэн", "Дозор Хиро", "Ветер Аяка"],
+    founded: "Первый год Эпохи Клинка", state: "neutral",
+  },
+  {
+    id: "a2", name: "Орден Феникса", tag: "ФНК", members: 870, power: 76000, faction: "hikaris",
+    leader: "Магистр Акари", motto: "Из пепла — к рассвету", desc: "+5% добычи",
+    membersList: ["Магистр Акари", "Рыцарь Хидэ", "Сестра Юки", "Копьё Кэндзи", "Пламя Мори"],
+    founded: "Второй год Эпохи Клинка", state: "neutral",
+  },
+  {
+    id: "a3", name: "Северный союз", tag: "СВР", members: 655, power: 54000, faction: "arkvel",
+    leader: "Владыка Лесов Тарн", motto: "Лес помнит каждого", desc: "+5% добычи",
+    membersList: ["Владыка Лесов Тарн", "Следопыт Гарр", "Охотница Мирл", "Друид Орн", "Стрелок Финн"],
+    founded: "Третий год Эпохи Клинка", state: "neutral",
+  },
+  {
+    id: "a4", name: "Легион Теней", tag: "ЛНТ", members: 430, power: 41000, faction: "kageri",
+    leader: "Клановый Лорд Куро", motto: "Тень видит всё", desc: "+5% добычи",
+    membersList: ["Клановый Лорд Куро", "Тень Мэй", "Мастер Печатей Дзэн", "Ниндзя Рю", "Шёпот Кагэ"],
+    founded: "Третий год Эпохи Клинка", state: "neutral",
+  },
+  {
+    id: "a5", name: "Железное братство", tag: "ЖБР", members: 210, power: 19000, faction: "noktari",
+    leader: "Архимаг Велен", motto: "Эфир — наша стихия", desc: "+5% добычи",
+    membersList: ["Архимаг Велен", "Хранитель Крис", "Чародейка Ния", "Рунный мастер Торн", "Юная ученица Эли"],
+    founded: "Четвёртый год Эпохи Клинка", state: "neutral",
+  },
+];
+function allianceDef(id) { return ALLIANCES.find(a => a.id === id); }
+
+/* ================= МИР: ТЕРРИТОРИИ И КАРТА ================= */
+/* viewBox 0 0 1000 700. Пути — декоративные территории фракций. */
+
+const TERRITORIES = [
+  { id: "kageri", path: "M70,90 C120,40 260,40 320,90 C370,130 360,230 310,280 C250,330 120,320 80,260 C40,200 40,130 70,90 Z" },
+  { id: "eizen", path: "M680,80 C740,30 880,40 930,100 C970,160 960,250 900,290 C830,330 700,320 670,250 C640,180 640,120 680,80 Z" },
+  { id: "hikaris", path: "M390,220 C440,180 560,180 610,230 C660,280 650,380 590,430 C530,470 430,470 390,420 C340,370 340,270 390,220 Z" },
+  { id: "arkvel", path: "M100,400 C160,350 290,360 340,420 C380,470 370,570 310,620 C250,660 130,650 90,590 C50,530 50,440 100,400 Z" },
+  { id: "noktari", path: "M660,420 C720,370 860,380 910,440 C950,500 940,590 880,630 C810,670 690,660 650,590 C610,530 610,460 660,420 Z" },
+];
+
+const CAPITAL_POS = {
+  kageri: { x: 190, y: 170 }, eizen: { x: 810, y: 160 }, hikaris: { x: 500, y: 320 },
+  arkvel: { x: 200, y: 500 }, noktari: { x: 800, y: 520 },
+};
+
+/* Типы объектов на карте. */
+const MAP_TYPES = {
+  capital: { name: "Столица", icon: "👑" },
+  castle: { name: "Замок", icon: "🏰" },
+  fortress: { name: "Пограничная крепость", icon: "🛡️" },
+  citadel: { name: "Военная цитадель", icon: "⚔️" },
+  resource: { name: "Ресурсная территория", icon: "💎" },
+  oasis: { name: "Оазис", icon: "🌴" },
+  ruin: { name: "Руины", icon: "🗿" },
+};
+
+const CASTLE_NAMES = ["Клык", "Тень", "Железо", "Рассвет", "Буря", "Ворон", "Пепел", "Мороз", "Солнце", "Луна", "Гроза", "Клык Севера", "Полынь", "Ястреб", "Заря"];
+
+/* ================= ХАРАКТЕРИСТИКИ ВОЙСК (здоровье, содержание, способности) ================= */
+
+const CLS_SPECIAL = {
+  inf:   { hpF: 2.2, upkeep: 1.2, special: "Стойкий строй: +10% защита при обороне захваченного объекта" },
+  arch:  { hpF: 1.4, upkeep: 1.0, special: "Залп: игнорирует 25% защиты гарнизона цели" },
+  cav:   { hpF: 1.6, upkeep: 1.8, special: "Натиск: +15% скорость марша" },
+  mag:   { hpF: 1.1, upkeep: 1.5, special: "Сплэш: задевает до 20% гарнизона целиком" },
+  beast: { hpF: 1.9, upkeep: 2.2, special: "Свирепость: +12% атака при потерях отряда" },
+  scout: { hpF: 0.9, upkeep: 0.7, special: "Разведка: точные данные о гарнизоне и защите цели" },
+  elite: { hpF: 2.4, upkeep: 2.6, special: "Лидер: −6% потери всему отряду" },
+  cart:  { hpF: 1.2, upkeep: 0.5, special: "Обоз: +20% добычи в набегах" },
+};
+
+UNITS.forEach(u => {
+  const cs = CLS_SPECIAL[u.cls] || CLS_SPECIAL.inf;
+  u.hp = Math.round(30 + u.atk * 0.6 + u.def * 1.8 * cs.hpF);
+  u.upkeep = Math.max(1, Math.round(u.cap * cs.upkeep)); // продовольствия в час за 1 юнита
+  u.special = cs.special;
+});
+
+function totalUpkeep(s) {
+  let f = 0;
+  for (const [uid, n] of Object.entries(s.army)) {
+    const u = unitDef(uid);
+    if (u) f += u.upkeep * n;
+  }
+  return f;
+}
+
+/* ================= ДЕЙСТВИЯ НА КАРТЕ ================= */
+
+const ACTIONS = {
+  scout:     { name: "Разведка",  icon: "🔭", energy: 5,  desc: "Раскрывает гарнизон, защиту и добычу цели. Армия не отправляется." },
+  attack:    { name: "Нападение", icon: "⚔️", desc: "Полный штурм: захват объекта при победе, трофеи и дань." },
+  raid:      { name: "Грабёж",    icon: "💰", desc: "Быстрый набег: добыча без захвата. Объект остаётся, но потери выше." },
+  siege:     { name: "Осада",     icon: "🪨", desc: "Медленный штурм стен: −30% защиты цели, зато ниже потери." },
+  reinforce: { name: "Подкрепление", icon: "🛡️", desc: "Отправка войск в свой захваченный объект." },
+  capture:   { name: "Захват",    icon: "🚩", desc: "Захват объекта по правилам. Столицы захватить нельзя." },
+};
+/* Типы, которые можно захватить. Столицы — нельзя. */
+const CAPTURABLE_TYPES = ["castle", "fortress", "citadel", "resource", "oasis", "ruin"];
+
+/* ================= ЭКИПИРОВКА ГЕНЕРАЛОВ ================= */
+
+const EQUIP_ITEMS = [
+  { id: "eq_sword1", slot: "weapon", name: "Клинок мастера", icon: "🗡️", cost: { gold: 60 }, params: { atk: 2 }, desc: "+2 личной атаки" },
+  { id: "eq_sword2", slot: "weapon", name: "Двуручный меч", icon: "⚔️", cost: { gold: 150 }, params: { atk: 4, war: 1 }, desc: "+4 атаки, +1 военное дело" },
+  { id: "eq_armor1", slot: "armor", name: "Кольчуга", icon: "🥋", cost: { gold: 60 }, params: { def: 2 }, desc: "+2 личной защиты" },
+  { id: "eq_armor2", slot: "armor", name: "Доспех лорда", icon: "🛡️", cost: { gold: 150 }, params: { def: 4, cmdDef: 1 }, desc: "+4 защиты, +1 управление защитой" },
+  { id: "eq_tal1", slot: "talisman", name: "Талисман удачи", icon: "🧿", cost: { gold: 50 }, params: { career: 2 }, desc: "+2 карьеры (больше опыта)" },
+  { id: "eq_tal2", slot: "talisman", name: "Свиток предков", icon: "📜", cost: { gold: 140 }, params: { career: 3, medicine: 2 }, desc: "+3 карьеры, +2 медицины" },
+];
+const EQUIP_SLOTS = [
+  { slot: "weapon", name: "Оружие", icon: "⚔️" },
+  { slot: "armor", name: "Доспех", icon: "🛡️" },
+  { slot: "talisman", name: "Талисман", icon: "🧿" },
+];
+
+/* ================= СПОСОБНОСТИ И ПАССИВЫ ГЕНЕРАЛОВ ================= */
+
+const GENERAL_ABILITIES = {
+  kageri: [
+    { id: "ga_shadow", name: "Тень клана", icon: "🌑", desc: "+8% к добыче отряда" },
+    { id: "ga_seal", name: "Печать страха", icon: "🔯", desc: "−5% потери войск при штурме" },
+  ],
+  eizen: [
+    { id: "ga_blade", name: "Духовный клинок", icon: "⚔️", desc: "+10% атака отряда" },
+    { id: "ga_oath", name: "Обет предков", icon: "🏮", desc: "−6% потери войск в бою" },
+  ],
+  arkvel: [
+    { id: "ga_hunt", name: "Охотничий зов", icon: "🏹", desc: "+15% скорость марша" },
+    { id: "ga_wild", name: "Дикая тропа", icon: "🌿", desc: "+10% добыча из оазисов и ресурсных зон" },
+  ],
+  noktari: [
+    { id: "ga_port", name: "Эфирный портал", icon: "🔮", desc: "+25% скорость марша" },
+    { id: "ga_crystal", name: "Кристальный щит", icon: "💎", desc: "−8% потери при обороне" },
+  ],
+  hikaris: [
+    { id: "ga_dawn", name: "Дыхание рассвета", icon: "🌅", desc: "+12% атака отряда" },
+    { id: "ga_sword", name: "Стойка мастера", icon: "⛩️", desc: "−7% потери войск при контрударе" },
+  ],
+};
+
+const GENERAL_PASSIVES = [
+  { param: "cmdAtk", name: "Управление атакой", desc: "+0.5% атака отряда за уровень" },
+  { param: "cmdDef", name: "Управление защитой", desc: "+0.5% защита отряда за уровень" },
+  { param: "medicine", name: "Медицина", desc: "−1% потери войск за уровень" },
+  { param: "war", name: "Военное дело", desc: "+0.5% добыча за уровень" },
+  { param: "career", name: "Карьера", desc: "+10% получаемого опыта за уровень" },
+];
+
+/* ================= РАСПОЛОЖЕНИЕ ЗДАНИЙ НА ЭКРАНЕ ЗАМКА ================= */
+/* ring — концентрическое кольцо вокруг резиденции (0 — центр). */
+
+const CITY_LAYOUT = [
+  { id: "castle", ring: 0 },
+  { id: "barracks", ring: 1 }, { id: "stable", ring: 1 }, { id: "archery", ring: 1 },
+  { id: "smithy", ring: 1 }, { id: "wall", ring: 1 }, { id: "cannon", ring: 1 }, { id: "hospital", ring: 1 },
+  { id: "farm", ring: 2 }, { id: "lumber", ring: 2 }, { id: "quarry", ring: 2 }, { id: "ironmine", ring: 2 },
+  { id: "quarters", ring: 2 }, { id: "warehouse", ring: 2 },
+  { id: "townhall", ring: 3 }, { id: "treasury", ring: 3 }, { id: "academy", ring: 3 }, { id: "university", ring: 3 },
+  { id: "watchtower", ring: 3 }, { id: "market", ring: 3 }, { id: "hq", ring: 3 }, { id: "vault", ring: 3 }, { id: "embassy", ring: 3 },
+];
+
+/* ================= ФИЛЬТРЫ КАРТЫ И ТИТУЛЫ ================= */
+
+const MAP_FILTERS = [
+  { id: "all", name: "Все объекты", types: null },
+  { id: "capital", name: "Столицы", types: ["capital"] },
+  { id: "castle", name: "Замки", types: ["castle"] },
+  { id: "fortress", name: "Крепости", types: ["fortress", "citadel"] },
+  { id: "resource", name: "Ресурсы", types: ["resource", "oasis"] },
+  { id: "ruin", name: "Руины", types: ["ruin"] },
+  { id: "captured", name: "Мои объекты", types: "captured" },
+];
+
+const PLAYER_TITLES = [
+  { lvl: 1, title: "Поселенец" }, { lvl: 3, title: "Воевода" }, { lvl: 5, title: "Барон" },
+  { lvl: 7, title: "Лорд" }, { lvl: 10, title: "Магнат" }, { lvl: 13, title: "Кондотьер" },
+  { lvl: 16, title: "Владыка" }, { lvl: 20, title: "Император" },
+];
+function playerTitle(lvl) {
+  let t = PLAYER_TITLES[0].title;
+  for (const p of PLAYER_TITLES) if (lvl >= p.lvl) t = p.title;
+  return t;
+}
+function playerLevel(s) {
+  let bsum = 0;
+  for (const lvl of Object.values(s.buildings)) bsum += lvl;
+  return 1 + Math.floor(bsum / 6);
+}
