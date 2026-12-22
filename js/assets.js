@@ -484,7 +484,8 @@ const UNIT_ART = {
     <path d="M84 40 L96 88 L90 90 L80 46 Z" fill="#d4d4d8"/>
     <path d="M78 44 L92 40" stroke="${c1}" stroke-width="4"/>
     <path d="M34 60 L28 92 L36 94 L40 64 Z" fill="#3f3f46"/>
-    <circle cx="32" cy="76" r="9" fill="${c1}" opacity=".9"/>`,
+    <circle cx="32" cy="76" r="9" fill="${c1}" opacity=".9"/>
+    <circle cx="88" cy="62" r="9" fill="${c1}" opacity=".26"/><circle cx="88" cy="62" r="3.5" fill="#fff" opacity=".6"/>`,
   arch: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M46 96 L50 64 Q60 56 70 64 L74 96 Z" fill="${c2}"/>
@@ -493,7 +494,8 @@ const UNIT_ART = {
     <path d="M88 34 Q100 60 88 86" stroke="#a16207" stroke-width="4" fill="none"/>
     <path d="M88 34 L88 86" stroke="${c1}" stroke-width="2"/>
     <path d="M36 60 L84 58" stroke="#78716c" stroke-width="3"/>
-    <path d="M84 58 L74 53 L74 63 Z" fill="#d4d4d8"/>`,
+    <path d="M84 58 L74 53 L74 63 Z" fill="#d4d4d8"/>
+    <circle cx="88" cy="60" r="8" fill="${c1}" opacity=".28"/><circle cx="88" cy="60" r="3" fill="#fff" opacity=".6"/>`,
   cav: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M28 88 Q34 70 54 68 L82 70 Q94 74 92 88 L86 96 L80 88 L44 88 L38 96 L32 96 Z" fill="${c2}"/>
@@ -503,7 +505,8 @@ const UNIT_ART = {
     <circle cx="61" cy="34" r="9" fill="#e8c39e"/>
     <path d="M52 30 Q61 20 70 30 L68 26 Q61 22 54 26 Z" fill="#1c1917"/>
     <path d="M72 40 L96 24" stroke="#d4d4d8" stroke-width="3"/>
-    <path d="M36 96 L30 104 M52 96 L48 104 M72 96 L70 104 M86 96 L88 104" stroke="#27272a" stroke-width="4"/>`,
+    <path d="M36 96 L30 104 M52 96 L48 104 M72 96 L70 104 M86 96 L88 104" stroke="#27272a" stroke-width="4"/>
+    <circle cx="92" cy="28" r="8" fill="${c1}" opacity=".28"/><circle cx="92" cy="28" r="3" fill="#fff" opacity=".7"/>`,
   mag: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M44 96 L50 60 Q60 52 70 60 L76 96 Z" fill="${c2}"/>
@@ -514,7 +517,8 @@ const UNIT_ART = {
     <circle cx="84" cy="26" r="9" fill="${c1}"/>
     <circle cx="84" cy="26" r="14" fill="none" stroke="${c1}" stroke-width="2" opacity=".6"/>
     <circle cx="36" cy="52" r="4" fill="${c1}" opacity=".8"/>
-    <circle cx="30" cy="70" r="3" fill="${c1}" opacity=".5"/>`,
+    <circle cx="30" cy="70" r="3" fill="${c1}" opacity=".5"/>
+    <circle cx="70" cy="40" r="3" fill="${c1}" opacity=".7"/><circle cx="96" cy="44" r="2.5" fill="${c1}" opacity=".5"/><circle cx="62" cy="28" r="2" fill="${c1}" opacity=".6"/>`,
   beast: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M34 92 Q30 72 48 66 L76 68 Q90 74 88 92 L80 96 L74 88 L48 88 L42 96 Z" fill="${c2}"/>
@@ -524,7 +528,8 @@ const UNIT_ART = {
     <path d="M54 66 L58 46 Q62 40 66 46 L68 66 Z" fill="#57402e"/>
     <circle cx="62" cy="38" r="8" fill="#e8c39e"/>
     <path d="M54 34 Q62 26 70 34 L68 30 Q62 26 56 30 Z" fill="#1c1917"/>
-    <path d="M40 78 L30 70 L36 84 Z" fill="${c1}" opacity=".8"/>`,
+    <path d="M40 78 L30 70 L36 84 Z" fill="${c1}" opacity=".8"/>
+    <circle cx="92" cy="60" r="6" fill="${c1}" opacity=".32"/><circle cx="92" cy="60" r="2.5" fill="#fff" opacity=".85"/>`,
   scout: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M46 96 L50 64 Q60 58 70 64 L74 96 Z" fill="${c2}" opacity=".9"/>
@@ -534,7 +539,8 @@ const UNIT_ART = {
     <path d="M80 56 L94 48" stroke="#78716c" stroke-width="3"/>
     <circle cx="98" cy="46" r="7" fill="none" stroke="${c1}" stroke-width="3"/>
     <circle cx="98" cy="46" r="2" fill="${c1}"/>
-    <path d="M36 64 L30 84" stroke="#78716c" stroke-width="3"/>`,
+    <path d="M36 64 L30 84" stroke="#78716c" stroke-width="3"/>
+    <circle cx="98" cy="46" r="9" fill="${c1}" opacity=".24"/><circle cx="98" cy="46" r="3" fill="#fff" opacity=".7"/>`,
   elite: (c1, c2) => `
     <circle cx="60" cy="102" r="28" fill="${c1}" opacity=".25"/>
     <path d="M40 96 L46 60 Q60 50 74 60 L80 96 Z" fill="${c2}"/>
@@ -544,7 +550,8 @@ const UNIT_ART = {
     <path d="M44 30 L52 18 L60 28 L68 18 L76 30 Z" fill="#fbbf24"/>
     <path d="M88 34 L98 90 L92 92 L82 40 Z" fill="#e4e4e7"/>
     <path d="M80 38 L94 34" stroke="${c1}" stroke-width="4"/>
-    <path d="M32 58 L26 92 L34 94 L38 62 Z" fill="#3f3f46"/>`,
+    <path d="M32 58 L26 92 L34 94 L38 62 Z" fill="#3f3f46"/>
+    <circle cx="60" cy="22" r="11" fill="#fbbf24" opacity=".28"/><circle cx="90" cy="58" r="8" fill="${c1}" opacity=".26"/>`,
   cart: (c1, c2) => `
     <circle cx="60" cy="102" r="26" fill="${c2}" opacity=".35"/>
     <path d="M30 78 L86 78 L82 94 L34 94 Z" fill="#57402e"/>
@@ -554,18 +561,48 @@ const UNIT_ART = {
     <circle cx="76" cy="98" r="10" fill="none" stroke="#27272a" stroke-width="4"/>
     <circle cx="44" cy="98" r="3" fill="${c1}"/>
     <circle cx="76" cy="98" r="3" fill="${c1}"/>
-    <path d="M86 82 L100 76" stroke="#78716c" stroke-width="3"/>`,
+    <path d="M86 82 L100 76" stroke="#78716c" stroke-width="3"/>
+    <circle cx="44" cy="98" r="11" fill="${c1}" opacity=".2"/><circle cx="76" cy="98" r="11" fill="${c1}" opacity=".2"/>`,
 };
 
 function unitArtSVG(fid, cls) {
   const f = factionById(fid);
   const art = UNIT_ART[cls] || UNIT_ART.inf;
+  const uid = `${fid}_${cls}`;
+  /* Аниме-энергия: радиальный всплеск-лайны из-за фигуры */
+  const rays = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2 + 0.22;
+    const x1 = 60 + Math.cos(a) * 15, y1 = 60 + Math.sin(a) * 15;
+    const x2 = 60 + Math.cos(a) * 63, y2 = 60 + Math.sin(a) * 63;
+    const bold = i % 2 === 0;
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${f.color}" stroke-width="${bold ? 2 : 1}" opacity="${bold ? 0.24 : 0.10}"/>`;
+  }).join("");
+  /* Искры энергии по краям */
+  const sparks = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2 + 1.15;
+    const r = 34 + (i % 3) * 10;
+    const x = 60 + Math.cos(a) * r, y = 60 + Math.sin(a) * r;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.2 + (i % 2) * 0.8).toFixed(1)}" fill="${f.color2}" opacity="0.55"/>`;
+  }).join("");
   return svgWrap(`
-    <defs><radialGradient id="ua_${fid}_${cls}" cx="50%" cy="40%">
-      <stop offset="0%" stop-color="${f.color2}"/><stop offset="100%" stop-color="#0f0d1a"/>
-    </radialGradient></defs>
-    <rect width="120" height="120" fill="url(#ua_${fid}_${cls})"/>
-    ${art(f.color, f.color)}`, "0 0 120 120");
+    <defs>
+      <radialGradient id="uabg_${uid}" cx="50%" cy="40%" r="78%">
+        <stop offset="0%" stop-color="${f.color2}"/>
+        <stop offset="52%" stop-color="${f.color}"/>
+        <stop offset="100%" stop-color="#0d0b16"/>
+      </radialGradient>
+      <radialGradient id="uaaura_${uid}" cx="50%" cy="56%" r="50%">
+        <stop offset="0%" stop-color="${f.color}" stop-opacity="0.55"/>
+        <stop offset="62%" stop-color="${f.color}" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="${f.color}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="120" height="120" fill="url(#uabg_${uid})"/>
+    <g>${rays}</g>
+    <circle cx="60" cy="64" r="46" fill="url(#uaaura_${uid})"/>
+    ${art(f.color, f.color)}
+    <g>${sparks}</g>
+  `, "0 0 120 120");
 }
 
 /* ================= ИНТЕРАКТИВНЫЙ ГОРОД (ЭКРАН ЗАМКА) ================= */
