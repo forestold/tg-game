@@ -51,7 +51,7 @@ function totalArmy(s) {
 /* ---- Множители: здания + технологии + раса + артефакты + генерал + бафф ---- */
 
 function effectMult(s) {
-  const m = { atk: 0, def: 0, prod: 0, loot: 0, research: 0, trainSpeed: 0, losses: 0, speed: 0, protect: 0, gold: 0, genXp: 0, buildSpeed: 0, popCap: 0, allyBonus: 0 };
+  const m = { atk: 0, def: 0, prod: 0, loot: 0, research: 0, trainSpeed: 0, losses: 0, speed: 0, protect: 0, gold: 0, genXp: 0, buildSpeed: 0, popCap: 0 };
   const add = (obj) => {
     if (!obj) return;
     for (const [k, v] of Object.entries(obj)) if (k in m) m[k] += v;
@@ -83,8 +83,6 @@ function effectMult(s) {
   }
   // расовая способность (активный бафф)
   if (s.buff && s.buff.until > Date.now()) add(s.buff.effect);
-  // альянс
-  if (s.alliance) m.allyBonus += 0.05;
   // голод: армия без продовольствия слабеет
   if (s.starving) m.atk -= 0.15;
   // полный бестиарий: постоянное усиление добычи
@@ -113,7 +111,7 @@ function rates(s) {
     if (!lvl) continue;
     for (const [res, amt] of Object.entries(b.prod)) r[res] += amt * lvl;
   }
-  let prodMult = (1 + m.prod) * (1 + m.allyBonus);
+  let prodMult = (1 + m.prod);
   // захваченные оазисы и ресурсные зоны
   for (const oid of s.captured || []) {
     const o = (s.world || []).find(w => w.id === oid);
@@ -701,41 +699,6 @@ function scoutObject(s, targetId) {
   return { ok: true, o };
 }
 
-/* ---- Дипломатия и альянс ---- */
-
-function diploState(s, aid) { return s.diplomacy?.[aid] || allianceDef(aid)?.state || "neutral"; }
-
-function joinAlliance(s, aid) {
-  if (s.alliance) return { ok: false, why: "Вы уже в альянсе" };
-  const a = allianceDef(aid);
-  if (!a) return { ok: false, why: "Альянс не найден" };
-  s.alliance = { id: aid, role: "member", joinedAt: Date.now() };
-  s.diplomacy[aid] = "ally";
-  return { ok: true, a };
-}
-
-function leaveAlliance(s) {
-  if (!s.alliance) return { ok: false, why: "Вы не в альянсе" };
-  const aid = s.alliance.id;
-  s.alliance = null;
-  if (s.diplomacy[aid] === "ally") s.diplomacy[aid] = "neutral";
-  return { ok: true };
-}
-
-function setDiplomacy(s, aid, state) {
-  if (!["ally", "war", "truce", "neutral"].includes(state)) return { ok: false, why: "Неизвестный статус" };
-  s.diplomacy[aid] = state;
-  return { ok: true };
-}
-
-function allyChatSend(s, text) {
-  text = String(text || "").trim().slice(0, 200);
-  if (!text) return { ok: false, why: "Пустое сообщение" };
-  s.allyChat.push({ author: s.nickname, text, ts: Date.now(), me: true });
-  if (s.allyChat.length > 50) s.allyChat.shift();
-  return { ok: true };
-}
-
 /* ---- Экипировка генералов ---- */
 
 function equipItem(s, gi, itemId) {
@@ -832,15 +795,4 @@ function completeTimers(s, now = Date.now()) {
   }
 
   return done;
-}
-
-/* ---- Рейтинг ---- */
-
-function leaderboard(s) {
-  const fake = ["xXx", "DarkLord", "Queen", "IronFan", "Nomad", "Viking", "Mage", "Hunter", "Titan", "Ghost",
-    "Wolf", "Fox", "Bear", "Hawk", "Shark", "Panther", "Viper", "Storm", "Blaze", "Frost"]
-    .map((n, i) => ({ name: n, power: 400 + ((i * 7919 + 13) % 3200) }));
-  const all = [...fake, { name: s.nickname + " (ты)", power: playerPower(s), me: true }];
-  all.sort((a, b) => b.power - a.power);
-  return all;
 }

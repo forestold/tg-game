@@ -307,7 +307,6 @@ const BUILDINGS = [
   { id: "market", name: "Рынок", icon: "⚖️", cat: "spec", max: 5, cost: { wood: 200, stone: 200 }, desc: "Открывает торговлю ресурсов на золото" },
   { id: "hq", name: "Зал генералов", icon: "🎖️", cat: "spec", max: 5, cost: { wood: 300, stone: 300, iron: 200, gold: 50 }, desc: "Открывает наём генералов" },
   { id: "vault", name: "Тайник", icon: "🕳️", cat: "spec", max: 10, cost: { stone: 250, iron: 150 }, effect: { protect: 0.12 }, desc: "+12% защита ресурсов от грабежа за уровень" },
-  { id: "embassy", name: "Посольство", icon: "🤝", cat: "spec", max: 5, cost: { wood: 250, stone: 250, gold: 30 }, effect: { allyBonus: 0.02 }, desc: "+2% бонус альянса за уровень" },
 ];
 
 function allBuildings(fid) {
@@ -433,42 +432,6 @@ const QUESTS = [
   { id: "q7", text: "Проведи разведку объекта на карте", reward: { wood: 800, stone: 800, gold: 60 }, check: s => (s.scouted || []).length > 0 },
   { id: "q8", text: "Найми генерала в Зал генералов", reward: { iron: 1200, gold: 100 }, check: s => (s.generals || []).length > 0 },
 ];
-
-/* ================= АЛЬЯНСЫ ================= */
-
-const ALLIANCES = [
-  {
-    id: "a1", name: "Багровая империя", tag: "БАГР", members: 1240, power: 98000, faction: "eizen",
-    leader: "Император Сэйро", motto: "Клинок империи не знает пощады", desc: "+5% добычи",
-    membersList: ["Император Сэйро", "Маршал Каэдэ", "Генерал Рэн", "Дозор Хиро", "Ветер Аяка"],
-    founded: "Первый год Эпохи Клинка", state: "neutral",
-  },
-  {
-    id: "a2", name: "Орден Феникса", tag: "ФНК", members: 870, power: 76000, faction: "hikaris",
-    leader: "Магистр Акари", motto: "Из пепла — к рассвету", desc: "+5% добычи",
-    membersList: ["Магистр Акари", "Рыцарь Хидэ", "Сестра Юки", "Копьё Кэндзи", "Пламя Мори"],
-    founded: "Второй год Эпохи Клинка", state: "neutral",
-  },
-  {
-    id: "a3", name: "Северный союз", tag: "СВР", members: 655, power: 54000, faction: "arkvel",
-    leader: "Владыка Лесов Тарн", motto: "Лес помнит каждого", desc: "+5% добычи",
-    membersList: ["Владыка Лесов Тарн", "Следопыт Гарр", "Охотница Мирл", "Друид Орн", "Стрелок Финн"],
-    founded: "Третий год Эпохи Клинка", state: "neutral",
-  },
-  {
-    id: "a4", name: "Легион Теней", tag: "ЛНТ", members: 430, power: 41000, faction: "kageri",
-    leader: "Клановый Лорд Куро", motto: "Тень видит всё", desc: "+5% добычи",
-    membersList: ["Клановый Лорд Куро", "Тень Мэй", "Мастер Печатей Дзэн", "Ниндзя Рю", "Шёпот Кагэ"],
-    founded: "Третий год Эпохи Клинка", state: "neutral",
-  },
-  {
-    id: "a5", name: "Железное братство", tag: "ЖБР", members: 210, power: 19000, faction: "noktari",
-    leader: "Архимаг Велен", motto: "Эфир — наша стихия", desc: "+5% добычи",
-    membersList: ["Архимаг Велен", "Хранитель Крис", "Чародейка Ния", "Рунный мастер Торн", "Юная ученица Эли"],
-    founded: "Четвёртый год Эпохи Клинка", state: "neutral",
-  },
-];
-function allianceDef(id) { return ALLIANCES.find(a => a.id === id); }
 
 /* ================= МИР: ТЕРРИТОРИИ И КАРТА ================= */
 /* viewBox 0 0 1000 700. Пути — декоративные территории фракций. */
@@ -601,7 +564,7 @@ const CITY_LAYOUT = [
   { id: "farm", ring: 2 }, { id: "lumber", ring: 2 }, { id: "quarry", ring: 2 }, { id: "ironmine", ring: 2 },
   { id: "quarters", ring: 2 }, { id: "warehouse", ring: 2 },
   { id: "townhall", ring: 3 }, { id: "treasury", ring: 3 }, { id: "academy", ring: 3 }, { id: "university", ring: 3 },
-  { id: "watchtower", ring: 3 }, { id: "market", ring: 3 }, { id: "hq", ring: 3 }, { id: "vault", ring: 3 }, { id: "embassy", ring: 3 },
+  { id: "watchtower", ring: 3 }, { id: "market", ring: 3 }, { id: "hq", ring: 3 }, { id: "vault", ring: 3 },
 ];
 
 /* ================= ФИЛЬТРЫ КАРТЫ И ТИТУЛЫ ================= */

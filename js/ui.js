@@ -15,7 +15,7 @@ let mapInteracting = false;
 /* ---- состояние экранов ---- */
 let armyTab = "all";
 let castleTab = "city";
-let socialTab = "ally";
+let socialTab = "events";
 let formation = null;    // { targetId, action, sel:{uid:n}, gi }
 let selBuilding = null;  // id здания в модалке
 let selGeneral = null;   // индекс генерала в модалке
@@ -396,7 +396,7 @@ function renderHome(host) {
         <button class="quick-btn" data-go="army">⚔️<span>Армия</span></button>
         <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
         <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
-        <button class="quick-btn" data-go="social">👥<span>Альянс</span></button>
+        <button class="quick-btn" data-go="social">📜<span>События</span></button>
       </div>
     </section>
 
@@ -1087,7 +1087,7 @@ function objectInfoPanel(o) {
       ${cdLeft > 0 ? `<div class="ip-row"><span>Возрождение</span><b>⏳ ${fmtTime(cdLeft)}</b></div>` : ""}`;
   } else if (o.type === "castle" || o.type === "fortress" || o.type === "citadel") {
     rows = `
-      <div class="ip-row"><span>Владелец</span><b>${scouted || captured ? (o.owner || "—") : "???"}</b></div>
+      ${(o.type === "fortress" || o.type === "citadel") && o.owner ? `<div class="ip-row"><span>Владелец</span><b>${scouted || captured ? o.owner : "???"}</b></div>` : ""}
       <div class="ip-row"><span>Первоначальная фракция</span><b style="color:${f ? f.color : "#9ca3af"}">${f ? f.name : "Нейтралы"}</b></div>
       <div class="ip-row"><span>Уровень</span><b>${o.level}</b></div>
       <div class="ip-row"><span>Гарнизон</span><b>${scouted || captured ? (o.garrison ?? o.guard ?? "—") : "???"}</b></div>
@@ -1390,8 +1390,6 @@ function generalModal(gi) {
 function renderSocial(host) {
   host.innerHTML = `
     <div class="subtabs">
-      <button class="subtab ${socialTab === "ally" ? "act" : ""}" data-st="ally">👥 Альянс</button>
-      <button class="subtab ${socialTab === "board" ? "act" : ""}" data-st="board">🏆 Рейтинг</button>
       <button class="subtab ${socialTab === "events" ? "act" : ""}" data-st="events">📜 События</button>
       <button class="subtab ${socialTab === "set" ? "act" : ""}" data-st="set">⚙️ Ещё</button>
     </div>
@@ -1400,142 +1398,8 @@ function renderSocial(host) {
   host.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { socialTab = b.dataset.st; render(); });
 
   const body = $("#social-body");
-  if (socialTab === "ally") renderAlliance(body);
-  else if (socialTab === "board") renderBoard(body);
-  else if (socialTab === "events") renderEvents(body);
+  if (socialTab === "events") renderEvents(body);
   else renderSettings(body);
-}
-
-function renderAlliance(body) {
-  const myAlly = S.alliance ? allianceDef(S.alliance.id) : null;
-
-  if (myAlly) {
-    const members = myAlly.membersList.map((m, i) =>
-      `<div class="mem-row"><span class="mem-role">${i === 0 ? "👑 Лидер" : "🛡️ Ветеран"}</span><span>${m}</span></div>`).join("")
-      + `<div class="mem-row me"><span class="mem-role">${S.alliance.role === "leader" ? "👑 Лидер" : "⚔️ Член"}</span><span>${S.nickname} (ты)</span></div>`;
-
-    const diploRows = ALLIANCES.filter(a => a.id !== myAlly.id).map(a => {
-      const ds = diploState(S, a.id);
-      const label = { ally: "🤝 Союз", war: "⚔️ Война", truce: "🕊️ Перемирие", neutral: "⚪ Нейтралитет" }[ds];
-      return `<div class="diplo-row">
-        <span>${a.name}</span>
-        <b class="diplo-${ds}">${label}</b>
-        <span class="diplo-btns">
-          <button class="btn ghost sm" data-dip="${a.id}" data-ds="ally">🤝</button>
-          <button class="btn ghost sm" data-dip="${a.id}" data-ds="war">⚔️</button>
-          <button class="btn ghost sm" data-dip="${a.id}" data-ds="truce">🕊️</button>
-        </span>
-      </div>`;
-    }).join("");
-
-    const chat = (S.allyChat || []).map(m => `
-      <div class="chat-msg ${m.me ? "me" : ""}">
-        <span class="chat-author">${m.author}</span>
-        <span class="chat-text">${m.text}</span>
-        <span class="chat-time">${new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-      </div>`).join("");
-
-    body.innerHTML = `
-      <section class="panel ally-detail" style="--fc:${(factionById(myAlly.faction) || {}).color || "#888"}">
-        <div class="panel-head">👥 ${myAlly.name} [${myAlly.tag}]</div>
-        <div class="ally-info">
-          <div class="ally-motto">«${myAlly.motto}»</div>
-          <div class="ally-meta">
-            <span>👑 ${myAlly.leader}</span>
-            <span>👥 ${myAlly.members} игроков</span>
-            <span>💪 ${myAlly.power} силы</span>
-            <span>🏛️ ${(factionById(myAlly.faction) || {}).name || "—"}</span>
-            <span>📅 ${myAlly.founded}</span>
-          </div>
-          <div class="ally-bonus">✔ Бонус членства: ${myAlly.desc} + Посольство</div>
-        </div>
-        <div class="ally-members">${members}</div>
-        <button class="btn danger sm" data-leave="1">Покинуть альянс</button>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">🕊️ Дипломатия</div>
-        ${diploRows}
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">💬 Чат альянса</div>
-        <div class="chat-box">${chat || `<p class="empty">Чат пуст. Напиши первым!</p>`}</div>
-        <div class="chat-input-row">
-          <input id="chat-in" maxlength="200" placeholder="Сообщение альянсу...">
-          <button class="btn primary sm" data-chatsend="1">➤</button>
-        </div>
-      </section>`;
-
-    body.querySelectorAll("[data-dip]").forEach(b => b.onclick = () => {
-      const res = setDiplomacy(S, b.dataset.dip, b.dataset.ds);
-      if (res.ok) {
-        const a = allianceDef(b.dataset.dip);
-        const label = { ally: "союз", war: "война", truce: "перемирие", neutral: "нейтралитет" }[b.dataset.ds];
-        toast(`Дипломатия с «${a.name}»: ${label}`);
-        render();
-      } else toast(res.why);
-    });
-    body.querySelector("[data-leave]").onclick = () => {
-      confirmBox(`Покинуть альянс «${myAlly.name}»?`, () => {
-        const res = leaveAlliance(S);
-        if (res.ok) { toast("Вы покинули альянс"); render(); } else toast(res.why);
-      });
-    };
-    const sendChat = () => {
-      const inp = $("#chat-in");
-      const res = allyChatSend(S, inp.value);
-      if (res.ok) { inp.value = ""; render(); } else toast(res.why);
-    };
-    body.querySelector("[data-chatsend]").onclick = sendChat;
-    $("#chat-in").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
-
-  } else {
-    body.innerHTML = `
-      <section class="panel">
-        <div class="panel-head">👥 Альянсы мира</div>
-        <p class="panel-note">Вступай в альянс: бонус к добыче, дипломатия и общий чат.</p>
-        <div class="ally-list">
-          ${ALLIANCES.map(a => {
-            const fc = factionById(a.faction);
-            const ds = diploState(S, a.id);
-            return `<div class="ally-item" style="--fc:${(fc || {}).color || "#888"}">
-              <div class="ai-head">
-                <span class="ai-tag">[${a.tag}]</span>
-                <b>${a.name}</b>
-                <span class="ai-diplo diplo-${ds}">${{ ally: "🤝", war: "⚔️", truce: "🕊️", neutral: "⚪" }[ds]}</span>
-              </div>
-              <div class="ai-meta">👑 ${a.leader} · 👥 ${a.members} · 💪 ${a.power}</div>
-              <div class="ai-motto">«${a.motto}»</div>
-              <div class="ai-desc">${a.desc} · ${(fc || {}).name || "—"}</div>
-              <button class="btn primary sm" data-ally="${a.id}">Вступить</button>
-            </div>`;
-          }).join("")}
-        </div>
-      </section>`;
-
-    body.querySelectorAll("[data-ally]").forEach(btn => {
-      btn.onclick = () => {
-        const res = joinAlliance(S, btn.dataset.ally);
-        if (res.ok) { toast(`Вы вступили в «${res.a.name}»!`); render(); }
-        else toast(res.why);
-      };
-    });
-  }
-}
-
-function renderBoard(body) {
-  body.innerHTML = `
-    <section class="panel">
-      <div class="panel-head">🏆 Рейтинг игроков</div>
-      <div class="lb-list">
-        ${leaderboard(S).slice(0, 20).map((e, i) => `
-          <div class="lb-row ${e.me ? "me" : ""} ${i < 3 ? "top" + (i + 1) : ""}">
-            <span class="lb-pos">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</span>
-            <span class="lb-name">${e.name}</span><b>${e.power}</b>
-          </div>`).join("")}
-      </div>
-    </section>`;
 }
 
 function renderEvents(body) {

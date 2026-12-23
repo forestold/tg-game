@@ -15,22 +15,14 @@ function hashId(str) {
   return Math.abs(h);
 }
 
-/* Имена NPC-владельцев замков (детерминированно). */
-const NPC_OWNERS = [
-  "Лорд Айдэн", "Владыка Морвейн", "Барон Тэсс", "Магистр Онри", "Дожень Каэлин",
-  "Сеньор Юэн", "Герцог Равен", "Мажор Селт", "Граф Нэйр", "Прайм Хоси",
-  "Воевода Дан", "Старейшина Илл", "Капитан Рон", "Легат Сэй", "Тайкун Хара",
-];
-
 function genCastleMeta(o) {
   const f = factionById(o.faction);
   const h = hashId(o.id);
-  const owner = NPC_OWNERS[h % NPC_OWNERS.length];
   const gen = f.generals[(h >> 3) % f.generals.length];
   const garrison = Math.round(40 + o.level * 25 + (h % 7) * 12);
   const defense = Math.round(o.guard * 1.4 + garrison * 3);
   return {
-    owner, ownerFaction: f.id,
+    ownerFaction: f.id,
     general: `${gen.name} «${gen.title}»`,
     garrison, defense,
   };
@@ -49,7 +41,7 @@ function genWorld() {
     });
   }
 
-  // Замки NPC-владельцев (по 3 на фракцию)
+  // Замки фракций (по 3 на фракцию)
   const castlePos = {
     kageri: [[110, 260], [280, 110], [300, 250]],
     eizen: [[720, 110], [880, 230], [750, 270]],
@@ -185,9 +177,6 @@ function newState(nickname, factionId) {
     scouted: [],        // разведанные объекты
     garrison: {},       // подкрепления на захваченных объектах: { objId: {uid: n} }
     world: genWorld(),
-    alliance: null,     // { id, role, joinedAt }
-    diplomacy: {},      // { allianceId: "ally" | "war" | "truce" | "neutral" }
-    allyChat: [],       // сообщения альянса
     quests: {},
     research: [],
     researchDone: [],
@@ -224,8 +213,6 @@ function load() {
     s.garrison = s.garrison || {};
     s.generals = s.generals || [];
     s.trainedTotal = s.trainedTotal || {};
-    s.diplomacy = s.diplomacy || {};
-    s.allyChat = s.allyChat || [];
     // генералы: достраиваем экипировку и историю для старых сохранений
     for (const g of s.generals || []) {
       g.equip = g.equip || {};
