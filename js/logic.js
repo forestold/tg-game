@@ -87,7 +87,13 @@ function effectMult(s) {
   if (s.alliance) m.allyBonus += 0.05;
   // голод: армия без продовольствия слабеет
   if (s.starving) m.atk -= 0.15;
+  // полный бестиарий: постоянное усиление добычи
+  if (bestiaryComplete(s)) m.loot += 0.05;
   return m;
+}
+
+function bestiaryComplete(s) {
+  return MONSTERS.every(m => ((s.kills || {})[m.id] || 0) > 0);
 }
 
 function activeGeneral(s) {
@@ -619,6 +625,8 @@ function resolveMarch(s, m) {
       for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + effectMult(s).loot));
       for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
       s.monsterKills = (s.monsterKills || 0) + 1;
+      s.kills = s.kills || {};
+      s.kills[o.monster] = (s.kills[o.monster] || 0) + 1;
       s.hunted = s.hunted || {};
       s.hunted[o.id] = Date.now();
       addGeneralXp(s, 18 + o.level * 7);

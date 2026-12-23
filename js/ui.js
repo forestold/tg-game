@@ -156,6 +156,7 @@ const TABS = [
   { id: "army", icon: "⚔️", name: "Армия" },
   { id: "world", icon: "🗺️", name: "Мир" },
   { id: "social", icon: "👥", name: "Социум" },
+  { id: "bestiary", icon: "📖", name: "Бестиарий" },
 ];
 
 function render() {
@@ -208,6 +209,7 @@ function render() {
   else if (screen === "army") renderArmy(host);
   else if (screen === "world") renderWorld(host);
   else if (screen === "social") renderSocial(host);
+  else if (screen === "bestiary") renderBestiary(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
 
@@ -215,6 +217,38 @@ function render() {
   $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
 
   renderModals();
+}
+
+/* ---------- Бестиарий ---------- */
+
+function renderBestiary(host) {
+  const kills = S.kills || {};
+  const total = S.monsterKills || 0;
+  const done = MONSTERS.filter(m => (kills[m.id] || 0) > 0).length;
+  const complete = done === MONSTERS.length;
+  host.innerHTML = `
+    <div class="bestiary-head">
+      <div class="bh-title">📖 Бестиарий</div>
+      <div class="bh-sub">Повержено чудовищ: <b>${total}</b> · Изучено: <b>${done}/${MONSTERS.length}</b></div>
+      ${complete
+        ? `<div class="bh-banner">🏆 Бестиарий заполнен — постоянный бонус к добыче +5%</div>`
+        : `<div class="bh-progress"><div style="width:${Math.round((done / MONSTERS.length) * 100)}%"></div></div>`}
+    </div>
+    <div class="bestiary-grid">
+      ${MONSTERS.map(m => {
+        const k = kills[m.id] || 0;
+        const hunted = k > 0;
+        return `
+        <div class="bst-cell ${hunted ? "hunted" : "locked"}" style="--mc:${m.color}">
+          <div class="bst-badge">${hunted ? "⚔️ ×" + k : "🔒"}</div>
+          <div class="bst-art">${monsterSVG(m.id)}</div>
+          <div class="bst-name">${m.icon} ${m.name}</div>
+          <div class="bst-tier">${"★".repeat(m.tier)}${"☆".repeat(Math.max(0, 6 - m.tier))}</div>
+          <div class="bst-stats"><span>⚔ Сила ${m.guard}</span><span>🎁 ${Math.round((m.artChance || 0) * 100)}%</span></div>
+          <div class="bst-desc">${m.desc}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
 }
 
 /* ---------- Модалки ---------- */
