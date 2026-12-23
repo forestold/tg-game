@@ -595,3 +595,116 @@ function playerLevel(s) {
   for (const lvl of Object.values(s.buildings)) bsum += lvl;
   return 1 + Math.floor(bsum / 6);
 }
+
+/* ================= ПОДЗЕМЕЛЬЯ ГЕНЕРАЛОВ =================
+   Пошаговая PvE-боевка: генерал спускается в подземелье, заходит за энергию,
+   сражается с врагами из комнат, кастует фракционные умения, пьёт зелья.
+   Награды: золото, ресурсы, опыт генералу, зелья, шанс артефакта и снаряжения.
+   Снаряжение из подземелий попадает в сумку (equipBag) и экипируется в generalModal. */
+
+const POTION_DEFS = [
+  { id: "hp", name: "Зелье здоровья", icon: "🧪", heal: 80, buy: 45, desc: "+80 HP в бою подземелья" },
+  { id: "mp", name: "Зелье маны", icon: "🔷", mana: 50, buy: 40, desc: "+50 маны в бою подземелья" },
+];
+
+/* Боевые умения генерала в подземелье (тратят ману). По одному на тип: атака / защита / лечение. */
+const DUNGEON_SKILLS = {
+  kageri: [
+    { id: "k1", name: "Теневой удар", icon: "🌑", mp: 15, type: "attack", power: 1.8, desc: "180% урона тенью" },
+    { id: "k2", name: "Покрыв тьмы", icon: "🌫️", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    { id: "k3", name: "Пожирание душ", icon: "💜", mp: 18, type: "heal", power: 0.30, desc: "Восстановить 30% HP" },
+  ],
+  eizen: [
+    { id: "e1", name: "Духовный клинок", icon: "⚔️", mp: 15, type: "attack", power: 1.8, desc: "180% урона духом" },
+    { id: "e2", name: "Барьер предков", icon: "🏮", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    { id: "e3", name: "Целебный свет", icon: "✨", mp: 18, type: "heal", power: 0.30, desc: "Восстановить 30% HP" },
+  ],
+  arkvel: [
+    { id: "a1", name: "Залп из засады", icon: "🏹", mp: 15, type: "attack", power: 1.8, desc: "180% урона из засады" },
+    { id: "a2", name: "Кора дуба", icon: "🌳", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    { id: "a3", name: "Дыхание леса", icon: "🌿", mp: 18, type: "heal", power: 0.30, desc: "Восстановить 30% HP" },
+  ],
+  noktari: [
+    { id: "n1", name: "Эфирный луч", icon: "🔮", mp: 15, type: "attack", power: 1.8, desc: "180% урона эфиром" },
+    { id: "n2", name: "Кристальный щит", icon: "💎", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    { id: "n3", name: "Резонанс", icon: "💠", mp: 18, type: "heal", power: 0.30, desc: "Восстановить 30% HP" },
+  ],
+  hikaris: [
+    { id: "h1", name: "Клинок рассвета", icon: "🌅", mp: 15, type: "attack", power: 1.8, desc: "180% урона рассвета" },
+    { id: "h2", name: "Стойка мастера", icon: "⛩️", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    { id: "h3", name: "Дар жизни", icon: "☀️", mp: 18, type: "heal", power: 0.30, desc: "Восстановить 30% HP" },
+  ],
+};
+
+/* Враги по тирам подземелий (не-боссы). Боссы — в DUNGEON_BOSSES. */
+const DUNGEON_ENEMIES = {
+  1: [
+    { id: "goblin", name: "Гоблин-застрельщик", icon: "👺", hp: 60, atk: 14, def: 4 },
+    { id: "bat", name: "Летучая мышь", icon: "🦇", hp: 45, atk: 16, def: 2 },
+    { id: "skeleton", name: "Скелет-воин", icon: "💀", hp: 70, atk: 12, def: 6 },
+    { id: "slime", name: "Кислотный слизень", icon: "🟢", hp: 80, atk: 10, def: 3 },
+  ],
+  2: [
+    { id: "orc", name: "Орк-берсерк", icon: "👹", hp: 130, atk: 24, def: 10 },
+    { id: "spider_d", name: "Гигантский паук", icon: "🕷️", hp: 110, atk: 28, def: 8 },
+    { id: "ghost", name: "Бледный призрак", icon: "👻", hp: 100, atk: 26, def: 12 },
+  ],
+  3: [
+    { id: "troll", name: "Пещерный тролль", icon: "🧌", hp: 240, atk: 38, def: 18 },
+    { id: "golem_d", name: "Каменный голем", icon: "🗿", hp: 280, atk: 32, def: 26 },
+    { id: "wyvern", name: "Виверна", icon: "🐉", hp: 220, atk: 42, def: 16 },
+  ],
+  4: [
+    { id: "wraith_k", name: "Король-призрак", icon: "👑", hp: 420, atk: 52, def: 24 },
+    { id: "demon", name: "Демон бездны", icon: "😈", hp: 480, atk: 56, def: 22 },
+    { id: "drake_d", name: "Дракон-мученик", icon: "🐲", hp: 520, atk: 50, def: 28 },
+  ],
+};
+
+/* Боссы — последняя комната каждого подземелья. */
+const DUNGEON_BOSSES = {
+  1: { id: "goblin_king", name: "Король гоблинов", icon: "👺", hp: 170, atk: 22, def: 8, boss: true },
+  2: { id: "orc_warlord", name: "Орк-полководец", icon: "👹", hp: 340, atk: 38, def: 16, boss: true },
+  3: { id: "bone_dragon", name: "Костяной дракон", icon: "☠️", hp: 600, atk: 52, def: 26, boss: true },
+  4: { id: "abyssal_lord", name: "Повелитель бездны", icon: "🔥", hp: 880, atk: 68, def: 32, boss: true },
+};
+
+/* Четыре подземелья. Вход — за энергию. reqLvl — уровень генерала.
+   reward.gold — [min,max]; res — ресурсы; xp — опыт генералу; potions — зелья;
+   artTier — тир пула артефактов; artChance/equipChance — шансы дропа. */
+const DUNGEONS = [
+  {
+    id: "dg_goblin", name: "Пещеры гоблинов", icon: "🕳️", tier: 1,
+    energy: 8, reqLvl: 1, rooms: 3,
+    desc: "Сырые тоннели под холмами. Гоблины копят там руду и похищают скот.",
+    reward: { gold: [120, 200], res: { iron: 200, food: 150 }, xp: 50, potions: { hp: 1 }, artTier: 1, artChance: 0.15, equipChance: 0.25 },
+  },
+  {
+    id: "dg_orc", name: "Ущелье орков", icon: "⛰️", tier: 2,
+    energy: 14, reqLvl: 3, rooms: 3,
+    desc: "Скальные ущелья, где орки куют оружие из костей павших врагов.",
+    reward: { gold: [280, 420], res: { iron: 400, stone: 300 }, xp: 120, potions: { hp: 1, mp: 1 }, artTier: 2, artChance: 0.25, equipChance: 0.35 },
+  },
+  {
+    id: "dg_wyvern", name: "Гнездо виверн", icon: "🐉", tier: 3,
+    energy: 22, reqLvl: 6, rooms: 4,
+    desc: "Гнёзда виверн в высотных пещерах. Воздух пропитан серой и страхом.",
+    reward: { gold: [520, 760], res: { iron: 700, wood: 500 }, xp: 260, potions: { hp: 2 }, artTier: 3, artChance: 0.35, equipChance: 0.45 },
+  },
+  {
+    id: "dg_beacon", name: "Маятник бездны", icon: "🔥", tier: 4,
+    energy: 32, reqLvl: 10, rooms: 4,
+    desc: "Разлом к бездне. Демоны охраняют древний маятник, качающий миры.",
+    reward: { gold: [900, 1400], res: { iron: 1200, gold: 200 }, xp: 520, potions: { hp: 2, mp: 2 }, artTier: 4, artChance: 0.50, equipChance: 0.60 },
+  },
+];
+
+function dungeonById(id) { return DUNGEONS.find(d => d.id === id); }
+function dungeonEnemy(id) {
+  for (const t of Object.keys(DUNGEON_ENEMIES)) {
+    const f = DUNGEON_ENEMIES[t].find(e => e.id === id);
+    if (f) return f;
+  }
+  for (const t of Object.keys(DUNGEON_BOSSES)) if (DUNGEON_BOSSES[t].id === id) return DUNGEON_BOSSES[t];
+  return null;
+}

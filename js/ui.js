@@ -21,6 +21,7 @@ let selBuilding = null;  // id здания в модалке
 let selGeneral = null;   // индекс генерала в модалке
 let showResDetail = false;
 let trainModal = null;   // { uid, n }
+let dungeonPick = null;  // id подземелья, ждущего выбора генерала
 
 /* ---------- Утилиты ---------- */
 
@@ -79,7 +80,7 @@ function progressHTML(item, now) {
 
 function closeModal() {
   formation = null; selBuilding = null; selGeneral = null;
-  showResDetail = false; trainModal = null;
+  showResDetail = false; trainModal = null; dungeonPick = null;
   render();
 }
 
@@ -157,6 +158,7 @@ const TABS = [
   { id: "world", icon: "🗺️", name: "Мир" },
   { id: "social", icon: "👥", name: "Социум" },
   { id: "bestiary", icon: "📖", name: "Бестиарий" },
+  { id: "dungeons", icon: "🕳️", name: "Подземелья" },
 ];
 
 function render() {
@@ -210,6 +212,7 @@ function render() {
   else if (screen === "world") renderWorld(host);
   else if (screen === "social") renderSocial(host);
   else if (screen === "bestiary") renderBestiary(host);
+  else if (screen === "dungeons") renderDungeons(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
 
@@ -251,6 +254,229 @@ function renderBestiary(host) {
     </div>`;
 }
 
+/* ---------- Подземелья генералов ---------- */
+
+function renderDungeons(host) {
+  if (S.dungeon) { renderCombat(host); return; }
+  const dgStats = S.dungeonStats || { runs: 0, wins: 0 };
+  const f = factionOf(S);
+  const potions = S.potions || { hp: 0, mp: 0 };
+
+  host.innerHTML = `
+    <div class="dng-head" style="--fc:${f.color}">
+      <div class="dng-title">🕳️ Подземелья генералов</div>
+      <div class="dng-sub">Спускай генералов под землю: трать энергию, сражайся с врагами, кастуй умения и получай снаряжение с артефактами.</div>
+      <div class="dng-stats">Спусков: <b>${dgStats.runs}</b> · Побед: <b>${dgStats.wins}</b> · 🧪${potions.hp || 0} 🔷${potions.mp || 0}</div>
+    </div>
+
+    ${S.generals.length === 0 ? `<div class="dng-empty">⚠️ Нет генералов. Найми их в Зале генералов (вкладка «Армия»).</div>` : ""}
+
+    <div class="dng-list">
+      ${DUNGEONS.map(dg => {
+        const canEnter = S.generals.some(g => g.alive && g.lvl >= dg.reqLvl);
+        const hasEnergy = (S.energy || 0) >= dg.energy;
+        const resStr = Object.entries(dg.reward.res).map(([k, v]) => `${RES_ICON[k] || ""}${v}`).join(" ");
+        return `
+        <div class="dng-card t${dg.tier}">
+          <div class="dng-card-head">
+            <span class="dng-icon">${dg.icon}</span>
+            <div class="dng-head-txt">
+              <div class="dng-name">${dg.name}</div>
+              <div class="dng-tier">Тир ${dg.tier} · ${dg.rooms} комн. · ${"👑".repeat(1)}</div>
+            </div>
+          </div>
+          <div class="dng-desc">${dg.desc}</div>
+          <div class="dng-rewards">
+            <span>💰${dg.reward.gold[0]}–${dg.reward.gold[1]}</span>
+            <span>${resStr}</span>
+            <span>✨${dg.reward.xp} XP</span>
+            <span>🎁 ${Math.round(dg.reward.artChance * 100)}%</span>
+          </div>
+          <div class="dng-card-foot">
+            <span class="dng-req ${canEnter ? "ok" : "no"}">Генерал ур. ${dg.reqLvl}+</span>
+            <span class="dng-cost ${hasEnergy ? "" : "no"}">⚡${dg.energy}</span>
+            <button class="btn primary sm" data-dungeon="${dg.id}" ${canEnter && hasEnergy ? "" : "disabled"}>Войти</button>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>
+
+    <div class="dng-shop">
+      <div class="dng-section-title">🧪 Лавка зелий <span class="dng-shop-hint">(зелья тратятся в бою)</span></div>
+      <div class="dng-shop-list">
+        ${POTION_DEFS.map(pd => `
+          <div class="dng-potion">
+            <span class="dp-icon">${pd.icon}</span>
+            <div class="dp-info"><b>${pd.name}</b><span>${pd.desc}</span></div>
+            <span class="dp-have">×${potions[pd.id] || 0}</span>
+            <button class="btn ghost sm" data-buypotion="${pd.id}" ${canAfford(S, { gold: pd.buy }) ? "" : "disabled"}>💰${pd.buy}</button>
+          </div>`).join("")}
+      </div>
+    </div>`;
+
+  host.querySelectorAll("[data-dungeon]").forEach(b => b.onclick = () => { dungeonPick = b.dataset.dungeon; render(); });
+  host.querySelectorAll("[data-buypotion]").forEach(b => b.onclick = () => {
+    const res = buyPotion(S, b.dataset.buypotion);
+    if (res.ok) { toast("Зелье куплено"); render(); } else toast(res.why);
+  });
+}
+
+function dungeonPickerModal() {
+  const dg = dungeonById(dungeonPick);
+  if (!dg) return modalWrap(`<p class="empty">Подземелье не найдено</p>`);
+  const stars = { common: 1, rare: 2, epic: 3 };
+  const alive = S.generals.map((g, gi) => ({ g, gi })).filter(x => x.g.alive);
+  const inner = `
+    <div class="dgp-head" style="--fc:${factionOf(S).color}">
+      <button class="bm-close" data-close="1">✕</button>
+      <div class="dgp-title">${dg.icon} ${dg.name}</div>
+      <div class="dgp-sub">Выбери генерала · вход ⚡${dg.energy} · нужен ур. ${dg.reqLvl}</div>
+    </div>
+    <div class="dgp-list">
+      ${alive.length ? alive.map(({ g, gi }) => {
+        const ok = g.lvl >= dg.reqLvl;
+        return `
+        <div class="dgp-card ${ok ? "" : "locked"}">
+          <div class="dgp-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
+          <div class="dgp-info">
+            <b>${g.name}</b>
+            <span>${g.title}</span>
+            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
+          </div>
+          <button class="btn primary sm" data-dgostart="${gi}" ${ok ? "" : "disabled"}>Спуск</button>
+        </div>`;
+      }).join("") : `<p class="empty">Нет живых генералов.</p>`}
+    </div>`;
+  const w = modalWrap(inner, "dgp-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-dgostart]").forEach(b => b.onclick = () => {
+      const gi = +b.dataset.dgostart;
+      const res = startDungeon(S, dungeonPick, gi);
+      if (res.ok) { toast("Спуск в подземелье!"); dungeonPick = null; closeModal(); }
+      else toast(res.why);
+    });
+  }, 0);
+  return w;
+}
+
+function renderCombat(host) {
+  const d = S.dungeon;
+  if (d.over) { renderDungeonResult(host); return; }
+  const dg = dungeonById(d.dungeonId);
+  const g = S.generals[d.gi];
+  const f = factionOf(S);
+  const stats = d.gen;
+  const enemy = d.enemy;
+  const stars = { common: 1, rare: 2, epic: 3 };
+  const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
+  const potions = S.potions || { hp: 0, mp: 0 };
+
+  const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
+  const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
+  const ehpPct = Math.max(0, Math.round(enemy.hp / enemy.maxHp * 100));
+
+  host.innerHTML = `
+    <div class="cb-top" style="--fc:${f.color}">
+      <button class="cb-flee" data-flee="1">🏃 Отступить</button>
+      <div class="cb-room">${dg.icon} ${dg.name} · Комната ${d.room}/${d.totalRooms}</div>
+    </div>
+
+    <div class="cb-arena">
+      <div class="cb-side cb-gen">
+        <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
+        <div class="cb-name">${g.name} · ур.${g.lvl}</div>
+        <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
+        <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
+      </div>
+
+      <div class="cb-vs">⚔️</div>
+
+      <div class="cb-side cb-enemy ${enemy.boss ? "boss" : ""}">
+        <div class="cb-portrait big">${enemy.icon}</div>
+        <div class="cb-name">${enemy.name}${enemy.boss ? " 👑" : ""}</div>
+        <div class="cb-bar"><div class="cb-ehp" style="width:${ehpPct}%"></div><span>❤️ ${enemy.hp}/${enemy.maxHp}</span></div>
+        <div class="cb-estats">⚔️ ${enemy.atk} · 🛡️ ${enemy.def}</div>
+      </div>
+    </div>
+
+    <div class="cb-actions">
+      <button class="btn primary" data-cba="attack">⚔️ Атака</button>
+      <button class="btn ghost" data-cba="defend">🛡️ Защита <small>+10🔷</small></button>
+      <button class="btn ghost" data-cbpot="hp" ${(potions.hp || 0) > 0 ? "" : "disabled"}>🧪 HP ×${potions.hp || 0}</button>
+      <button class="btn ghost" data-cbpot="mp" ${(potions.mp || 0) > 0 ? "" : "disabled"}>🔷 MP ×${potions.mp || 0}</button>
+    </div>
+
+    <div class="cb-skills">
+      ${skills.map(sk => `
+        <button class="cb-skill t-${sk.type}" data-cbskill="${sk.id}" ${stats.mp >= sk.mp ? "" : "disabled"} title="${sk.desc}">
+          <span class="csk-icon">${sk.icon}</span>
+          <span class="csk-name">${sk.name}</span>
+          <span class="csk-mp">🔷${sk.mp}</span>
+        </button>`).join("")}
+    </div>
+
+    <div class="cb-log">
+      ${(d.log || []).slice(-9).map(l => `<div class="cb-log-line ${l.who}">${l.text}</div>`).join("")}
+    </div>`;
+
+  const fleeBtn = host.querySelector("[data-flee]");
+  if (fleeBtn) fleeBtn.onclick = () => { dungeonAction(S, "flee"); render(); };
+  host.querySelectorAll("[data-cba]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, b.dataset.cba);
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-cbskill]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, "skill", { skillId: b.dataset.cbskill });
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-cbpot]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, "potion", { potionId: b.dataset.cbpot });
+    if (!res.ok) toast(res.why); else render();
+  });
+}
+
+function renderDungeonResult(host) {
+  const d = S.dungeon;
+  const dg = dungeonById(d.dungeonId);
+  const g = S.generals[d.gi];
+  const f = factionOf(S);
+  const r = d.rewards;
+  const win = d.result === "win";
+
+  let rewardHtml = "";
+  if (win && r) {
+    const art = r.artifact ? ARTIFACTS.find(x => x.id === r.artifact) : null;
+    const eq = r.equip ? EQUIP_ITEMS.find(x => x.id === r.equip) : null;
+    rewardHtml = `
+      <div class="dr-rewards">
+        <div class="dr-row">💰 Золото: <b>+${r.gold}</b></div>
+        ${Object.entries(r.res).map(([k, v]) => `<div class="dr-row">${RES_ICON[k] || ""} ${RES_NAME[k] || k}: <b>+${v}</b></div>`).join("")}
+        <div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>
+        ${Object.entries(r.potions).map(([k, v]) => `<div class="dr-row">${k === "hp" ? "🧪" : "🔷"} Зелья: <b>+${v}</b></div>`).join("")}
+        ${art ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[art.rarity]}">🎁 Артефакт: <b>${art.name}</b></div>` : ""}
+        ${eq ? `<div class="dr-row dr-equip">⚔️ Снаряжение: <b>${eq.icon} ${eq.name}</b> — лежит в сумке генерала</div>` : ""}
+      </div>`;
+  } else if (d.result === "lose") {
+    rewardHtml = `<div class="dr-msg fail">💀 ${g.name} пал в подземелье. Награды потеряны. Воскресить его можно в Зале генералов за золото.</div>`;
+  } else {
+    rewardHtml = `<div class="dr-msg flee">🏃 Вы отступили из подземелья. Награды потеряны, энергия не возвращается.</div>`;
+  }
+
+  host.innerHTML = `
+    <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
+      <div class="dr-art">${win ? "🏆" : d.result === "lose" ? "💀" : "🏃"}</div>
+      <div class="dr-title">${win ? "Победа!" : d.result === "lose" ? "Поражение" : "Отступление"}</div>
+      <div class="dr-sub">${dg.icon} ${dg.name}</div>
+      ${rewardHtml}
+      <div class="dr-actions">
+        <button class="btn primary" data-dnclose="1">Завершить</button>
+      </div>
+    </div>`;
+
+  host.querySelector("[data-dnclose]").onclick = () => { dungeonClose(S); screen = "dungeons"; render(); };
+}
+
 /* ---------- Модалки ---------- */
 
 function renderModals() {
@@ -262,6 +488,7 @@ function renderModals() {
   else if (selGeneral != null) root.appendChild(generalModal(selGeneral));
   else if (showResDetail) root.appendChild(resDetailModal());
   else if (trainModal) root.appendChild(trainModalEl());
+  else if (dungeonPick) root.appendChild(dungeonPickerModal());
 
   // клик по фону — закрыть
   $$("#modal-root .modal-wrap").forEach(w => {
@@ -1349,6 +1576,17 @@ function generalModal(gi) {
         </div>`;
       }).join("")}
 
+      <div class="gm-section">Сумка подземелий (${(S.equipBag || []).length})</div>
+      ${(S.equipBag || []).length ? (S.equipBag || []).map(itemId => {
+        const it = EQUIP_ITEMS.find(x => x.id === itemId);
+        if (!it) return "";
+        const cur = g.equip[it.slot];
+        return `<div class="gm-slot">
+          <div class="gm-slot-head">${it.icon} ${it.name} · ${it.desc}</div>
+          ${g.alive ? `<button class="btn ghost sm" data-equipbag="${gi}" data-item="${itemId}">Экипировать${cur && cur !== itemId ? " (замена)" : ""}</button>` : ""}
+        </div>`;
+      }).join("") : `<p class="empty">Пусто. Снаряжение выпадает в подземельях.</p>`}
+
       <div class="gm-section">Артефакты (${artifacts.length})</div>
       ${artifacts.length ? artifacts.map(([aid, n]) => {
         const a = ARTIFACTS.find(x => x.id === aid);
@@ -1373,6 +1611,10 @@ function generalModal(gi) {
     });
     w.querySelectorAll("[data-equip]").forEach(b => b.onclick = () => {
       const res = equipItem(S, +b.dataset.equip, b.dataset.item);
+      if (res.ok) { toast(`Экипировано: ${res.item.name}`); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-equipbag]").forEach(b => b.onclick = () => {
+      const res = equipFromBag(S, +b.dataset.equipbag, b.dataset.item);
       if (res.ok) { toast(`Экипировано: ${res.item.name}`); render(); } else toast(res.why);
     });
     w.querySelectorAll("[data-revive]").forEach(b => b.onclick = () => {

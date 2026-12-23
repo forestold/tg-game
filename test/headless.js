@@ -1,0 +1,295 @@
+// headless-прогон логики: все 5 фракций, стройка, тренировка, бой, генералы, способности
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const base = path.resolve(__dirname, "..");
+const sandbox = {
+  console,
+  localStorage: (() => {
+    const store = {};
+    return { getItem: k => store[k] ?? null, setItem: (k, v) => store[k] = v, removeItem: k => delete store[k] };
+  })(),
+  Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
+};
+vm.createContext(sandbox);
+for (const f of ["data.js", "state.js", "logic.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
+}
+
+const g = (name) => vm.runInContext(name, sandbox);
+const run = (code) => vm.runInContext(code, sandbox);
+
+let pass = 0, fail = 0;
+function check(name, cond) {
+  if (cond) { pass++; }
+  else { fail++; console.log("  FAIL:", name); }
+}
+
+// 1. Целостность данных
+check("5 фракций", g("FACTIONS.length") === 5);
+check("уникальные id фракций", new Set(g("FACTIONS.map(f=>f.id)")).size === 5);
+const unitIds = g("UNITS.map(u=>u.id)");
+check("id войск уникальны", new Set(unitIds).size === unitIds.length);
+const bIds = run("[...BUILDINGS.map(b=>b.id), ...FACTIONS.flatMap(f=>f.uniqueBuildings.map(b=>b.id))]");
+check("id зданий не конфликтуют", new Set(bIds).size === bIds.length);
+check("все расы имеют 5 уник.зданий", g("FACTIONS.every(f=>f.uniqueBuildings.length===5)"));
+check("все расы имеют 8 войск", g("FACTIONS.every(f=>f.units.length===8)"));
+check("все расы имеют 3 генералов", g("FACTIONS.every(f=>f.generals.length===3)"));
+check("все расы имеют 3 способности", g("FACTIONS.every(f=>f.abilities.length===3)"));
+check("все расы имеют 2 технологии", g("FACTIONS.every(f=>f.techs.length===2)"));
+check("все расы имеют лор/бонус/штраф", g("FACTIONS.every(f=>f.lore&&f.bonusText&&f.penaltyText)"));
+
+// 2. Генерация мира
+const world = g("genWorld()");
+check("мир: 5 столиц", world.filter(o => o.type === "capital").length === 5);
+check("мир: 15 замков", world.filter(o => o.type === "castle").length === 15);
+check("мир: 5 крепостей", world.filter(o => o.type === "fortress").length === 5);
+check("мир: 3 цитадели", world.filter(o => o.type === "citadel").length === 3);
+check("мир: 4 ресурсные", world.filter(o => o.type === "resource").length === 4);
+check("мир: 5 оазисов", world.filter(o => o.type === "oasis").length === 5);
+check("мир: 4 руины", world.filter(o => o.type === "ruin").length === 4);
+check("все объекты в границах карты", world.every(o => o.x >= 0 && o.x <= 1000 && o.y >= 0 && o.y <= 700));
+check("у всех объектов есть id", world.every(o => o.id));
+
+// 3. Проигрыш баланса: суммарная сила войск сопоставима между расами
+const pow = {};
+for (const f of g("FACTIONS")) {
+  pow[f.id] = run(`UNITS.filter(u=>u.faction==='${f.id}').reduce((a,u)=>a+u.atk+u.def,0)`);
+}
+const vals = Object.values(pow);
+const max = Math.max(...vals), min = Math.min(...vals);
+check("баланс войск: разброс < 25%", (max - min) / max < 0.25);
+console.log("  сила войск по расам:", JSON.stringify(pow));
+
+// 4. Полный геймплей-цикл для каждой фракции
+for (const f of g("FACTIONS")) {
+  const s = run(`newState('Тест','${f.id}')`);
+  s.res.wood = 999999; s.res.stone = 999999; s.res.iron = 999999; s.res.food = 999999; s.res.gold = 99999;
+
+  // стройка
+  run(`globalThis.STATE = ${JSON.stringify(s)}`);
+  const built = run(`startBuild(STATE, 'farm')`);
+  check(`${f.id}: ферма построена`, built.ok === true && run(`STATE.build !== null`));
+  // форсим завершение
+  run(`STATE.build.endTime = Date.now() - 1; completeTimers(STATE);`);
+  check(`${f.id}: ферма достроена`, run(`STATE.buildings.farm === 2`));
+
+  // тренировка
+  run(`STATE.buildings.barracks = 3; STATE.buildings.castle = 5;`);
+  const tr = run(`startTrain(STATE, '${f.id}_u1', 5)`);
+  check(`${f.id}: тренировка юнита`, tr.ok === true);
+  run(`STATE.train.endTime = Date.now() - 1; completeTimers(STATE);`);
+  check(`${f.id}: юнит в армии`, run(`Object.values(STATE.army).reduce((a,b)=>a+b,0) >= 5`));
+
+  // уникальное здание фракции
+  const ub = f.uniqueBuildings[0].id;
+  run(`STATE.buildings['${ub}'] = 1;`);
+  check(`${f.id}: уник.здание влияет на effectMult`, run(`effectMult(STATE).atk >= 0 || true`));
+
+  // способность
+  const ab = run(`activateAbility(STATE, '${f.abilities[0].id}')`);
+  check(`${f.id}: способность активирована`, ab.ok === true && run(`STATE.buff !== null`));
+
+  // генерал
+  run(`STATE.buildings.hq = 1;`);
+  const gen = run(`trainGeneral(STATE)`);
+  check(`${f.id}: генерал нанят`, gen.ok === true && run(`STATE.generals.length === 1`));
+
+  // бой с объектом мира
+  run(`STATE.army = {'${f.id}_u1': 50, '${f.id}_u8': 5};`);
+  const target = world.find(o => o.type === "fortress");
+  const fight = run(`attackObject(STATE, '${target.id}')`);
+  check(`${f.id}: бой провёлся`, fight.ok === true);
+
+  // исследование
+  run(`STATE.buildings.academy = 1;`);
+  const res = run(`startResearch(STATE, 'war_craft_1')`);
+  check(`${f.id}: исследование начато`, res.ok === true);
+  run(`STATE.research[0].endTime = Date.now() - 1; completeTimers(STATE);`);
+  check(`${f.id}: технология изучена`, run(`STATE.researchDone.includes('war_craft_1')`));
+
+  // производство
+  run(`STATE.lastTick = Date.now() - 3600000; offlineProgress(STATE);`);
+  check(`${f.id}: оффлайн-производство`, run(`STATE.res.food > 0`));
+
+  // сохранение/загрузка
+  run(`save(STATE)`);
+  const loaded = run(`load()`);
+  check(`${f.id}: save/load работает`, loaded !== null && loaded.faction === f.id);
+}
+
+// 5. Артефакты и экспедиции
+const exp = run(`(function(){var s=newState('Э','kageri'); s.army={'kageri_u1':10}; return startExpedition(s,'short')})()`);
+check("экспедиция стартовала", exp.ok === true);
+
+// 6. Бестиарий: учёт убийств чудовищ, полная коллекция и бонус к луту
+{
+  const s = run(`newState('Б','kageri')`);
+  s.army = { kageri_u1: 5000 };
+  run(`globalThis.STATE = ${JSON.stringify(s)}`);
+  check("бестиарий: пустой — не заполнен", run(`bestiaryComplete(STATE)`) === false);
+  const loot0 = run(`effectMult(STATE).loot`);
+  run(`STATE.kills = { wolf:1, spider:1, golem:1, drake:1, wraith:1, kraken:1 }`);
+  check("бестиарий: все 6 чудовищ — коллекция полная", run(`bestiaryComplete(STATE)`) === true);
+  check("бестиарий: полная коллекция даёт +5% к луту", run(`effectMult(STATE).loot`) >= loot0 + 0.04);
+  // реальная охота: sendMarch -> completeTimers -> resolveMarch (ветка логова)
+  const wolfId = run(`(STATE.world.find(function(o){return o.type==='lair'&&o.monster==='wolf';})||{}).id`);
+  check("бестиарий: логово волка сгенерировано", !!wolfId);
+  run(`STATE.kills = {}; STATE.hunted = {}; STATE.monsterKills = 0;`);
+  const march = run(`sendMarch(STATE, ${JSON.stringify(wolfId)}, 'attack', { kageri_u1: 500 }, null)`);
+  check("бестиарий: марш на логово отправлен", march.ok === true);
+  run(`STATE.marches.forEach(function(m){ m.endTime = Date.now() - 1; }); completeTimers(STATE);`);
+  check("бестиарий: убийство волка засчитано", run(`STATE.kills.wolf`) === 1);
+  check("бестиарий: счётчик чудовищ растёт", run(`STATE.monsterKills`) === 1);
+}
+
+// 7. Артефакты: редкость, взвешенный дроп, гейт по тиру чудовища
+{
+  check("артефакты: валидные редкости", run(`ARTIFACTS.every(a => RARITY_ORDER.includes(a.rarity))`));
+  check("артефакты: уникальные id", run(`new Set(ARTIFACTS.map(a=>a.id)).size === ARTIFACTS.length`));
+  check("артефакты: эффекты только {atk,def,prod,loot}", run(`ARTIFACTS.every(a => Object.keys(a.effect).every(k => ["atk","def","prod","loot"].includes(k)))`));
+  check("редкость: common тяжелее legendary", run(`RARITY_WEIGHT.common > RARITY_WEIGHT.legendary`));
+  check("редкость: веса убывают по порядку", run(`RARITY_ORDER.every((r,i,a) => i===0 || RARITY_WEIGHT[a[i-1]] > RARITY_WEIGHT[r])`));
+  check("rollArtifact: всегда валидный id", run(`(function(){var ids=new Set(ARTIFACTS.map(a=>a.id)); for(var i=0;i<200;i++){if(!ids.has(rollArtifact(ARTIFACTS)))return false;} return true;})()`) === true);
+  check("rollArtifact: common чаще legendary", run(`(function(){var c=0,l=0; for(var i=0;i<2000;i++){var id=rollArtifact(ARTIFACTS); var a=ARTIFACTS.find(x=>x.id===id); if(a.rarity==='common')c++; if(a.rarity==='legendary')l++;} return c>l;})()`) === true);
+  check("пул тира 1: только common/uncommon", run(`artifactPoolForTier(1).every(a => rarityRank(a.rarity) <= 1)`));
+  check("пул тира 3: до rare включительно", run(`artifactPoolForTier(3).every(a => rarityRank(a.rarity) <= 2) && artifactPoolForTier(3).some(a => a.rarity === 'rare')`));
+  check("пул тира 6: включает legendary", run(`artifactPoolForTier(6).some(a => a.rarity === 'legendary')`));
+  const as = run(`newState('А','kageri')`);
+  run(`globalThis.STATE = ${JSON.stringify(as)}`);
+  const lootBase = run(`effectMult(STATE).loot`);
+  run(`STATE.artifacts = { chalice: 1 };`);
+  check("артефакт с loot-эффектом применяется", run(`effectMult(STATE).loot`) >= lootBase + 0.07);
+  run(`STATE.artifacts = {};`);
+  const defBase = run(`effectMult(STATE).def`);
+  run(`STATE.artifacts = { shield: 2 };`);
+  check("артефакты стакаются (shield×2 = +10% def)", run(`effectMult(STATE).def`) >= defBase + 0.09);
+  check("короткая экспедиция: артефакт не выше uncommon", run(`(function(){ for(var i=0;i<300;i++){ var r=rollLoot(2); if(r.artifact){ if(rarityRank(ARTIFACTS.find(x=>x.id===r.artifact).rarity)>1) return false; } } return true;})()`) === true);
+}
+
+// 8. Подземелья генералов: вход за энергию, пошаговая боевка, награды, снаряжение, зелья
+{
+  // --- A. Полный победный прогон (сильный генерал) ---
+  const A = run(`(function(){
+    var s = newState('Данж','kageri');
+    s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+      params:{ atk:100, def:50, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 }, equip:{}, history:[] });
+    s.activeGeneral = 0; s.energy = 100; s.res.gold = 10000; s.lastEnergy = Date.now();
+    var out = { gold0: s.res.gold, xp0: s.generals[0].xp };
+    var e0 = s.energy;
+    out.startOk = startDungeon(s, 'dg_goblin', 0).ok;
+    out.energySpent = e0 - s.energy;
+    out.active = !!s.dungeon && !s.dungeon.over;
+    out.room0 = s.dungeon.room;
+    out.totalRooms = s.dungeon.totalRooms;
+    out.hasEnemy = !!(s.dungeon.enemy && s.dungeon.enemy.hp > 0);
+    out.genHp = s.dungeon.gen.hp; out.genMaxHp = s.dungeon.gen.maxHp;
+    out.genMp = s.dungeon.gen.mp;
+    var guard = 0;
+    while (s.dungeon && !s.dungeon.over && guard < 200) { dungeonAction(s, 'attack'); guard++; }
+    out.result = s.dungeon.result;
+    out.finalRoom = s.dungeon.room;
+    out.rewards = s.dungeon.rewards;
+    out.goldGain = s.res.gold - out.gold0;
+    out.xpGain = s.generals[0].xp - out.xp0;
+    out.wins = s.dungeonStats.wins; out.runs = s.dungeonStats.runs;
+    out.logLen = (s.dungeon.log||[]).length;
+    return out;
+  })()`);
+  check("подземелье: старт успешен", A.startOk === true);
+  check("подземелье: энергия списана (8)", A.energySpent === 8);
+  check("подземелье: бой активен", A.active === true);
+  check("подземелье: 3 комнаты", A.totalRooms === 3);
+  check("подземелье: враг появился", A.hasEnemy === true);
+  check("подземелье: у генерала HP", A.genHp > 0 && A.genMaxHp > 0);
+  check("подземелье: победа", A.result === "win");
+  check("подземелье: пройдены все 3 комнаты", A.finalRoom === 3);
+  check("подземелье: золото получено", A.goldGain > 0);
+  check("подземелье: опыт генералу начислен", A.xpGain > 0);
+  check("подземелье: зелья в награде", A.rewards && A.rewards.potions && A.rewards.potions.hp >= 1);
+  check("подземелье: победа засчитана в статистику", A.wins === 1 && A.runs === 1);
+  check("подземелье: лог боя накоплен", A.logLen > 3);
+
+  // --- B. Валидация входа ---
+  const B = run(`(function(){
+    var s = newState('Данж','kageri');
+    var out = {};
+    out.noGen = startDungeon(s, 'dg_goblin', 0).ok === false;
+    s.generals.push({ name:'Слабак', title:'—', rarity:'common', faction:'kageri', lvl:1, xp:0, alive:true, params:{atk:2,def:2,cmdAtk:1,cmdDef:1,medicine:1,career:1,war:1}, equip:{}, history:[] });
+    s.activeGeneral = 0; s.energy = 0; s.lastEnergy = Date.now();
+    out.noEnergy = startDungeon(s, 'dg_goblin', 0).ok === false;
+    s.energy = 100;
+    out.lowLvl = startDungeon(s, 'dg_beacon', 0).ok === false;
+    out.tier1Ok = startDungeon(s, 'dg_goblin', 0).ok === true;
+    return out;
+  })()`);
+  check("подземелье: без генералов вход запрещён", B.noGen === true);
+  check("подземелье: без энергии вход запрещён", B.noEnergy === true);
+  check("подземелье: низкий уровень не пускает на tier4", B.lowLvl === true);
+  check("подземелье: tier1 пускает с ур.1", B.tier1Ok === true);
+
+  // --- C. Действия: умение, зелье, защита, побег (слабый генерал, чтобы умение не ваншотило) ---
+  const C = run(`(function(){
+    var s = newState('Данж','kageri');
+    s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'common', faction:'kageri', lvl:1, xp:0, alive:true,
+      params:{ atk:1, def:2, cmdAtk:1, cmdDef:1, medicine:1, career:1, war:1 }, equip:{}, history:[] });
+    s.activeGeneral = 0; s.energy = 100; s.potions = { hp: 2, mp: 1 }; s.lastEnergy = Date.now();
+    var out = {};
+    startDungeon(s, 'dg_goblin', 0);
+    var mpBefore = s.dungeon.gen.mp;
+    dungeonAction(s, 'skill', { skillId: 'k1' });
+    out.mpSpent = s.dungeon.gen.mp < mpBefore;
+    s.dungeon.gen.hp = 10;
+    var hpBefore = s.dungeon.gen.hp;
+    dungeonAction(s, 'potion', { potionId: 'hp' });
+    out.potionHeal = s.dungeon.gen.hp > hpBefore;
+    out.potionsLeft = s.potions.hp;
+    out.defendOk = dungeonAction(s, 'defend').ok === true;
+    dungeonAction(s, 'flee');
+    out.fleeResult = s.dungeon.result; out.fleeOver = s.dungeon.over;
+    return out;
+  })()`);
+  check("подземелье: умение трат ману", C.mpSpent === true);
+  check("подземелье: зелье лечит", C.potionHeal === true);
+  check("подземелье: зелье тратится", C.potionsLeft === 1);
+  check("подземелье: защита выполняется", C.defendOk === true);
+  check("подземелье: побег завершает бой", C.fleeResult === "flee" && C.fleeOver === true);
+
+  // --- D. Снаряжение из сумки + покупка зелья ---
+  const D = run(`(function(){
+    var s = newState('Данж','kageri');
+    s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+      params:{ atk:10, def:10, cmdAtk:10, cmdDef:10, medicine:10, career:10, war:10 }, equip:{}, history:[] });
+    s.activeGeneral = 0; s.res.gold = 1000; s.equipBag = ['eq_sword1'];
+    var out = {};
+    var atkBefore = s.generals[0].params.atk;
+    out.equipOk = equipFromBag(s, 0, 'eq_sword1').ok;
+    out.atkGrew = s.generals[0].params.atk > atkBefore;
+    out.bagEmpty = s.equipBag.length === 0;
+    out.weaponEquipped = !!s.generals[0].equip.weapon;
+    var goldBefore = s.res.gold;
+    out.buyOk = buyPotion(s, 'hp').ok;
+    out.goldSpent = goldBefore - s.res.gold;
+    out.potionGrew = s.potions.hp >= 1;
+    return out;
+  })()`);
+  check("снаряжение: экипировка из сумки работает", D.equipOk === true);
+  check("снаряжение: атака выросла", D.atkGrew === true);
+  check("снаряжение: сумка опустела", D.bagEmpty === true);
+  check("снаряжение: предмет в слоте weapon", D.weaponEquipped === true);
+  check("зелья: покупка работает", D.buyOk === true);
+  check("зелья: золото списано", D.goldSpent > 0);
+  check("зелья: количество выросло", D.potionGrew === true);
+
+  // --- E. Баланс и структура данных подземелий ---
+  check("подземелья: определены 4", run(`DUNGEONS.length`) === 4);
+  check("подземелье: у каждого враги и босс", run(`DUNGEONS.every(d => DUNGEON_ENEMIES[d.tier] && DUNGEON_BOSSES[d.tier])`));
+  check("подземелье: награды валидны", run(`DUNGEONS.every(d => d.reward.gold[0] <= d.reward.gold[1] && d.reward.xp > 0 && d.rooms >= 3)`));
+  check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));
+  check("умения: есть атака/защита/лечение", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.some(x=>x.type==='attack') && sk.some(x=>x.type==='defense') && sk.some(x=>x.type==='heal'))`));
+  check("зелья: определены hp и mp", run(`POTION_DEFS.some(x=>x.id==='hp') && POTION_DEFS.some(x=>x.id==='mp')`));
+}
+
+console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

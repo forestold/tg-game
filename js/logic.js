@@ -796,3 +796,272 @@ function completeTimers(s, now = Date.now()) {
 
   return done;
 }
+
+/* ================= ПОДЗЕМЕЛЬЯ ГЕНЕРАЛОВ (пошаговая боевка) ================= */
+
+/* Боевые характеристики генерала: HP/мана/атака/защита из параметров, уровня, редкости и снаряжения. */
+function generalCombatStats(s, g) {
+  const p = g.params;
+  const rar = { common: 1.0, rare: 1.10, epic: 1.22 }[g.rarity] || 1.0;
+  const lvlF = 1 + (g.lvl - 1) * 0.08;
+  const maxHp = Math.round((90 + (p.def || 0) * 5 + (p.war || 0) * 3 + (p.medicine || 0) * 2 + (g.lvl - 1) * 12) * rar);
+  const maxMp = Math.round((50 + (p.career || 0) * 3 + (g.lvl - 1) * 6) * rar);
+  const atk = Math.round((14 + (p.atk || 0) * 2.2 + (p.cmdAtk || 0) * 0.4) * lvlF * rar);
+  const def = Math.round((10 + (p.def || 0) * 1.6 + (p.cmdDef || 0) * 0.4) * lvlF * rar);
+  return { maxHp, maxMp, atk, def };
+}
+
+function rollDamage(atk, def) {
+  const crit = Math.random() < 0.15;
+  let dmg = Math.max(1, Math.round(atk * (0.9 + Math.random() * 0.2) - def * 0.6));
+  if (crit) dmg = Math.round(dmg * 1.6);
+  return { dmg, crit };
+}
+
+/* Пул снаряжения, которое может выпасть в подземелье данного тира. */
+function dungeonEquipPool(tier) {
+  if (tier <= 1) return ["eq_sword1", "eq_armor1", "eq_tal1"];
+  if (tier === 2) return ["eq_sword1", "eq_armor1", "eq_tal1", "eq_sword2", "eq_armor2", "eq_tal2"];
+  return ["eq_sword2", "eq_armor2", "eq_tal2"];
+}
+
+/* Создать экземпляр врага для комнаты (масштаб по комнате; босс в последней). */
+function makeEnemy(dg, room) {
+  const isBoss = room >= dg.rooms;
+  const pool = DUNGEON_ENEMIES[dg.tier] || DUNGEON_ENEMIES[1];
+  const base = isBoss ? DUNGEON_BOSSES[dg.tier] : pool[Math.floor(Math.random() * pool.length)];
+  const scale = 1 + (room - 1) * 0.06;
+  return {
+    id: base.id, name: base.name, icon: base.icon, boss: !!base.boss,
+    maxHp: Math.round(base.hp * scale), hp: Math.round(base.hp * scale),
+    atk: Math.round(base.atk * scale), def: Math.round(base.def * scale),
+  };
+}
+
+/* Начать подземелье: проверка, списание энергии, инициализация боя. */
+function startDungeon(s, dungeonId, gi) {
+  const dg = dungeonById(dungeonId);
+  if (!dg) return { ok: false, why: "Подземелье не найдено" };
+  if (s.dungeon && !s.dungeon.over) return { ok: false, why: "Вы уже в подземелье" };
+  const g = s.generals[gi];
+  if (!g) return { ok: false, why: "Генерал не найден" };
+  if (!g.alive) return { ok: false, why: "Генерал пал" };
+  if (g.lvl < dg.reqLvl) return { ok: false, why: `Нужен уровень генерала ${dg.reqLvl}` };
+  if ((s.energy || 0) < dg.energy) return { ok: false, why: `Нужно ${dg.energy} энергии`, cost: { energy: dg.energy } };
+
+  s.energy -= dg.energy;
+  s.lastEnergy = Date.now();
+
+  const cs = generalCombatStats(s, g);
+  const firstEnemy = makeEnemy(dg, 1);
+  s.dungeon = {
+    dungeonId: dg.id, gi: gi, room: 1, totalRooms: dg.rooms,
+    enemy: firstEnemy,
+    gen: {
+      hp: cs.maxHp, maxHp: cs.maxHp, mp: cs.maxMp, maxMp: cs.maxMp,
+      atk: cs.atk, def: cs.def, defending: false, buffs: [],
+    },
+    log: [{ who: "sys", text: `${dg.icon} Вы входите в «${dg.name}». Комната 1/${dg.rooms}: ${firstEnemy.icon} ${firstEnemy.name} преграждает путь!` }],
+    over: false, result: null, rewards: null,
+  };
+  s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
+  s.dungeonStats.runs++;
+  return { ok: true };
+}
+
+/* Ход врага: атака с учётом блока/защиты генерала. */
+function enemyTurn(s, d, log) {
+  const stats = d.gen, enemy = d.enemy;
+  let reduction = 0;
+  if (stats.defending) reduction = Math.max(reduction, 0.5);
+  for (const b of stats.buffs) if (b.type === "def") reduction = Math.max(reduction, b.power);
+  reduction = Math.min(0.75, reduction);
+  let dmg = Math.max(1, Math.round(enemy.atk * (0.85 + Math.random() * 0.3) - stats.def * 0.6));
+  dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
+  stats.hp = Math.max(0, stats.hp - dmg);
+  log.push({ who: "enemy", text: `${enemy.icon} ${enemy.name} бьёт в ответ: ${dmg} урона${reduction > 0 ? " (блок!)" : ""}` });
+}
+
+/* Выдать награды за победу и закрыть подземелье как пройденное. */
+function finishDungeonWin(s, d, log) {
+  const dg = dungeonById(d.dungeonId);
+  const g = s.generals[d.gi];
+  const r = dg.reward;
+  const rewards = { gold: 0, res: {}, xp: 0, potions: {}, artifact: null, equip: null };
+
+  rewards.gold = r.gold[0] + Math.floor(Math.random() * (r.gold[1] - r.gold[0] + 1));
+  s.res.gold = (s.res.gold || 0) + rewards.gold;
+
+  for (const [k, v] of Object.entries(r.res)) { s.res[k] = (s.res[k] || 0) + v; rewards.res[k] = v; }
+
+  const xpAmt = Math.ceil(r.xp * (1 + (g.params.career || 0) * 0.1));
+  g.xp += xpAmt;
+  g.lvl = 1 + Math.floor(g.xp / 100);
+  rewards.xp = xpAmt;
+
+  s.potions = s.potions || { hp: 0, mp: 0 };
+  for (const [pid, n] of Object.entries(r.potions)) {
+    s.potions[pid] = (s.potions[pid] || 0) + n;
+    rewards.potions[pid] = n;
+  }
+
+  if (Math.random() < r.artChance) {
+    const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
+    const aid = rollArtifact(pool);
+    s.artifacts = s.artifacts || {};
+    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    rewards.artifact = aid;
+  }
+
+  if (Math.random() < r.equipChance) {
+    const pool = dungeonEquipPool(dg.tier);
+    const eid = pool[Math.floor(Math.random() * pool.length)];
+    s.equipBag = s.equipBag || [];
+    s.equipBag.push(eid);
+    rewards.equip = eid;
+  }
+
+  s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
+  s.dungeonStats.wins++;
+  g.history = g.history || [];
+  g.history.push({ text: `Пройдено подземелье: ${dg.name}`, ts: Date.now() });
+
+  d.over = true; d.result = "win"; d.rewards = rewards;
+  log.push({ who: "sys", text: "🏆 Подземелье пройдено! Награды получены." });
+  d.log = log;
+  return { ok: true, result: "win", rewards };
+}
+
+/* Одно действие игрока в бою + ход врага + проверки конца. */
+function dungeonAction(s, action, payload) {
+  payload = payload || {};
+  const d = s.dungeon;
+  if (!d || d.over) return { ok: false, why: "Нет активного подземелья" };
+  const g = s.generals[d.gi];
+  if (!g || !g.alive) return { ok: false, why: "Генерал недоступен" };
+  const dg = dungeonById(d.dungeonId);
+  const stats = d.gen;
+  const enemy = d.enemy;
+  const log = (d.log || []).slice();  // накапливаем полную историю боя
+
+  if (action === "attack") {
+    const { dmg, crit } = rollDamage(stats.atk, enemy.def);
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
+  } else if (action === "defend") {
+    stats.defending = true;
+    stats.mp = Math.min(stats.maxMp, stats.mp + 10);
+    log.push({ who: "gen", text: `${g.name} занимает оборонительную стойку (+10 маны)` });
+  } else if (action === "skill") {
+    const skills = DUNGEON_SKILLS[g.faction] || DUNGEON_SKILLS[s.faction] || [];
+    const skill = skills.find(x => x.id === payload.skillId);
+    if (!skill) return { ok: false, why: "Умение не найдено" };
+    if (stats.mp < skill.mp) return { ok: false, why: "Не хватает маны" };
+    stats.mp -= skill.mp;
+    if (skill.type === "attack") {
+      const dmg = Math.max(1, Math.round(stats.atk * skill.power * (0.9 + Math.random() * 0.2) - enemy.def * 0.4));
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      log.push({ who: "gen", text: `${skill.icon} ${skill.name}: ${dmg} урона!` });
+    } else if (skill.type === "defense") {
+      stats.buffs = (stats.buffs || []).filter(b => b.id !== skill.id);
+      stats.buffs.push({ id: skill.id, type: "def", power: skill.power, turns: skill.dur, icon: skill.icon });
+      log.push({ who: "gen", text: `${skill.icon} ${skill.name}: защита +${Math.round(skill.power * 100)}% на ${skill.dur} х.` });
+    } else if (skill.type === "heal") {
+      const heal = Math.round(stats.maxHp * skill.power);
+      stats.hp = Math.min(stats.maxHp, stats.hp + heal);
+      log.push({ who: "gen", text: `${skill.icon} ${skill.name}: +${heal} HP` });
+    }
+  } else if (action === "potion") {
+    const pd = POTION_DEFS.find(x => x.id === payload.potionId);
+    if (!pd) return { ok: false, why: "Зелье не найдено" };
+    s.potions = s.potions || { hp: 0, mp: 0 };
+    if ((s.potions[pd.id] || 0) <= 0) return { ok: false, why: "Нет зелий" };
+    s.potions[pd.id]--;
+    if (pd.heal) { stats.hp = Math.min(stats.maxHp, stats.hp + pd.heal); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.heal} HP` }); }
+    if (pd.mana) { stats.mp = Math.min(stats.maxMp, stats.mp + pd.mana); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.mana} маны` }); }
+  } else if (action === "flee") {
+    d.over = true; d.result = "flee";
+    log.push({ who: "sys", text: "🏃 Вы отступили из подземелья. Награды потеряны." });
+    d.log = log;
+    return { ok: true, result: "flee" };
+  } else {
+    return { ok: false, why: "Неизвестное действие" };
+  }
+
+  // враг повержен?
+  if (enemy.hp <= 0) {
+    log.push({ who: "sys", text: `${enemy.icon} ${enemy.name} повержен!` });
+    if (d.room >= d.totalRooms) return finishDungeonWin(s, d, log);
+    d.room++;
+    stats.hp = Math.min(stats.maxHp, stats.hp + Math.round(stats.maxHp * 0.15));
+    stats.mp = Math.min(stats.maxMp, stats.mp + Math.round(stats.maxMp * 0.20));
+    stats.defending = false;
+    stats.buffs = [];
+    d.enemy = makeEnemy(dg, d.room);
+    log.push({ who: "sys", text: `Комната ${d.room}/${d.totalRooms}: ${d.enemy.icon} ${d.enemy.name} преграждает путь!` });
+    d.log = log;
+    return { ok: true, room: d.room };
+  }
+
+  // ход врага
+  enemyTurn(s, d, log);
+
+  // генерал пал?
+  if (stats.hp <= 0) {
+    d.over = true; d.result = "lose";
+    log.push({ who: "sys", text: `💀 ${g.name} пал в подземелье... Отступление без наград.` });
+    d.log = log;
+    return { ok: true, result: "lose" };
+  }
+
+  // конец хода: сброс блока, тик баффов, пассивная реген маны
+  stats.defending = false;
+  stats.buffs = (stats.buffs || []).filter(b => { b.turns--; return b.turns > 0; });
+  stats.mp = Math.min(stats.maxMp, stats.mp + 6);
+
+  d.log = log;
+  return { ok: true };
+}
+
+/* Закрыть подземелье (вернуться на экран выбора). */
+function dungeonClose(s) {
+  s.dungeon = null;
+  return { ok: true };
+}
+
+/* Экипировать предмет из сумки подземелий (бесплатно, старый предмет возвращается в сумку). */
+function equipFromBag(s, gi, itemId) {
+  const g = s.generals[gi];
+  const item = EQUIP_ITEMS.find(x => x.id === itemId);
+  if (!g || !item) return { ok: false, why: "Не найдено" };
+  if (!g.alive) return { ok: false, why: "Генерал пал" };
+  s.equipBag = s.equipBag || [];
+  const bagIdx = s.equipBag.indexOf(itemId);
+  if (bagIdx < 0) return { ok: false, why: "Предмета нет в сумке" };
+  const old = g.equip[item.slot];
+  if (old) {
+    const oldItem = EQUIP_ITEMS.find(x => x.id === old);
+    if (oldItem) for (const [p, v] of Object.entries(oldItem.params)) g.params[p] = (g.params[p] || 0) - v;
+    s.equipBag.push(old);
+  }
+  s.equipBag.splice(bagIdx, 1);
+  g.equip[item.slot] = itemId;
+  for (const [p, v] of Object.entries(item.params)) g.params[p] = (g.params[p] || 0) + v;
+  g.history = g.history || [];
+  g.history.push({ text: `Экипировано из сумки: ${item.name}`, ts: Date.now() });
+  return { ok: true, item };
+}
+
+/* Купить зелье за золото. */
+function buyPotion(s, potionId) {
+  const pd = POTION_DEFS.find(x => x.id === potionId);
+  if (!pd) return { ok: false, why: "Зелье не найдено" };
+  const cost = { gold: pd.buy };
+  if (!canAfford(s, cost)) return { ok: false, why: `Нужно 💰${pd.buy}`, cost };
+  payCost(s, cost);
+  s.potions = s.potions || { hp: 0, mp: 0 };
+  s.potions[potionId] = (s.potions[potionId] || 0) + 1;
+  return { ok: true };
+}
+
+function potionCount(s, id) { return (s.potions || {})[id] || 0; }

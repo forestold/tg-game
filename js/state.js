@@ -184,6 +184,11 @@ function newState(nickname, factionId) {
     lastEnergy: Date.now(),
     buff: null,
     abilitiesUsed: 0,
+    // подземелья генералов
+    potions: { hp: 0, mp: 0 },
+    equipBag: [],
+    dungeon: null,
+    dungeonStats: { runs: 0, wins: 0 },
     lastTick: Date.now(),
     created: Date.now(),
   };
@@ -221,6 +226,11 @@ function load() {
     s.world = (s.world && s.world.length) ? s.world : genWorld();
     s.energy = s.energy == null ? ENERGY_MAX : s.energy;
     s.abilitiesUsed = s.abilitiesUsed || 0;
+    // подземелья генералов
+    s.potions = s.potions || { hp: 0, mp: 0 };
+    s.equipBag = s.equipBag || [];
+    s.dungeon = s.dungeon || null;
+    s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
     return s;
   } catch (e) {
     return null;
