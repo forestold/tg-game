@@ -140,6 +140,25 @@ function genWorld() {
     });
   });
 
+  // Логова чудовищ: PvE-цели в нейтральной пустоши (сильный стражник, ценная добыча, шанс артефакта)
+  const lairSpots = [
+    { m: "wolf",   x: 238, y: 388 },
+    { m: "spider", x: 486, y: 126 },
+    { m: "golem",  x: 560, y: 560 },
+    { m: "drake",  x: 945, y: 300 },
+    { m: "wraith", x: 64,  y: 352 },
+    { m: "kraken", x: 500, y: 622 },
+  ];
+  for (const spot of lairSpots) {
+    const mon = monsterDef(spot.m);
+    if (!mon) continue;
+    world.push({
+      id: "lair_" + spot.m, type: "lair", monster: spot.m, icon: mon.icon, faction: null,
+      name: "Логово: " + mon.name, x: spot.x, y: spot.y, level: mon.tier,
+      guard: mon.guard, loot: { ...mon.loot }, tribute: 0, color: mon.color,
+    });
+  }
+
   return world;
 }
 
@@ -160,6 +179,8 @@ function newState(nickname, factionId) {
     activeGeneral: null,
     expeditions: [],
     captured: [],
+    hunted: {},           // логова: { lairId: timestamp последней охоты }
+    monsterKills: 0,      // total monster kills
     marches: [],        // армии в походе на карту
     scouted: [],        // разведанные объекты
     garrison: {},       // подкрепления на захваченных объектах: { objId: {uid: n} }
@@ -193,6 +214,8 @@ function load() {
     s.research = s.research || [];
     s.researchDone = s.researchDone || [];
     s.captured = s.captured || [];
+    s.hunted = s.hunted || {};
+    s.monsterKills = s.monsterKills || 0;
     s.quests = s.quests || {};
     s.artifacts = s.artifacts || {};
     s.expeditions = s.expeditions || [];

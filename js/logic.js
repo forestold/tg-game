@@ -605,6 +605,37 @@ function resolveMarch(s, m) {
     return lost;
   };
 
+  // Логово чудовищ: охота (PvE). Не захватывается; чудовище возрождается через MONSTER_COOLDOWN.
+  if (o.type === "lair") {
+    const mon = monsterDef(o.monster) || { name: o.name, tier: o.level, artChance: 0 };
+    const last = (s.hunted || {})[o.id] || 0;
+    if (Date.now() - last < MONSTER_COOLDOWN) {
+      return { text: `«${o.name}» разорено — чудовище ещё не вернулось в логово.`, lost: 0 };
+    }
+    if (win) {
+      const rate = clamp(0.16 + (guard / (my * roll)) * 0.2, 0.12, 0.55) * hos;
+      const lost = lossesOf(rate);
+      const loot = { ...(o.loot || {}) };
+      for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + effectMult(s).loot));
+      for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
+      s.monsterKills = (s.monsterKills || 0) + 1;
+      s.hunted = s.hunted || {};
+      s.hunted[o.id] = Date.now();
+      addGeneralXp(s, 18 + o.level * 7);
+      let txt = `🩸 «${o.name}» повержено! Трофеи: ${costStr(loot)}`;
+      if (Math.random() < (mon.artChance || 0)) {
+        const a = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+        s.artifacts[a] = (s.artifacts[a] || 0) + 1;
+        txt += " + " + ARTIFACTS.find(x => x.id === a).name;
+      }
+      return { text: txt + (lost ? `, потери ${lost}` : ""), lost, loot };
+    }
+    const rate = clamp(0.3 + (my / guard) * 0.12, 0.22, 0.62) * hos;
+    const lost = lossesOf(rate);
+    addGeneralXp(s, 7);
+    return { text: `«${o.name}» отразило охоту — чудовище живо. Потери: ${lost}`, lost };
+  }
+
   if (m.action === "raid") {
     // набег: добыча без захвата, потери выше
     const rate = clamp(0.3 + (guard / (my * roll)) * 0.15, 0.15, 0.6) * hos;

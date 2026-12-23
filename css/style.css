@@ -712,6 +712,25 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .quick-btn:active { transform: scale(.94); border-color: var(--fc); }
 .quick-btn span { font-size: 11px; font-weight: 700; color: var(--dim); }
 
+/* ---------- Дом: советник Рэн (главный персонаж) ---------- */
+.advisor-strip {
+  display: flex; gap: 12px; align-items: center;
+  border-left: 3px solid var(--fc);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--fc) 9%, var(--panel)) 0%, var(--panel) 55%);
+}
+.advisor-portrait {
+  width: 62px; height: 68px; flex-shrink: 0;
+  border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--fc) 35%, transparent);
+}
+.advisor-portrait svg { width: 100%; height: 100%; display: block; }
+.advisor-body { flex: 1; min-width: 0; }
+.advisor-name { font-size: 13px; font-weight: 800; color: var(--fc); letter-spacing: 0.02em; }
+.advisor-name span { color: var(--dim); font-weight: 600; font-size: 11px; }
+.advisor-line { font-size: 12.5px; color: #d9dde9; margin-top: 3px; line-height: 1.45; }
+
 /* ---------- Замок: город ---------- */
 .city-panel .city-wrap { border: none; border-radius: 0; }
 .city-hint { font-size: 11.5px; color: var(--dim); padding: 9px 14px 12px; text-align: center; }
@@ -875,6 +894,8 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .ip-head > div { flex: 1; min-width: 0; }
 .ip-name { font-size: 14.5px; font-weight: 800; }
 .ip-sub { font-size: 11px; color: var(--dim); }
+.ip-monster-art { padding: 13px 13px 5px; display: flex; justify-content: center; }
+.ip-monster-art svg { width: 132px; height: 132px; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); display: block; }
 .ip-row {
   display: flex; justify-content: space-between; gap: 10px; align-items: center;
   padding: 7px 13px; font-size: 12.5px; border-bottom: 1px solid var(--line-soft);

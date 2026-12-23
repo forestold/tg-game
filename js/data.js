@@ -349,6 +349,21 @@ const ARTIFACTS = [
   { id: "crown", name: "👑 Корона королей", rarity: "epic", effect: { atk: 0.10, def: 0.10, prod: 0.10 }, desc: "+10% ко всему" },
 ];
 
+/* ================= ЧУДОВИЩА (PvE-логова на карте мира) ================= */
+/* Логово — особая цель: сильнейший стражник, ценная добыча и шанс артефакта.
+   Не захватывается; после охоты чудовище возрождается через MONSTER_COOLDOWN. */
+const MONSTER_COOLDOWN = 90 * 60000; // 90 минут на возрождение логова
+
+const MONSTERS = [
+  { id: "wolf",   name: "Лютый волк",      icon: "🐺", tier: 1, guard: 220,  artChance: 0.15, color: "#94a3b8", desc: "Стая голодных зверей из Тёмного бора.",       loot: { wood: 300,  stone: 250,  iron: 120,  food: 300,  gold: 25 } },
+  { id: "spider", name: "Ядерный паук",    icon: "🕷️", tier: 2, guard: 420,  artChance: 0.25, color: "#a3e635", desc: "Плетёт сети из ядовитой паутины под корнями.", loot: { wood: 450,  stone: 400,  iron: 250,  food: 450,  gold: 45 } },
+  { id: "golem",  name: "Каменный голем",  icon: "🗿", tier: 3, guard: 750,  artChance: 0.35, color: "#f59e0b", desc: "Древний страж из гранита и оживших рун.",     loot: { wood: 400,  stone: 800,  iron: 450,  food: 400,  gold: 70 } },
+  { id: "drake",  name: "Огненный драк",   icon: "🐉", tier: 4, guard: 1200, artChance: 0.50, color: "#ef4444", desc: "Пламя его крыльев плавит камень.",            loot: { wood: 650,  stone: 650,  iron: 750,  food: 650,  gold: 120 } },
+  { id: "wraith", name: "Дух-мститель",    icon: "👻", tier: 5, guard: 1800, artChance: 0.65, color: "#a78bfa", desc: "Неупокоенная душа павшего магистр-некроманта.",loot: { wood: 850,  stone: 850,  iron: 950,  food: 850,  gold: 180 } },
+  { id: "kraken", name: "Левиафан бездны", icon: "🐙", tier: 6, guard: 2600, artChance: 0.85, color: "#38bdf8", desc: "Щупальца из глубин, жаждущих поверхности.",   loot: { wood: 1100, stone: 1100, iron: 1300, food: 1100, gold: 300 } },
+];
+function monsterDef(id) { return MONSTERS.find(m => m.id === id); }
+
 const EXPEDITIONS = [
   { id: "short", name: "Короткая — 2 мин", time: 2 * 60000 },
   { id: "mid", name: "Средняя — 5 мин", time: 5 * 60000 },
@@ -439,6 +454,7 @@ const MAP_TYPES = {
   resource: { name: "Ресурсная территория", icon: "💎" },
   oasis: { name: "Оазис", icon: "🌴" },
   ruin: { name: "Руины", icon: "🗿" },
+  lair: { name: "Логово чудовищ", icon: "🕳️" },
 };
 
 const CASTLE_NAMES = ["Клык", "Тень", "Железо", "Рассвет", "Буря", "Ворон", "Пепел", "Мороз", "Солнце", "Луна", "Гроза", "Клык Севера", "Полынь", "Ястреб", "Заря"];
@@ -556,6 +572,7 @@ const MAP_FILTERS = [
   { id: "fortress", name: "Крепости", types: ["fortress", "citadel"] },
   { id: "resource", name: "Ресурсы", types: ["resource", "oasis"] },
   { id: "ruin", name: "Руины", types: ["ruin"] },
+  { id: "lair", name: "Логова", types: ["lair"] },
   { id: "captured", name: "Мои объекты", types: "captured" },
 ];
 

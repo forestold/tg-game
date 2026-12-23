@@ -245,6 +245,24 @@ function modalWrap(inner, cls = "") {
 
 /* ---------- Дом ---------- */
 
+/* Контекстная реплика советника Рэна — реагирует на состояние мира. */
+function advisorLine(S) {
+  const f = factionOf(S);
+  if (S.starving) return "Злаки пусты — без продовольствия армия слабеет. Построй ферму и обеспечишь питание войска!";
+  const builtCount = Object.values(S.buildings).filter(l => l > 0).length;
+  if (builtCount === 0) return "Столица пуста. Начни с главной резиденции — от неё растёт всё остальное.";
+  if (S.generals.length === 0) return "Царство без командира — меч без рукояти. Построй Зал генералов и найми первого воина славы.";
+  if (S.build) {
+    const b = bDef(S.build.id, S.faction);
+    return `Строительство «${b.name}» не закончено. Пока идут работы — усиль войска или изучи новые технологии.`;
+  }
+  const quests = QUESTS.filter(q => !S.quests[q.id]);
+  if (quests.length) return `В свитке есть незавершённые дела: ${quests[0].text}. Награды ждут!`;
+  const p = armyPower(S);
+  if (p.atk < 500) return "Войска крепнут. Отправь отряд на карту мира — захвати ресурсный пункт и получишь дань.";
+  return `Знамя ${f.name} реет над ${f.capital}. Пять следят за тобой, ${S.nickname}.`;
+}
+
 function renderHome(host) {
   const f = factionOf(S);
   const now = Date.now();
@@ -278,6 +296,14 @@ function renderHome(host) {
           ${g ? `🎖️ Генерал столицы: <b>${g.name}</b> «${g.title}»` : `🎖️ Генерал не назначен`}
         </div>
         ${S.starving ? `<div class="hh-warn">⚠️ Голод! Армия без продовольствия слабеет.</div>` : ""}
+      </div>
+    </section>
+
+    <section class="panel advisor-strip" style="--fc:${f.color}">
+      <div class="advisor-portrait">${protagonistSVG(S.faction)}</div>
+      <div class="advisor-body">
+        <div class="advisor-name">Рэн <span>· Связующий Пяти · советник</span></div>
+        <div class="advisor-line">${advisorLine(S)}</div>
       </div>
     </section>
 
@@ -648,7 +674,7 @@ function renderUnitList(body) {
           const c = canTrain(S, u.id, 1);
           const cls = UNIT_CLASSES[u.cls];
           return `<div class="ucard ${avail ? "" : "locked"}" data-ucard="${u.id}">
-            <div class="uart">${unitArtSVG(S.faction, u.cls)}</div>
+            <div class="uart">${unitArtSVG(S.faction, u.cls, u.id)}</div>
             <div class="uc-info">
               <div class="uc-top"><b>${u.name}</b><span class="uc-cls">${cls.icon} ${cls.name}</span></div>
               <div class="uc-stats">
@@ -699,7 +725,7 @@ function trainModalEl() {
   const c = canTrain(S, u.id, n);
   const inner = `
     <div class="tm-head" style="--fc:${factionOf(S).color}">
-      <div class="tm-art">${unitArtSVG(S.faction, u.cls)}</div>
+      <div class="tm-art">${unitArtSVG(S.faction, u.cls, u.id)}</div>
       <div>
         <div class="bm-name">${u.name}</div>
         <div class="bm-sub">${UNIT_CLASSES[u.cls].name} · тренировка ×${n}</div>
@@ -798,6 +824,7 @@ function formationModal() {
   // доступные цели
   const targets = (S.world || []).filter(o => {
     if (formation.action === "reinforce") return captured.includes(o.id);
+    if (o.type === "lair") return formation.action === "attack"; // Логова — только охота (Lairs — hunt only)
     return o.type !== "capital" && !captured.includes(o.id) && CAPTURABLE_TYPES.includes(o.type);
   });
   const o = formation.targetId ? objById(S, formation.targetId) : null;
@@ -840,10 +867,12 @@ function formationModal() {
     }
   }
 
-  const actionBtns = ["attack", "raid", "siege", "reinforce"].map(act => {
+  const targetIsLair = !!(o && o.type === "lair");
+  const actionBtns = (targetIsLair ? ["attack"] : ["attack", "raid", "siege", "reinforce"]).map(act => {
     const a = ACTIONS[act];
     const disabled = act === "reinforce" && !captured.length;
-    return `<button class="chip ${formation.action === act ? "act" : ""} ${disabled ? "dis" : ""}" data-fa="${act}" ${disabled ? "disabled" : ""}>${a.icon} ${a.name}</button>`;
+    const label = (targetIsLair && act === "attack") ? "🩸 Охота" : `${a.icon} ${a.name}`;
+    return `<button class="chip ${formation.action === act ? "act" : ""} ${disabled ? "dis" : ""}" data-fa="${act}" ${disabled ? "disabled" : ""}>${label}</button>`;
   }).join("");
 
   const inner = `
@@ -865,7 +894,7 @@ function formationModal() {
       </select>
       ${preview}
       <button class="btn primary big full" data-fsend="1" ${o && Object.values(formation.sel).some(v => v > 0) ? "" : "disabled"}>
-        ${o ? `Отправить: ${ACTIONS[formation.action].name}` : "Выберите цель"}
+        ${o ? `Отправить: ${targetIsLair ? "🩸 Охота" : ACTIONS[formation.action].name}` : "Выберите цель"}
       </button>
     </div>`;
 
@@ -1010,7 +1039,19 @@ function objectInfoPanel(o) {
   const capturable = CAPTURABLE_TYPES.includes(o.type) && !captured && !isCapital;
 
   let rows = "";
-  if (o.type === "castle" || o.type === "fortress" || o.type === "citadel") {
+  if (o.type === "lair") {
+    const mon = monsterDef(o.monster) || {};
+    const last = (S.hunted || {})[o.id] || 0;
+    const cdLeft = Math.max(0, MONSTER_COOLDOWN - (Date.now() - last));
+    rows = `
+      <div class="ip-row"><span>Чудовище</span><b style="color:${mon.color || "#dc2626"}">${mon.name || o.name}</b></div>
+      <div class="ip-row"><span>Уровень угрозы</span><b>${"★".repeat(o.level)}${"☆".repeat(Math.max(0, 6 - o.level))}</b></div>
+      <div class="ip-row"><span>Сила</span><b>${scouted ? o.guard : "???"}</b></div>
+      <div class="ip-row"><span>Добыча</span><b>${scouted ? costStr(o.loot) : "???"}</b></div>
+      <div class="ip-row"><span>Шанс артефакта</span><b>${scouted ? Math.round((mon.artChance || 0) * 100) + "%" : "???"}</b></div>
+      ${mon.desc ? `<div style="margin:8px 2px;font-size:12px;color:#9ca3af;font-style:italic">${mon.desc}</div>` : ""}
+      ${cdLeft > 0 ? `<div class="ip-row"><span>Возрождение</span><b>⏳ ${fmtTime(cdLeft)}</b></div>` : ""}`;
+  } else if (o.type === "castle" || o.type === "fortress" || o.type === "citadel") {
     rows = `
       <div class="ip-row"><span>Владелец</span><b>${scouted || captured ? (o.owner || "—") : "???"}</b></div>
       <div class="ip-row"><span>Первоначальная фракция</span><b style="color:${f ? f.color : "#9ca3af"}">${f ? f.name : "Нейтралы"}</b></div>
@@ -1029,7 +1070,15 @@ function objectInfoPanel(o) {
 
   const actions = [];
   actions.push(`<button class="act-btn" data-act="scout" data-obj="${o.id}">🔭 Разведка<span>⚡${ACTIONS.scout.energy}</span></button>`);
-  if (!isCapital) {
+  if (o.type === "lair") {
+    const last = (S.hunted || {})[o.id] || 0;
+    const cdLeft = Math.max(0, MONSTER_COOLDOWN - (Date.now() - last));
+    if (cdLeft > 0) {
+      actions.push(`<button class="act-btn danger" disabled style="opacity:.55;cursor:not-allowed">🩸 Охотиться<span>⏳ ${fmtTime(cdLeft)}</span></button>`);
+    } else {
+      actions.push(`<button class="act-btn danger" data-act="attack" data-obj="${o.id}">🩸 Охотиться</button>`);
+    }
+  } else if (!isCapital) {
     if (!captured) {
       actions.push(`<button class="act-btn danger" data-act="attack" data-obj="${o.id}">⚔️ Нападение</button>`);
       actions.push(`<button class="act-btn" data-act="raid" data-obj="${o.id}">💰 Грабёж</button>`);
@@ -1043,13 +1092,14 @@ function objectInfoPanel(o) {
   return `
     <div class="info-panel" style="--fc:${f ? f.color : "#9ca3af"}">
       <div class="ip-head">
-        <span class="ip-icon">${o.type === "oasis" ? o.icon : mt.icon}</span>
+        <span class="ip-icon">${(o.type === "oasis" || o.type === "lair") ? o.icon : mt.icon}</span>
         <div>
           <div class="ip-name">${o.name} ${captured ? "✅" : ""}</div>
           <div class="ip-sub">${mt.name}${isCapital ? " · столицу захватить нельзя" : ""}</div>
         </div>
         <button class="bm-close" data-ipsel="">✕</button>
       </div>
+      ${o.type === "lair" ? `<div class="ip-monster-art">${monsterSVG(o.monster)}</div>` : ""}
       ${rows}
       ${actions.length ? `<div class="ip-actions">${actions.join("")}</div>` : ""}
     </div>`;
@@ -1174,7 +1224,7 @@ function renderGenerals(host) {
         ${S.generals.length ? S.generals.map((g, i) => {
           const ab = (GENERAL_ABILITIES[g.faction || S.faction] || [])[0];
           return `<div class="gcard r-${g.rarity} ${i === S.activeGeneral ? "active" : ""} ${g.alive ? "" : "dead"}" data-gen="${i}">
-            <div class="gc-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1)}</div>
+            <div class="gc-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
             <div class="gc-rarity">${g.rarity === "epic" ? "ЭПИК" : g.rarity === "rare" ? "РЕДКИЙ" : "ОБЫЧНЫЙ"}</div>
             <div class="gc-info">
               <b>${g.name}</b>
@@ -1218,7 +1268,7 @@ function generalModal(gi) {
 
   const inner = `
     <div class="gm-hero r-${g.rarity}" style="--fc:${f.color}">
-      <div class="gm-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1)}</div>
+      <div class="gm-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
       <button class="bm-close" data-close="1">✕</button>
       <div class="gm-hero-info">
         <div class="gm-name">${g.name}</div>

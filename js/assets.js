@@ -289,7 +289,58 @@ function portraitSVG(fid, gender = "m") {
 /* ================= ГЕНЕРАЛЫ ================= */
 /* Отличительная модель: портрет расы + шлем/накидка + звёзды ранга. */
 
-function generalPortraitSVG(fid, stars = 1) {
+function _hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/* Индивидуальные акценты портрета генерала: детерминированы от имени, поэтому
+   15 генералов не повторяются. Каждый акцент закреплён в стабильной зоне
+   портрета (фон-аура, щека, плечи, грудь) и не конфликтует с фракционным шлемом. */
+function _generalAccents(gkey, c1, c2) {
+  const h = _hashStr(String(gkey || ""));
+  const medal = h % 5;
+  const aura = Math.floor(h / 5) % 5;
+  const trim = Math.floor(h / 25) % 5;
+  const mark = Math.floor(h / 125) % 5;
+
+  const auraAccents = [
+    `<circle cx="42" cy="48" r="4" fill="${c1}" opacity=".7"/><circle cx="56" cy="34" r="3" fill="${c1}" opacity=".55"/><circle cx="32" cy="66" r="2.5" fill="${c1}" opacity=".5"/>`,
+    `<circle cx="158" cy="48" r="4" fill="${c1}" opacity=".7"/><circle cx="144" cy="34" r="3" fill="${c1}" opacity=".55"/><circle cx="168" cy="66" r="2.5" fill="${c1}" opacity=".5"/>`,
+    `<circle cx="36" cy="182" r="3" fill="${c1}" opacity=".6"/><circle cx="164" cy="186" r="3" fill="${c1}" opacity=".6"/><circle cx="100" cy="202" r="2" fill="#fff" opacity=".5"/>`,
+    `<circle cx="100" cy="18" r="2.5" fill="${c1}" opacity=".7"/><circle cx="58" cy="30" r="2" fill="${c1}" opacity=".55"/><circle cx="142" cy="30" r="2" fill="${c1}" opacity=".55"/>`,
+    `<path d="M44 196 L48 176 M156 196 L152 176 M100 30 L100 16" stroke="${c1}" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+  ][aura];
+
+  const faceMarks = [
+    ``,
+    `<path d="M72 104 L78 117" stroke="#b45309" stroke-width="2" stroke-linecap="round" opacity=".8"/>`,
+    `<path d="M67 108 L82 103" stroke="${c1}" stroke-width="3" stroke-linecap="round" opacity=".65"/>`,
+    `<circle cx="73" cy="110" r="2.2" fill="${c1}" opacity=".8"/><circle cx="79" cy="114" r="1.6" fill="${c1}" opacity=".6"/>`,
+    `<circle cx="80" cy="106" r="2" fill="${c1}" opacity=".85"/>`,
+  ][mark];
+
+  const shoulderTrims = [
+    `<path d="M52 162 L44 148 L56 158 Z M148 162 L156 148 L144 158 Z" fill="${c1}" opacity=".85"/>`,
+    `<circle cx="54" cy="160" r="3" fill="${c1}"/><circle cx="146" cy="160" r="3" fill="${c1}"/><circle cx="62" cy="168" r="2.4" fill="${c1}" opacity=".8"/><circle cx="138" cy="168" r="2.4" fill="${c1}" opacity=".8"/>`,
+    `<path d="M46 168 Q56 158 66 164 L64 172 Q56 166 48 174 Z" fill="${c1}" opacity=".7"/><path d="M154 168 Q144 158 134 164 L136 172 Q144 166 152 174 Z" fill="${c1}" opacity=".7"/>`,
+    `<circle cx="55" cy="162" r="5" fill="${c2}"/><circle cx="55" cy="162" r="2.4" fill="#fff" opacity=".8"/><circle cx="145" cy="162" r="5" fill="${c2}"/><circle cx="145" cy="162" r="2.4" fill="#fff" opacity=".8"/>`,
+    `<path d="M48 166 Q58 160 66 166" stroke="${c1}" stroke-width="2.5" fill="none" opacity=".6"/><path d="M152 166 Q142 160 134 166" stroke="${c1}" stroke-width="2.5" fill="none" opacity=".6"/>`,
+  ][trim];
+
+  const chestMedals = [
+    `<circle cx="100" cy="178" r="8" fill="${c1}"/><circle cx="100" cy="178" r="4" fill="#fff" opacity=".85"/>`,
+    `<path d="M100 169 L109 178 L100 187 L91 178 Z" fill="${c1}"/><path d="M100 173 L105 178 L100 183 L95 178 Z" fill="#fff" opacity=".7"/>`,
+    `<path d="M100 170 l2.4 4.8 5.3.8 -3.8 3.7.9 5.3 -4.8-2.5 -4.8 2.5.9-5.3 -3.8-3.7 5.3-.8 Z" fill="${c1}"/>`,
+    `<path d="M92 170 L108 170 L108 179 Q100 189 92 179 Z" fill="${c1}"/><path d="M100 172 L100 184" stroke="#fff" stroke-width="2" opacity=".7"/>`,
+    `<path d="M104 169 A9.5 9.5 0 1 0 104 187 A7.5 7.5 0 1 1 104 169 Z" fill="${c1}"/>`,
+  ][medal];
+
+  return { auraAccents, faceMarks, shoulderTrims, chestMedals };
+}
+
+function generalPortraitSVG(fid, stars = 1, gkey = "") {
   const f = factionById(fid);
   const c1 = f.color, c2 = f.color2;
   const skin = "#f5d7b8";
@@ -309,6 +360,7 @@ function generalPortraitSVG(fid, stars = 1) {
       <path d="M100 22 L100 40 M84 30 L92 42 M116 30 L108 42" stroke="${c1}" stroke-width="5" stroke-linecap="round"/>
       <circle cx="100" cy="52" r="6" fill="${c1}"/>`,
   }[fid];
+  const acc = _generalAccents(gkey, c1, c2);
 
   const starsRow = Array.from({ length: stars }, (_, i) =>
     `<path d="M${72 + i * 14} 200 l3 6 7 1 -5 5 1 7 -6 -3 -6 3 1 -7 -5 -5 7 -1 Z" fill="#fbbf24"/>`).join("");
@@ -318,14 +370,15 @@ function generalPortraitSVG(fid, stars = 1) {
       <stop offset="0%" stop-color="${c2}"/><stop offset="100%" stop-color="#0f0d1a"/>
     </radialGradient></defs>
     <rect width="200" height="220" fill="url(#gp_${fid})"/>
-    ${_aura(fid, c1)}
+    ${_aura(fid, c1)}${acc.auraAccents}
     <path d="M40 220 L52 168 Q100 140 148 168 L160 220 Z" fill="${c2}"/>
     <path d="M52 168 Q100 148 148 168 L142 186 Q100 166 58 186 Z" fill="${c1}" opacity=".55"/>
     <path d="M46 178 L30 210 L52 200 Z M154 178 L170 210 L148 200 Z" fill="${c1}" opacity=".7"/>
     ${_head(100, 92, 33, skin)}
-    ${_eyes(100, 92, c1)}
+    ${_eyes(100, 92, c1)}${acc.faceMarks}
     <path d="M94 108 Q100 112 106 108" stroke="#b45309" stroke-width="2" fill="none"/>
     <path d="M60 150 Q100 138 140 150 L136 162 Q100 150 64 162 Z" fill="#fbbf24" opacity=".85"/>
+    ${acc.shoulderTrims}${acc.chestMedals}
     ${helmet}
     ${starsRow}`;
   return svgWrap(inner, "0 0 200 220");
@@ -453,13 +506,16 @@ function capitalArtSVG(fid) {
 
 function mapObjectSVG(obj, captured) {
   const f = obj.faction ? factionById(obj.faction) : null;
-  const color = f ? f.color : "#9ca3af";
-  const icon = obj.type === "oasis" ? obj.icon : MAP_TYPES[obj.type].icon;
-  const r = obj.type === "capital" ? 26 : obj.type === "citadel" ? 20 : obj.type === "fortress" ? 18 : 15;
+  const isLair = obj.type === "lair";
+  const color = isLair ? (obj.color || "#dc2626") : (f ? f.color : "#9ca3af");
+  const icon = (obj.type === "oasis" || isLair) ? obj.icon : MAP_TYPES[obj.type].icon;
+  const r = obj.type === "capital" ? 26 : obj.type === "citadel" ? 20 : obj.type === "fortress" ? 18 : isLair ? 17 : 15;
   return `
-    <g class="map-obj" data-id="${obj.id}">
+    <g class="map-obj${isLair ? " lair-obj" : ""}" data-id="${obj.id}">
+      ${isLair ? `<circle cx="${obj.x}" cy="${obj.y}" r="${r + 4}" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.45" stroke-dasharray="3 3"/>` : ""}
       <circle cx="${obj.x}" cy="${obj.y}" r="${r}" fill="${color}" opacity="${captured ? 0.25 : 0.85}" stroke="${captured ? "#22c55e" : color}" stroke-width="3"/>
       <text x="${obj.x}" y="${obj.y + 6}" text-anchor="middle" font-size="${r}" >${icon}</text>
+      ${isLair ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="10" fill="${color}" font-weight="bold">★${obj.level}</text>` : ""}
       ${captured ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="14">✅</text>` : ""}
     </g>`;
 }
@@ -565,25 +621,136 @@ const UNIT_ART = {
     <circle cx="44" cy="98" r="11" fill="${c1}" opacity=".2"/><circle cx="76" cy="98" r="11" fill="${c1}" opacity=".2"/>`,
 };
 
-function unitArtSVG(fid, cls) {
+/* ---- Индивидуализация юнитов ----
+   Один класс = одна базовая фигура, но каждый юнит получает:
+   • шлем/головной убор (8 вариантов, якорь — макушка головы класса),
+   • угловой значок-нашивку (8 вариантов),
+   • вариативную ауру (число лучей/искр),
+   • уникальный id градиента (нет коллизий в DOM).
+   variant = циклический сдвиг индекса юнита на сдвиг фракции, поэтому
+   одноимённые юниты разных рас тоже различаются. */
+
+function unitIndexFromKey(key) {
+  if (key == null) return 0;
+  const m = String(key).match(/(\d+)\s*$/);
+  if (m) return Math.max(1, Math.min(8, +m[1]));
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return (h % 8) + 1;
+}
+
+/* Макушка головы каждого класса (куда крепить шлем). cart — без головы. */
+const HEAD_ANCHOR = {
+  inf:   { x: 60, y: 33 },
+  arch:  { x: 60, y: 36 },
+  cav:   { x: 61, y: 25 },
+  mag:   { x: 60, y: 34 },
+  scout: { x: 60, y: 37 },
+  beast: { x: 62, y: 30 },
+  elite: { x: 60, y: 15 },
+};
+
+/* Шлем/головной убор варианта v (1–8) вокруг точки макушки (ax, ay). */
+function _headgear(v, ax, ay, c) {
+  const L = ax - 9, R = ax + 9;
+  switch (v) {
+    case 1: // рога
+      return `<path d="M${L + 2} ${ay + 3} C${L - 7} ${ay - 3} ${L - 9} ${ay - 12} ${L - 4} ${ay - 15} C${L - 2} ${ay - 8} ${L + 2} ${ay - 4} ${L + 6} ${ay - 2} Z" fill="${c}"/>
+              <path d="M${R - 2} ${ay + 3} C${R + 7} ${ay - 3} ${R + 9} ${ay - 12} ${R + 4} ${ay - 15} C${R + 2} ${ay - 8} ${R - 2} ${ay - 4} ${R - 6} ${ay - 2} Z" fill="${c}"/>`;
+    case 2: // гребень
+      return `<path d="M${ax - 6} ${ay + 3} Q${ax} ${ay - 15} ${ax + 6} ${ay + 3} Q${ax} ${ay - 5} ${ax - 6} ${ay + 3} Z" fill="${c}"/>`;
+    case 3: // капюшон
+      return `<path d="M${L - 3} ${ay + 15} Q${L - 5} ${ay - 7} ${ax} ${ay - 10} Q${R + 5} ${ay - 7} ${R + 3} ${ay + 15} Q${R - 3} ${ay + 4} ${ax} ${ay + 4} Q${L + 3} ${ay + 4} ${L - 3} ${ay + 15} Z" fill="${c}" opacity=".95"/>`;
+    case 4: // корона
+      return `<path d="M${L} ${ay + 3} L${L + 2} ${ay - 7} L${ax - 4} ${ay} L${ax} ${ay - 9} L${ax + 4} ${ay} L${R - 2} ${ay - 7} L${R} ${ay + 3} Z" fill="${c}"/>`;
+    case 5: // забрало
+      return `<rect x="${L - 1}" y="${ay + 5}" width="20" height="6" rx="2.5" fill="${c}"/>
+              <rect x="${L + 1}" y="${ay - 2}" width="16" height="5" rx="2" fill="${c}" opacity=".7"/>`;
+    case 6: // крылья
+      return `<path d="M${L} ${ay} L${L - 12} ${ay - 7} L${L - 5} ${ay} L${L - 12} ${ay + 4} Z" fill="${c}"/>
+              <path d="M${R} ${ay} L${R + 12} ${ay - 7} L${R + 5} ${ay} L${R + 12} ${ay + 4} Z" fill="${c}"/>`;
+    case 7: // нимб
+      return `<ellipse cx="${ax}" cy="${ay - 8}" rx="12" ry="4" fill="none" stroke="${c}" stroke-width="2.5" opacity=".95"/>`;
+    case 8: // сфера на шпиле
+      return `<circle cx="${ax}" cy="${ay - 7}" r="4.5" fill="${c}"/>
+              <path d="M${ax} ${ay - 2.5} L${ax} ${ay + 2}" stroke="${c}" stroke-width="2.5"/>`;
+  }
+  return "";
+}
+
+/* Значок-нашивка подразделения (8 вариантов) в левом верхнем углу. */
+function _insignia(v, c) {
+  const x = 17, y = 17;
+  switch (v) {
+    case 1: // звезда
+      return `<path d="M${x} ${y - 7} L${x + 2} ${y - 2} L${x + 7} ${y - 2} L${x + 3} ${y + 2} L${x + 5} ${y + 7} L${x} ${y + 4} L${x - 5} ${y + 7} L${x - 3} ${y + 2} L${x - 7} ${y - 2} L${x - 2} ${y - 2} Z" fill="${c}" opacity=".9"/>`;
+    case 2: // ромб
+      return `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${x} ${y})" fill="${c}" opacity=".9"/>`;
+    case 3: // треугольник
+      return `<path d="M${x} ${y - 6} L${x + 6} ${y + 5} L${x - 6} ${y + 5} Z" fill="${c}" opacity=".9"/>`;
+    case 4: // кольцо
+      return `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="2" fill="${c}"/>`;
+    case 5: // крест
+      return `<path d="M${x} ${y - 6} L${x} ${y + 6} M${x - 6} ${y} L${x + 6} ${y}" stroke="${c}" stroke-width="3" stroke-linecap="round" opacity=".9"/>`;
+    case 6: // полумесяц
+      return `<path d="M${x + 4} ${y - 5} A6 6 0 1 0 ${x + 4} ${y + 5} A4.5 4.5 0 1 1 ${x + 4} ${y - 5} Z" fill="${c}" opacity=".9"/>`;
+    case 7: // молния
+      return `<path d="M${x + 2} ${y - 7} L${x - 4} ${y + 1} L${x} ${y + 1} L${x - 2} ${y + 7} L${x + 4} ${y - 1} L${x} ${y - 1} Z" fill="${c}" opacity=".9"/>`;
+    case 8: // квадрат
+      return `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" rx="2" fill="${c}" opacity=".9"/>`;
+  }
+  return "";
+}
+
+function unitArtSVG(fid, cls, unitKey) {
   const f = factionById(fid);
   const art = UNIT_ART[cls] || UNIT_ART.inf;
-  const uid = `${fid}_${cls}`;
-  /* Аниме-энергия: радиальный всплеск-лайны из-за фигуры */
-  const rays = Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 14) * Math.PI * 2 + 0.22;
-    const x1 = 60 + Math.cos(a) * 15, y1 = 60 + Math.sin(a) * 15;
-    const x2 = 60 + Math.cos(a) * 63, y2 = 60 + Math.sin(a) * 63;
-    const bold = i % 2 === 0;
-    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${f.color}" stroke-width="${bold ? 2 : 1}" opacity="${bold ? 0.24 : 0.10}"/>`;
-  }).join("");
-  /* Искры энергии по краям */
-  const sparks = Array.from({ length: 5 }, (_, i) => {
-    const a = (i / 5) * Math.PI * 2 + 1.15;
-    const r = 34 + (i % 3) * 10;
-    const x = 60 + Math.cos(a) * r, y = 60 + Math.sin(a) * r;
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.2 + (i % 2) * 0.8).toFixed(1)}" fill="${f.color2}" opacity="0.55"/>`;
-  }).join("");
+  const idx = unitKey ? unitIndexFromKey(unitKey) : 0;
+  const fOff = Math.max(0, FACTIONS.findIndex(x => x.id === fid)) % 5;
+  const variant = idx ? ((idx - 1 + fOff) % 8) + 1 : 0;
+  const uid = `${fid}_${cls}${idx ? "_" + idx : ""}`;
+
+  /* Аниме-энергия: радиальные лучи (количество/длина — по индексу юнита) */
+  let rays = "";
+  if (idx) {
+    const n = 10 + (idx % 4) * 2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + idx * 0.4;
+      const r2 = 50 + (i % 3) * 6 + (idx % 2) * 5;
+      const bold = i % 2 === 0;
+      rays += `<line x1="${(60 + Math.cos(a) * 15).toFixed(1)}" y1="${(60 + Math.sin(a) * 15).toFixed(1)}" x2="${(60 + Math.cos(a) * r2).toFixed(1)}" y2="${(60 + Math.sin(a) * r2).toFixed(1)}" stroke="${f.color}" stroke-width="${bold ? 2 : 1}" opacity="${bold ? 0.26 : 0.10}"/>`;
+    }
+  } else {
+    rays = Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2 + 0.22;
+      const x1 = 60 + Math.cos(a) * 15, y1 = 60 + Math.sin(a) * 15;
+      const x2 = 60 + Math.cos(a) * 63, y2 = 60 + Math.sin(a) * 63;
+      const bold = i % 2 === 0;
+      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${f.color}" stroke-width="${bold ? 2 : 1}" opacity="${bold ? 0.24 : 0.10}"/>`;
+    }).join("");
+  }
+  /* Искры энергии (раскладка — по индексу юнита) */
+  let sparks = "";
+  if (idx) {
+    const n = 4 + (idx % 4);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + idx * 1.15;
+      const r = 30 + (i % 3) * 11 + (idx % 2) * 4;
+      sparks += `<circle cx="${(60 + Math.cos(a) * r).toFixed(1)}" cy="${(60 + Math.sin(a) * r).toFixed(1)}" r="${(1.2 + (idx % 2) * 0.8).toFixed(1)}" fill="${f.color2}" opacity="0.6"/>`;
+    }
+  } else {
+    sparks = Array.from({ length: 5 }, (_, i) => {
+      const a = (i / 5) * Math.PI * 2 + 1.15;
+      const r = 34 + (i % 3) * 10;
+      const x = 60 + Math.cos(a) * r, y = 60 + Math.sin(a) * r;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.2 + (i % 2) * 0.8).toFixed(1)}" fill="${f.color2}" opacity="0.55"/>`;
+    }).join("");
+  }
+
+  const anchor = HEAD_ANCHOR[cls];
+  const headgear = (variant && anchor) ? _headgear(variant, anchor.x, anchor.y, f.color2) : "";
+  const insignia = idx ? _insignia(((idx - 1) % 8) + 1, f.color2) : "";
+
   return svgWrap(`
     <defs>
       <radialGradient id="uabg_${uid}" cx="50%" cy="40%" r="78%">
@@ -601,7 +768,9 @@ function unitArtSVG(fid, cls) {
     <g>${rays}</g>
     <circle cx="60" cy="64" r="46" fill="url(#uaaura_${uid})"/>
     ${art(f.color, f.color)}
+    ${headgear}
     <g>${sparks}</g>
+    ${insignia}
   `, "0 0 120 120");
 }
 
@@ -621,13 +790,54 @@ function cityPlotSVG(fid, b, lvl, ring, idx, building, isBuild) {
   const pos = CITY_PLOT_POS[ring][idx % CITY_PLOT_POS[ring].length];
   const x = pos[0], y = pos[1];
   const size = ring === 0 ? 64 : ring === 1 ? 46 : 38;
-  const color = b ? (lvl > 0 ? f.color : "#3f3f46") : "#27272a";
   const built = lvl > 0;
+  /* 6 визуальных стадий здания: по 5 уровней на стадию (1-5, 6-10, …, 26-30).
+     Меняются материал рамки, число ярусов, свечение, заклёпки и пульс. */
+  const stage = built ? Math.min(5, Math.floor((lvl - 1) / 5)) : -1;
+  const TIER = [
+    { frame: "#78350f", w: 2.5 },  // 0 дерево
+    { frame: "#b45309", w: 3 },    // 1 бронза
+    { frame: "#78716c", w: 3.5 },  // 2 камень
+    { frame: "#94a3b8", w: 4 },    // 3 серебро
+    { frame: "#f59e0b", w: 4.5 },  // 4 золото
+    { frame: "#fde047", w: 5 },    // 5 лучезарное
+  ];
+  const t = built ? TIER[stage] : { frame: b ? "#3f3f46" : "#27272a", w: 2.5 };
+
+  /* Ярусы: число горизонтальных линий растёт со стадией (тонкие, под иконкой) */
+  let floors = "";
+  if (built && stage > 0) {
+    for (let i = 1; i <= stage; i++) {
+      const ly = (size * i) / (stage + 1);
+      floors += `<line x1="3" y1="${ly.toFixed(1)}" x2="${size - 3}" y2="${ly.toFixed(1)}" stroke="${f.color}" stroke-width="1" opacity="0.16"/>`;
+    }
+  }
+  /* Энергетическое свечение за иконкой — интенсивность растёт со стадией */
+  const glow = built && stage >= 2
+    ? `<circle cx="${size / 2}" cy="${size / 2}" r="${(size * 0.34).toFixed(1)}" fill="${f.color}" opacity="${(0.10 + stage * 0.06).toFixed(2)}"/>`
+    : "";
+  /* Угольные заклёпки со стадии «камень» */
+  let studs = "";
+  if (built && stage >= 2) {
+    const r = Math.max(1.4, size * 0.055);
+    const o = size * 0.16;
+    studs = [[o, o], [size - o, o], [o, size - o], [size - o, size - o]]
+      .map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r.toFixed(1)}" fill="${t.frame}"/>`).join("");
+  }
+  /* Лучезарная стадия: пульсирующая рамка */
+  const pulse = built && stage === 5
+    ? `<rect width="${size}" height="${size}" rx="8" fill="none" stroke="#fde047" stroke-width="2"><animate attributeName="opacity" values="1;.35;1" dur="1.6s" repeatCount="indefinite"/></rect>`
+    : "";
+
   return `
     <g class="city-plot ${built ? "built" : ""} ${isBuild ? "building" : ""}" data-b="${b ? b.id : ""}" transform="translate(${x - size / 2},${y - size / 2})">
-      <rect width="${size}" height="${size}" rx="8" fill="${built ? f.color2 : "#1c1917"}" stroke="${color}" stroke-width="2.5" opacity="${built ? 1 : 0.75}"/>
+      <rect width="${size}" height="${size}" rx="8" fill="${built ? f.color2 : "#1c1917"}" stroke="${t.frame}" stroke-width="${t.w}" opacity="${built ? 1 : 0.75}"/>
+      ${floors}
+      ${glow}
       <text x="${size / 2}" y="${size / 2 + 8}" text-anchor="middle" font-size="${size * 0.5}">${b ? b.icon : "❓"}</text>
       ${built ? `<text x="${size / 2}" y="${size - 4}" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">${lvl}</text>` : ""}
+      ${studs}
+      ${pulse}
       ${isBuild ? `<rect width="${size}" height="${size}" rx="8" fill="none" stroke="#fbbf24" stroke-width="3"><animate attributeName="opacity" values="1;.3;1" dur="1.5s" repeatCount="indefinite"/></rect>` : ""}
     </g>`;
 }
@@ -690,4 +900,225 @@ function _cityAura(fid, c1) {
         <path d="M200 8 L200 20 M170 14 L176 24 M230 14 L224 24" stroke="${c1}" stroke-width="3" stroke-linecap="round" opacity=".6"/>`;
   }
   return "";
+}
+
+/* ================= ГЛАВНЫЙ ПЕРСОНАЖ — РЭН, СВЯЗУЮЩИЙ ПЯТИ ================= */
+/* Единый центральный персонаж вселенной. Нейтральная основа (серебряные
+   волосы, плащ, пятиконечная подвеска «Пять») + фракционный акцент.
+   fid — выбранная раса (акцент глаз/отделки/подвески); null/undefined — нейтральный Рэн.
+   view 0 0 200 220. */
+
+const HERO_SKIN = "#f6d9bd";
+const HERO_FIVE = ["#a78bfa", "#f87171", "#4ade80", "#38bdf8", "#fbbf24"]; // kageri, eizen, arkvel, noktari, hikaris
+
+function protagonistSVG(fid) {
+  const f = fid ? factionById(fid) : null;
+  const accent = f ? f.color : "#cbd5e1";
+  const accent2 = f ? f.color2 : "#64748b";
+  const uid = "hero_" + (fid || "none");
+  /* Пять энергий-искр вокруг фигуры (по одной на расу) */
+  const motes = HERO_FIVE.map((c, i) => {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const x = 100 + Math.cos(a) * 88, y = 92 + Math.sin(a) * 78;
+    const isActive = f && f.id === ["kageri", "eizen", "arkvel", "noktari", "hikaris"][i];
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isActive ? 4.2 : 3.4}" fill="${c}" opacity="${isActive ? 0.95 : 0.4}"/>`;
+  }).join("");
+  return svgWrap(`
+    <defs>
+      <radialGradient id="heroAura_${uid}" cx="50%" cy="36%" r="62%">
+        <stop offset="0%" stop-color="${accent}" stop-opacity="0.32"/>
+        <stop offset="58%" stop-color="${accent}" stop-opacity="0.10"/>
+        <stop offset="100%" stop-color="${accent}" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="heroHair_${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f8fafc"/>
+        <stop offset="100%" stop-color="#94a3b8"/>
+      </linearGradient>
+      <linearGradient id="heroCloak_${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3b4658"/>
+        <stop offset="100%" stop-color="#1c2431"/>
+      </linearGradient>
+      <radialGradient id="heroPend_${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff"/>
+        <stop offset="55%" stop-color="${accent}"/>
+        <stop offset="100%" stop-color="${accent2}"/>
+      </radialGradient>
+    </defs>
+    <!-- аура -->
+    <circle cx="100" cy="88" r="88" fill="url(#heroAura_${uid})"/>
+    ${motes}
+    <!-- плащ / плечи -->
+    <path d="M34 220 C36 172 58 150 100 147 C142 150 164 172 166 220 Z" fill="url(#heroCloak_${uid})"/>
+    <!-- фракционная отделка плаща -->
+    <path d="M100 147 C74 150 58 164 50 190 L64 196 C72 172 84 158 100 156 C116 158 128 172 136 196 L150 190 C142 164 126 150 100 147 Z" fill="${accent}" opacity="0.85"/>
+    <!-- воротник -->
+    <path d="M84 150 L100 168 L116 150 L108 146 L100 156 L92 146 Z" fill="${accent2}"/>
+    <!-- шея -->
+    <path d="M90 122 L90 150 C90 158 110 158 110 150 L110 122 Z" fill="${HERO_SKIN}"/>
+    <!-- голова -->
+    <ellipse cx="100" cy="90" rx="33" ry="36" fill="${HERO_SKIN}"/>
+    <!-- волосы: серебристые, заданы наверх -->
+    <path d="M67 92 C60 58 76 40 100 38 C124 40 140 58 133 92 C133 74 126 62 118 58 C122 66 122 74 120 80 C116 64 106 56 100 56 C94 56 84 64 80 80 C78 74 78 66 82 58 C74 62 67 74 67 92 Z" fill="url(#heroHair_${uid})"/>
+    <!-- прядь на лбу -->
+    <path d="M82 60 C88 52 96 50 100 52 C92 58 88 66 88 74 C84 70 82 64 82 60 Z" fill="#e2e8f0" opacity="0.9"/>
+    <!-- глаза: серые, мерцают цветом фракции -->
+    <g>
+      <ellipse cx="86" cy="94" rx="6.5" ry="8" fill="#fff"/>
+      <ellipse cx="114" cy="94" rx="6.5" ry="8" fill="#fff"/>
+      <circle cx="86" cy="95" r="4.4" fill="${accent}"/>
+      <circle cx="114" cy="95" r="4.4" fill="${accent}"/>
+      <circle cx="86" cy="95" r="2" fill="#1e293b"/>
+      <circle cx="114" cy="95" r="2" fill="#1e293b"/>
+      <circle cx="84.6" cy="92.5" r="1.3" fill="#fff"/>
+      <circle cx="112.6" cy="92.5" r="1.3" fill="#fff"/>
+    </g>
+    <!-- брови -->
+    <path d="M78 84 C82 81 90 81 93 84" stroke="#94a3b8" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M107 84 C110 81 118 81 122 84" stroke="#94a3b8" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- лёгкая улыбка -->
+    <path d="M94 110 C98 113 102 113 106 110" stroke="#c9887a" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- подвеска «Пять» на груди -->
+    <g transform="translate(100,170)">
+      <circle r="14" fill="${accent}" opacity="0.25"/>
+      <path d="M0 -11 L3.2 -3.4 L11 -3.4 L4.9 1.3 L7.3 9 L0 4.4 L-7.3 9 L-4.9 1.3 L-11 -3.4 L-3.2 -3.4 Z" fill="url(#heroPend_${uid})" stroke="#fff" stroke-width="1"/>
+      <circle r="2.6" fill="#fff"/>
+    </g>
+  `, "0 0 200 220");
+}
+
+/* ================= ЧУДОВИЩА (логова на карте) ================= */
+/* Детальные портреты для охоты. view 0 0 120 120.
+   Стиль общий с юнит-артом: radial-фон, энергия-лучи, аура, силуэт. */
+
+const MONSTER_ART = {
+  /* Лютый волк — клыкастая голова, светящиеся глаза */
+  wolf: (c) => `
+    <path d="M42 34 L33 11 L52 29 Z" fill="${c}"/>
+    <path d="M78 34 L87 11 L68 29 Z" fill="${c}"/>
+    <path d="M44 30 C34 42 34 58 42 70 C48 80 55 87 60 92 C65 87 72 80 78 70 C86 58 86 42 76 30 C68 23 52 23 44 30 Z" fill="${c}"/>
+    <path d="M46 31 L40 17 L53 30 Z" fill="#0d0b16" opacity=".4"/>
+    <path d="M74 31 L80 17 L67 30 Z" fill="#0d0b16" opacity=".4"/>
+    <path d="M45 50 L57 46 L54 55 Z" fill="#fff"/>
+    <path d="M75 50 L63 46 L66 55 Z" fill="#fff"/>
+    <path d="M53 62 L67 62 L60 78 Z" fill="#0d0b16" opacity=".5"/>
+    <ellipse cx="60" cy="66" rx="4.5" ry="3.2" fill="#fff" opacity=".85"/>
+    <path d="M53 74 L55.5 84 L58 74 Z" fill="#fff"/>
+    <path d="M67 74 L64.5 84 L62 74 Z" fill="#fff"/>
+    <path d="M38 54 L25 58 L38 63 Z" fill="${c}" opacity=".6"/>
+    <path d="M82 54 L95 58 L82 63 Z" fill="${c}" opacity=".6"/>`,
+  /* Ядерный паук — 8 лап, брюхо с реактивным glow */
+  spider: (c) => `
+    <g stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round">
+      <path d="M52 56 C38 48 30 40 23 27"/>
+      <path d="M50 63 C34 61 25 57 15 49"/>
+      <path d="M52 70 C38 74 29 80 21 90"/>
+      <path d="M56 74 C48 84 44 92 40 102"/>
+      <path d="M68 56 C82 48 90 40 97 27"/>
+      <path d="M70 63 C86 61 95 57 105 49"/>
+      <path d="M68 70 C82 74 91 80 99 90"/>
+      <path d="M64 74 C72 84 76 92 80 102"/>
+    </g>
+    <ellipse cx="60" cy="70" rx="19" ry="21" fill="${c}"/>
+    <circle cx="60" cy="46" r="13" fill="${c}"/>
+    <circle cx="60" cy="70" r="9" fill="#0d0b16" opacity=".35"/>
+    <circle cx="60" cy="70" r="5" fill="#fff" opacity=".5"/>
+    <circle cx="54" cy="42" r="3.2" fill="#fff"/>
+    <circle cx="66" cy="42" r="3.2" fill="#fff"/>
+    <circle cx="57" cy="48" r="2" fill="#fff" opacity=".8"/>
+    <circle cx="63" cy="48" r="2" fill="#fff" opacity=".8"/>
+    <path d="M55 54 L53.5 61 L58 55 Z" fill="#0d0b16"/>
+    <path d="M65 54 L66.5 61 L62 55 Z" fill="#0d0b16"/>`,
+  /* Каменный голем — блоковый страж со светящимися рунами */
+  golem: (c) => `
+    <rect x="27" y="54" width="14" height="30" rx="5" fill="${c}" opacity=".9"/>
+    <rect x="79" y="54" width="14" height="30" rx="5" fill="${c}" opacity=".9"/>
+    <path d="M44 52 L76 52 L80 78 L72 97 L48 97 L40 78 Z" fill="${c}"/>
+    <rect x="48" y="25" width="24" height="23" rx="4" fill="${c}"/>
+    <rect x="52" y="32" width="6" height="4.5" rx="1" fill="#fff"/>
+    <rect x="62" y="32" width="6" height="4.5" rx="1" fill="#fff"/>
+    <path d="M60 58 L55 68 L62 74 L57 85" stroke="#fff" stroke-width="2" fill="none" opacity=".8" stroke-linecap="round"/>
+    <path d="M49 60 L51 70" stroke="#fff" stroke-width="1.5" opacity=".5"/>
+    <path d="M71 60 L69 70" stroke="#fff" stroke-width="1.5" opacity=".5"/>
+    <circle cx="60" cy="69" r="6" fill="#fff" opacity=".45"/>
+    <path d="M46 57 L74 57" stroke="#0d0b16" stroke-width="1" opacity=".3"/>`,
+  /* Огненный драк — рогатая голова, пасть с пламенем */
+  drake: (c) => `
+    <path d="M42 30 L29 9 L48 26 Z" fill="${c}"/>
+    <path d="M78 30 L91 9 L72 26 Z" fill="${c}"/>
+    <path d="M40 34 C34 46 36 60 44 70 C50 78 55 84 60 88 C65 84 70 78 76 70 C84 60 86 46 80 34 C70 26 50 26 40 34 Z" fill="${c}"/>
+    <path d="M50 60 L70 60 L66 77 C63 81 57 81 54 77 Z" fill="${c}"/>
+    <circle cx="55" cy="64" r="2" fill="#0d0b16" opacity=".6"/>
+    <circle cx="65" cy="64" r="2" fill="#0d0b16" opacity=".6"/>
+    <path d="M45 46 L56 42 L53 51 Z" fill="#fff"/>
+    <path d="M75 46 L64 42 L67 51 Z" fill="#fff"/>
+    <path d="M52 72 L68 72 L64 83 C62 86 58 86 56 83 Z" fill="#0d0b16" opacity=".7"/>
+    <path d="M56 78 C58 85 62 85 64 78 C62 89 58 89 56 78 Z" fill="#fff" opacity=".85"/>
+    <path d="M54 72 L55.5 77 L57 72 Z" fill="#fff"/>
+    <path d="M66 72 L64.5 77 L63 72 Z" fill="#fff"/>
+    <circle cx="60" cy="80" r="11" fill="#fff" opacity=".12"/>
+    <path d="M38 52 L27 54 L38 60 Z" fill="${c}" opacity=".7"/>
+    <path d="M82 52 L93 54 L82 60 Z" fill="${c}" opacity=".7"/>`,
+  /* Дух-мститель — капюшон, пустое лицо, дым */
+  wraith: (c) => `
+    <path d="M60 21 C44 21 35 35 35 52 C35 66 39 78 37 96 L45 88 L51 98 L58 88 L62 98 L68 88 L75 96 C73 78 85 66 85 52 C85 35 76 21 60 21 Z" fill="${c}" opacity=".85"/>
+    <path d="M60 33 C50 33 45 43 45 54 C45 62 51 68 60 68 C69 68 75 62 75 54 C75 43 70 33 60 33 Z" fill="#0d0b16" opacity=".8"/>
+    <ellipse cx="54" cy="50" rx="3.5" ry="5.5" fill="#fff"/>
+    <ellipse cx="66" cy="50" rx="3.5" ry="5.5" fill="#fff"/>
+    <path d="M44 92 C42 98 44 102 41 107 M56 96 C55 102 57 106 55 111 M66 96 C67 102 65 106 67 111 M76 92 C78 98 76 102 79 107" stroke="${c}" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/>
+    <path d="M40 60 C31 66 27 74 29 83" stroke="${c}" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>
+    <path d="M80 60 C89 66 93 74 91 83" stroke="${c}" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>`,
+  /* Левиафан бездны — мантия, глаза, щупальца с присосками */
+  kraken: (c) => `
+    <circle cx="60" cy="46" r="30" fill="${c}" opacity=".08"/>
+    <g stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round">
+      <path d="M48 66 C40 76 36 86 30 94 C28 98 24 100 20 100"/>
+      <path d="M54 70 C50 82 48 92 44 102"/>
+      <path d="M60 70 C60 84 60 94 60 104"/>
+      <path d="M66 70 C70 82 72 92 76 102"/>
+      <path d="M72 66 C80 76 84 86 90 94 C92 98 96 100 100 100"/>
+    </g>
+    <path d="M60 19 C46 19 38 31 38 45 C38 55 44 63 52 67 L68 67 C76 63 82 55 82 45 C82 31 74 19 60 19 Z" fill="${c}"/>
+    <ellipse cx="52" cy="45" rx="6" ry="8" fill="#0d0b16"/>
+    <ellipse cx="68" cy="45" rx="6" ry="8" fill="#0d0b16"/>
+    <circle cx="53" cy="43" r="2.5" fill="#fff"/>
+    <circle cx="69" cy="43" r="2.5" fill="#fff"/>
+    <path d="M56 55 L64 55 L60 63 Z" fill="#0d0b16" opacity=".7"/>
+    <g fill="#fff" opacity=".5">
+      <circle cx="36" cy="84" r="2"/><circle cx="30" cy="92" r="2"/>
+      <circle cx="48" cy="90" r="2"/><circle cx="45" cy="98" r="2"/>
+      <circle cx="60" cy="92" r="2"/><circle cx="60" cy="100" r="2"/>
+      <circle cx="72" cy="90" r="2"/><circle cx="75" cy="98" r="2"/>
+      <circle cx="84" cy="84" r="2"/><circle cx="90" cy="92" r="2"/>
+    </g>`,
+};
+
+function monsterSVG(type) {
+  const mon = monsterDef(type) || {};
+  const c = mon.color || "#dc2626";
+  const art = MONSTER_ART[type] || MONSTER_ART.wolf;
+  const uid = "mon_" + type;
+  const rays = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2 + 0.22;
+    const x1 = 60 + Math.cos(a) * 16, y1 = 60 + Math.sin(a) * 16;
+    const x2 = 60 + Math.cos(a) * 60, y2 = 60 + Math.sin(a) * 60;
+    const bold = i % 2 === 0;
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${bold ? 2 : 1}" opacity="${bold ? 0.22 : 0.09}"/>`;
+  }).join("");
+  return svgWrap(`
+    <defs>
+      <radialGradient id="mbg_${uid}" cx="50%" cy="40%" r="78%">
+        <stop offset="0%" stop-color="${c}" stop-opacity="0.85"/>
+        <stop offset="55%" stop-color="${c}" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="#0d0b16"/>
+      </radialGradient>
+      <radialGradient id="maura_${uid}" cx="50%" cy="56%" r="50%">
+        <stop offset="0%" stop-color="${c}" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="120" height="120" fill="url(#mbg_${uid})"/>
+    <g>${rays}</g>
+    <circle cx="60" cy="62" r="46" fill="url(#maura_${uid})"/>
+    ${art(c)}
+  `, "0 0 120 120");
 }
