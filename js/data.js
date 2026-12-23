@@ -343,11 +343,52 @@ const OASES = [
 ];
 
 const ARTIFACTS = [
+  // common
   { id: "shield", name: "🛡️ Древний щит", rarity: "common", effect: { def: 0.05 }, desc: "+5% защиты" },
   { id: "amulet", name: "🧿 Амулет урожая", rarity: "common", effect: { prod: 0.05 }, desc: "+5% добычи всего" },
+  // uncommon
+  { id: "ring", name: "💍 Кольцо странника", rarity: "uncommon", effect: { atk: 0.06 }, desc: "+6% атаки" },
+  { id: "orb", name: "🔮 Сфера хранителя", rarity: "uncommon", effect: { def: 0.06 }, desc: "+6% защиты" },
+  // rare
   { id: "sword", name: "⚔️ Меч завоевателя", rarity: "rare", effect: { atk: 0.08 }, desc: "+8% атаки" },
+  { id: "chalice", name: "🏆 Чаша изобилия", rarity: "rare", effect: { loot: 0.08 }, desc: "+8% добычи в бою" },
+  { id: "tome", name: "📕 Том архимага", rarity: "rare", effect: { atk: 0.05, def: 0.05 }, desc: "+5% атаки и защиты" },
+  // epic
   { id: "crown", name: "👑 Корона королей", rarity: "epic", effect: { atk: 0.10, def: 0.10, prod: 0.10 }, desc: "+10% ко всему" },
+  { id: "relic", name: "⚱️ Реликвия павших", rarity: "epic", effect: { atk: 0.12, def: 0.08 }, desc: "+12% атаки, +8% защиты" },
+  // legendary
+  { id: "heart", name: "🐲 Сердце дракона", rarity: "legendary", effect: { atk: 0.15, def: 0.12, loot: 0.10 }, desc: "+15% атаки, +12% защиты, +10% добычи" },
 ];
+
+/* ================= РЕДКОСТЬ АРТЕФАКТОВ ================= */
+/* Тир редкости определяет и вес дропа, и где артефакт может выпасть:
+   слабые чудовища и короткие экспедиции не дадут легендарку. */
+const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary"];
+const RARITY_WEIGHT = { common: 100, uncommon: 55, rare: 26, epic: 11, legendary: 4 };
+const RARITY_NAME = { common: "Обычный", uncommon: "Необычный", rare: "Редкий", epic: "Эпический", legendary: "Легендарный" };
+const RARITY_COLOR = { common: "#9ca3af", uncommon: "#4ade80", rare: "#38bdf8", epic: "#a78bfa", legendary: "#fbbf24" };
+
+function rarityRank(r) { return RARITY_ORDER.indexOf(r); }
+
+/* Взвешенный выбор артефакта из пула: чем реже тир, тем меньше шанс. */
+function rollArtifact(pool) {
+  const list = pool && pool.length ? pool : ARTIFACTS;
+  let total = 0;
+  for (const a of list) total += (RARITY_WEIGHT[a.rarity] || 10);
+  let r = Math.random() * total;
+  for (const a of list) {
+    r -= (RARITY_WEIGHT[a.rarity] || 10);
+    if (r <= 0) return a.id;
+  }
+  return list[list.length - 1].id;
+}
+
+/* Пул артефактов, доступных для чудовища данного тира (1–6).
+   tier 1–2 → обычный/необычный; 3–4 → +редкий; 5–6 → +эпик/легендарный. */
+function artifactPoolForTier(tier) {
+  const maxIdx = tier <= 2 ? 1 : tier <= 4 ? 2 : 4;
+  return ARTIFACTS.filter(a => rarityRank(a.rarity) <= maxIdx);
+}
 
 /* ================= ЧУДОВИЩА (PvE-логова на карте мира) ================= */
 /* Логово — особая цель: сильнейший стражник, ценная добыча и шанс артефакта.

@@ -1352,8 +1352,8 @@ function generalModal(gi) {
       <div class="gm-section">Артефакты (${artifacts.length})</div>
       ${artifacts.length ? artifacts.map(([aid, n]) => {
         const a = ARTIFACTS.find(x => x.id === aid);
-        return `<div class="gm-artifact">${a.name} ×${n} — ${a.desc}</div>`;
-      }).join("") : `<p class="empty">Артефакты добываются в экспедициях и руинах.</p>`}
+        return `<div class="gm-artifact"><b style="color:${RARITY_COLOR[a.rarity]}">${a.name}</b> ×${n} <span style="color:${RARITY_COLOR[a.rarity]}">· ${RARITY_NAME[a.rarity]}</span> — ${a.desc}</div>`;
+      }).join("") : `<p class="empty">Артефакты добываются в экспедициях, руинах и на охоте.</p>`}
 
       <div class="gm-section">История развития</div>
       ${(g.history || []).slice(-6).reverse().map(h => `
@@ -1557,8 +1557,8 @@ function renderEvents(body) {
       <div class="panel-head">🏆 Артефакты (${artEntries.length})</div>
       ${artEntries.length ? `<div class="art-list">${artEntries.map(([aid, n]) => {
         const a = ARTIFACTS.find(x => x.id === aid);
-        return `<div class="art-item"><b>${a.name}</b> ×${n}<span>${a.desc}</span></div>`;
-      }).join("")}</div>` : `<p class="empty">Артефакты добываются в экспедициях и руинах.</p>`}
+        return `<div class="art-item"><b style="color:${RARITY_COLOR[a.rarity]}">${a.name}</b> ×${n}<span style="color:${RARITY_COLOR[a.rarity]}">${RARITY_NAME[a.rarity]} · ${a.desc}</span></div>`;
+      }).join("")}</div>` : `<p class="empty">Артефакты добываются в экспедициях, руинах и на охоте.</p>`}
     </section>
 
     <section class="panel">

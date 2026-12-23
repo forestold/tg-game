@@ -71,7 +71,7 @@ function effectMult(s) {
   // артефакты
   for (const [aid, n] of Object.entries(s.artifacts || {})) {
     const a = ARTIFACTS.find(x => x.id === aid);
-    if (a) for (const k of ["atk", "def", "prod"]) if (a.effect[k]) m[k] += a.effect[k] * n;
+    if (a) for (const k of ["atk", "def", "prod", "loot"]) if (a.effect[k]) m[k] += a.effect[k] * n;
   }
   // активный генерал
   const g = activeGeneral(s);
@@ -353,7 +353,7 @@ function attackObject(s, targetId) {
       for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
       let artifact = null;
       if (Math.random() < 0.4) {
-        artifact = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+        artifact = rollArtifact(ARTIFACTS);
         s.artifacts[artifact] = (s.artifacts[artifact] || 0) + 1;
       }
       addGeneralXp(s, 10 + o.level * 4);
@@ -412,9 +412,13 @@ function rollLoot(minutes) {
   const chance = minutes <= 2 ? 0.2 : minutes <= 5 ? 0.45 : 0.7;
   let artifact = null;
   if (Math.random() < chance) {
-    const pool = ARTIFACTS.filter(a =>
-      minutes <= 2 ? a.rarity === "common" : minutes <= 5 ? a.rarity !== "epic" : true);
-    artifact = pool[Math.floor(Math.random() * pool.length)].id;
+    const pool = ARTIFACTS.filter(a => {
+      const r = rarityRank(a.rarity);
+      if (minutes <= 2) return r <= 1;
+      if (minutes <= 5) return r <= 2;
+      return true;
+    });
+    artifact = rollArtifact(pool);
   }
   return { res, artifact };
 }
@@ -632,7 +636,7 @@ function resolveMarch(s, m) {
       addGeneralXp(s, 18 + o.level * 7);
       let txt = `🩸 «${o.name}» повержено! Трофеи: ${costStr(loot)}`;
       if (Math.random() < (mon.artChance || 0)) {
-        const a = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+        const a = rollArtifact(artifactPoolForTier(mon.tier));
         s.artifacts[a] = (s.artifacts[a] || 0) + 1;
         txt += " + " + ARTIFACTS.find(x => x.id === a).name;
       }
@@ -672,7 +676,7 @@ function resolveMarch(s, m) {
     for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
     let txt = `Захвачен «${o.name}»! Трофеи: ${costStr(loot)}`;
     if (o.type === "ruin" && Math.random() < 0.4) {
-      const a = ARTIFACTS[Math.floor(Math.random() * ARTIFACTS.length)].id;
+      const a = rollArtifact(ARTIFACTS);
       s.artifacts[a] = (s.artifacts[a] || 0) + 1;
       txt += " + " + ARTIFACTS.find(x => x.id === a).name;
     }
