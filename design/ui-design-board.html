@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерфейс — доска направлений</title>
+<style>
+  :root {
+    --board-bg: #0e1116;
+    --board-panel: #151a22;
+    --board-line: #232a35;
+    --ink: #e8ecf1;
+    --muted: #8b96a5;
+    --accent: #e8b34b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--board-bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; line-height: 1.5; padding: 32px 24px 64px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 6px 0 28px; max-width: 720px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 36px 0 14px; }
+
+  /* ---- архитектура оболочки ---- */
+  .shell { display: flex; gap: 28px; align-items: stretch; flex-wrap: wrap; }
+  .shell-diagram { display: flex; flex-direction: column; gap: 6px; width: 300px; flex-shrink: 0; }
+  .shell-zone { border: 1px solid var(--board-line); border-radius: 10px; padding: 10px 14px; background: var(--board-panel); }
+  .shell-zone b { font-size: 13px; display: block; }
+  .shell-zone span { font-size: 12px; color: var(--muted); }
+  .shell-zone.fixed { border-color: #3d4a5c; }
+  .shell-zone.swap { border-style: dashed; border-color: var(--accent); }
+  .shell-zone.swap b { color: var(--accent); }
+  .shell-notes { flex: 1; min-width: 300px; }
+  .shell-notes li { margin: 0 0 10px 18px; color: #c6cdd6; font-size: 14px; }
+  .shell-notes li b { color: var(--ink); }
+
+  /* ---- колонки направлений ---- */
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  .variant { background: var(--board-panel); border: 1px solid var(--board-line); border-radius: 16px; padding: 18px; }
+  .variant.reco { border-color: var(--accent); }
+  .variant h3 { font-size: 17px; font-weight: 700; }
+  .tag { display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 20px; margin-left: 8px; vertical-align: 2px; }
+  .tag.reco { background: var(--accent); color: #1a1408; font-weight: 700; }
+  .tag.cons { background: #2a3442; color: #aab6c4; }
+  .tag.div  { background: #3a2a44; color: #c9aede; }
+  .vdesc { color: var(--muted); font-size: 13px; margin: 8px 0 14px; }
+  .phones { display: flex; gap: 14px; justify-content: center; }
+  .proscons { font-size: 12.5px; margin-top: 14px; }
+  .proscons div { margin-bottom: 4px; }
+  .pro::before { content: "+ "; color: #46c07c; font-weight: 700; }
+  .con::before { content: "− "; color: #e5534b; font-weight: 700; }
+
+  /* ---- телефон ---- */
+  .phone { width: 252px; height: 520px; background: #000; border-radius: 30px; padding: 7px; flex-shrink: 0;
+           border: 1px solid #2c333d; }
+  .screen { width: 100%; height: 100%; border-radius: 24px; overflow: hidden; position: relative;
+            display: flex; flex-direction: column; font-size: 11px; }
+  .notch { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 70px; height: 5px;
+           background: rgba(0,0,0,.55); border-radius: 3px; z-index: 10; }
+
+  /* ==================A: Telegram-родной ================= */
+  .sc-a { background: #17212b; color: #fff; }
+  .sc-a .head { background: #232e3c; padding: 16px 10px 8px; }
+  .sc-a .head .t { font-weight: 600; font-size: 13px; text-align: center; }
+  .sc-a .res { display: flex; gap: 8px; padding: 8px 10px; background: #1c2733; }
+  .sc-a .res span { background: #232e3c; border-radius: 12px; padding: 3px 8px; font-size: 10px; }
+  .sc-a .body { flex: 1; padding: 10px; overflow: hidden; }
+  .sc-a .card { background: #232e3c; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .sc-a .card b { font-size: 12px; display: block; margin-bottom: 4px; }
+  .sc-a .card small { color: #8a9aa9; font-size: 10px; }
+  .sc-a .bar { height: 4px; background: #33404f; border-radius: 2px; margin-top: 6px; }
+  .sc-a .bar i { display: block; height: 100%; width: 62%; background: #5aa7e8; border-radius: 2px; }
+  .sc-a .btn { background: #5aa7e8; color: #fff; border-radius: 10px; padding: 9px; text-align: center;
+               font-weight: 600; font-size: 12px; margin-top: 4px; }
+  .sc-a .tabs { display: flex; background: #232e3c; border-top: 1px solid #2b3947; }
+  .sc-a .tabs div { flex: 1; text-align: center; padding: 7px 0 9px; color: #8a9aa9; font-size: 9px; }
+  .sc-a .tabs div.on { color: #5aa7e8; }
+  .sc-a .tabs .ic { font-size: 14px; display: block; }
+
+  /* ==================B: Игровой HUD ================== */
+  .sc-b { background: #0c0f14; color: #e8ecf1;
+          background-image: radial-gradient(ellipse at 50% -20%, rgba(232,179,75,.08), transparent 60%); }
+  .sc-b .topbar { padding: 18px 10px 6px; }
+  .sc-b .lord { display: flex; align-items: center; gap: 7px; }
+  .sc-b .avatar { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg,#e8b34b,#a06a1f);
+                  display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .sc-b .lord b { font-size: 12px; }
+  .sc-b .lord small { color: #8b96a5; font-size: 9px; display: block; }
+  .sc-b .xp { flex: 1; height: 5px; background: #1c222c; border-radius: 3px; overflow: hidden; }
+  .sc-b .xp i { display: block; height: 100%; width: 44%; background: linear-gradient(90deg,#e8b34b,#f2ce84); }
+  .sc-b .res { display: flex; gap: 5px; padding: 6px 10px; }
+  .sc-b .res span { flex: 1; background: #151a22; border: 1px solid #222a35; border-radius: 8px;
+                    padding: 4px 0; text-align: center; font-size: 9.5px; color: #c6cdd6; }
+  .sc-b .res b { display: block; font-size: 10.5px; color: #e8ecf1; font-variant-numeric: tabular-nums; }
+  .sc-b .body { flex: 1; padding: 4px 10px; }
+  .sc-b .hero { background: linear-gradient(160deg,#1a2029,#12161d); border: 1px solid #2a3340; border-radius: 12px;
+                padding: 12px; text-align: center; margin-bottom: 8px; position: relative; }
+  .sc-b .hero .big { font-size: 26px; font-weight: 800; color: #e8b34b; font-variant-numeric: tabular-nums;
+                     letter-spacing: -0.02em; text-shadow: 0 0 18px rgba(232,179,75,.35); }
+  .sc-b .hero .cap { font-size: 9px; text-transform: uppercase; letter-spacing: .14em; color: #8b96a5; }
+  .sc-b .stat { display: flex; gap: 6px; margin-top: 8px; }
+  .sc-b .stat div { flex: 1; }
+  .sc-b .stat small { font-size: 8.5px; color: #8b96a5; display: block; text-align: left; margin-bottom: 2px; }
+  .sc-b .stat .bar { height: 4px; background: #1c222c; border-radius: 2px; overflow: hidden; }
+  .sc-b .stat .bar i { display: block; height: 100%; }
+  .sc-b .stat .hp i { width: 78%; background: #46c07c; }
+  .sc-b .stat .en i { width: 55%; background: #5aa7e8; }
+  .sc-b .cta { background: linear-gradient(180deg,#f0c05e,#d99a2b); color: #221803; border-radius: 12px;
+               padding: 12px; text-align: center; font-weight: 800; font-size: 14px; position: relative;
+               box-shadow: 0 4px 16px rgba(232,179,75,.25); }
+  .sc-b .cta .badge { position: absolute; top: -5px; right: 10px; background: #e5534b; color: #fff;
+                      font-size: 8.5px; border-radius: 8px; padding: 1px 6px; font-weight: 700; }
+  .sc-b .sub2 { display: flex; gap: 6px; margin-top: 7px; }
+  .sc-b .sub2 div { flex: 1; background: #151a22; border: 1px solid #222a35; border-radius: 10px;
+                    padding: 8px 4px; text-align: center; font-size: 10px; color: #c6cdd6; }
+  .sc-b .tabs { display: flex; background: #10141a; border-top: 1px solid #1e2530; padding-bottom: 4px; }
+  .sc-b .tabs div { flex: 1; text-align: center; padding: 6px 0 8px; color: #5f6b7a; font-size: 8.5px; position: relative; }
+  .sc-b .tabs div.on { color: #e8b34b; }
+  .sc-b .tabs .ic { font-size: 15px; display: block; }
+  .sc-b .tabs .dot { position: absolute; top: 4px; right: 50%; margin-right: -16px; width: 7px; height: 7px;
+                     background: #e5534b; border-radius: 50%; border: 1.5px solid #10141a; }
+
+  /* ==================C: Фокус/погружение ================== */
+  .sc-c { background: #08090c; overflow: hidden; }
+  .sc-c .dungeon { position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 42%, rgba(120,90,200,.22), transparent 55%),
+      linear-gradient(180deg, #0a0c12 0%, #10131c 45%, #0a0b10 100%); }
+  .sc-c .dungeon::before { content: ""; position: absolute; left: 12%; right: 12%; top: 26%; bottom: 34%;
+    background: linear-gradient(180deg, transparent, rgba(140,110,230,.10));
+    clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+  .sc-c .dungeon::after { content: ""; position: absolute; left: 50%; top: 40%; transform: translateX(-50%);
+    width: 34px; height: 44px; background: radial-gradient(ellipse at 50% 100%, rgba(240,180,60,.5), rgba(240,180,60,.08) 60%, transparent 75%);
+    border-radius: 40% 40% 20% 20%; }
+  .sc-c .torch { position: absolute; width: 8px; height: 8px; border-radius: 50%;
+    background: radial-gradient(circle, #ffd98a, rgba(255,160,60,.4) 60%, transparent 75%);
+    box-shadow: 0 0 14px 5px rgba(255,170,70,.25); }
+  .sc-c .hud-top { position: absolute; top: 16px; left: 10px; right: 10px; display: flex; justify-content: space-between; }
+  .sc-c .hp { display: flex; gap: 2px; background: rgba(8,10,14,.72); border: 1px solid #232a35;
+              border-radius: 10px; padding: 4px 7px; }
+  .sc-c .hp i { width: 9px; height: 9px; background: #e5534b; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .sc-c .hp i.off { background: #2c333d; }
+  .sc-c .gold { background: rgba(8,10,14,.72); border: 1px solid #232a35; border-radius: 10px;
+                padding: 4px 8px; font-size: 10px; color: #e8b34b; font-weight: 700; }
+  .sc-c .floor { position: absolute; top: 44px; left: 50%; transform: translateX(-50%);
+                 font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: #6b7686; }
+  .sc-c .side { position: absolute; bottom: 96px; width: 44px; text-align: center; color: #8b96a5; font-size: 9px; }
+  .sc-c .side .ic { display: block; font-size: 18px; margin-bottom: 2px; }
+  .sc-c .side.l { left: 14px; } .sc-c .side.r { right: 14px; }
+  .sc-c .atk { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    width: 62px; height: 62px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f2ce84, #d99a2b 70%);
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    box-shadow: 0 0 0 5px rgba(232,179,75,.15), 0 6px 20px rgba(0,0,0,.6); }
+  .sc-c .enemy { position: absolute; top: 34%; left: 50%; transform: translateX(-50%);
+    font-size: 30px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.8)); }
+  .sc-c .ehp { position: absolute; top: 31%; left: 50%; transform: translateX(-50%); width: 64px;
+    height: 5px; background: rgba(0,0,0,.6); border-radius: 3px; overflow: hidden; }
+  .sc-c .ehp i { display: block; height: 100%; width: 58%; background: #e5534b; }
+
+  /* ---- токены ---- */
+  .tokens { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .tk { background: var(--board-panel); border: 1px solid var(--board-line); border-radius: 12px; padding: 14px; }
+  .tk b { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); display: block; margin-bottom: 10px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 52px; }
+  .sw i { display: block; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.08); }
+  .sw span { font-size: 9.5px; color: var(--muted); display: block; margin-top: 4px; word-break: break-all; }
+  .tk ul { list-style: none; }
+  .tk li { font-size: 13px; color: #c6cdd6; margin-bottom: 6px; }
+  .tk li code { background: #1c222c; padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #e8b34b; }
+
+  .foot { margin-top: 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--board-line); padding-top: 16px; }
+  .foot b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Интерфейс TMA-игры — доска направлений</h1>
+  <p class="sub">Тип поверхности: <b>Operate + Monitor</b> — игрок действует и следит за состоянием.
+  Отсюда следуют плотность, мгновенная читаемость цифр и управление большим пальцем.
+  Оболочка спроектирована так, чтобы пережить смену концепции (стратегия → подземелье): меняются только экраны, не каркас.</p>
+
+  <h2>1 · Каркас оболочки (не зависит от концепции)</h2>
+  <div class="shell">
+    <div class="shell-diagram">
+      <div class="shell-zone fixed"><b>Верхний HUD</b><span>ресурсы · уровень · статусы — всегда виден, тап = разворот</span></div>
+      <div class="shell-zone swap"><b>Экраны контента</b><span>то, что меняется при смене концепции</span></div>
+      <div class="shell-zone fixed"><b>Нижняя навигация</b><span>4–5 вкладок + бейджи событий</span></div>
+      <div class="shell-zone fixed"><b>Модальные слои</b><span>бой · диалог · покупка — поверх экрана, не уводят из_shell</span></div>
+    </div>
+    <ul class="shell-notes">
+      <li><b>Одно главное действие на экран.</b> Крупная кнопка CTA, второстепенное — в карточках. Игрок не должен думать, куда нажать.</li>
+      <li><b>Цифры с ёмкостью:</b> «1 234 / 2 000», а не «1234». Переполнение склада и лимиты — источник тревоги, показываем их явно.</li>
+      <li><b>Таймеры обратным отсчётом</b> (02:14:05), не временами суток. Завершения — бейдж на вкладке + пуш.</li>
+      <li><b>Бейджи событий</b> на вкладках: стройка достроена, замок атакован, лут из экспедиции готов. Игрок возвращается по сигналу, а не проверяя вручную.</li>
+      <li><b>Хаптика</b> на каждое значимое действие (уже подключена через Telegram.HapticFeedback).</li>
+      <li><b>Тапы ≥ 44px</b>, нижняя зона экрана — основные действия (большой палец).</li>
+      <li><b>Тема Telegram</b> как фолбэк: кастомная тема накрывает её, но светлая/тёмная настройка пользователя не ломает вёрстку.</li>
+    </ul>
+  </div>
+
+  <h2>2 · Три визуальных направления</h2>
+  <div class="cols">
+
+    <!-- A -->
+    <div class="variant">
+      <h3>A · Телеграм-родной <span class="tag cons">консервативный</span></h3>
+      <p class="vdesc">Интерфейс выглядит частью Telegram: системные шрифты, цвета темы пользователя, минимум кастомного хрома. Игра-бот, а не игра.</p>
+      <div class="phones">
+        <div class="phone"><div class="screen sc-a"><div class="notch"></div>
+          <div class="head"><div class="t">Королевства</div></div>
+          <div class="res"><span>🪵 1,2К</span><span>🪨 840</span><span>⚙️ 560</span><span>🍖 2,1К</span><span>💰 340</span></div>
+          <div class="body">
+            <div class="card"><b>🏰 Ратуша · ур. 5</b><small>Повышает лимит уровней зданий</small><div class="bar"><i></i></div></div>
+            <div class="card"><b>⚔️ Казарна · ур. 3</b><small>Строится · осталось 02:14</small><div class="bar"><i style="width:38%"></i></div></div>
+            <div class="card"><b>💰 Казна</b><small>Золото: 340 · доход 12/час</small></div>
+            <div class="btn">🔨 Строить</div>
+          </div>
+          <div class="tabs">
+            <div class="on"><span class="ic">🏠</span>Дом</div>
+            <div><span class="ic">🏰</span>Замок</div>
+            <div><span class="ic">⚔️</span>Армия</div>
+            <div><span class="ic">🗺️</span>Мир</div>
+            <div><span class="ic">💬</span>Социум</div>
+          </div>
+        </div></div>
+      </div>
+      <div class="proscons">
+        <div class="pro">Мгновенная ship-готовность, ноль брендинга</div>
+        <div class="pro">Следует теме и настройкам пользователя</div>
+        <div class="con">Не ощущается как игра, слабеет удержание</div>
+        <div class="con">Светлая тема Telegram ломает игровую атмосферу</div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="variant reco">
+      <h3>B · Игровой HUD <span class="tag reco">рекомендую</span></h3>
+      <p class="vdesc">Собственная тёмная тема с одним сильным акцентом (золото), табличные цифры, статус-бары, бейджи. Язык современных TMA-игр: Raid, Hero Wars, TMNT.</p>
+      <div class="phones">
+        <div class="phone"><div class="screen sc-b"><div class="notch"></div>
+          <div class="topbar">
+            <div class="lord">
+              <div class="avatar">👑</div>
+              <div><b>Гном Торн</b><small>Замок 7</small></div>
+              <div class="xp"><i></i></div>
+            </div>
+          </div>
+          <div class="res">
+            <span><b>12 450</b>🪵 / 20К</span>
+            <span><b>8 200</b>🪨 / 20К</span>
+            <span><b>5 640</b>⚙️ / 20К</span>
+            <span><b>340</b>💰</span>
+          </div>
+          <div class="body">
+            <div class="hero">
+              <div class="cap">Сила армии</div>
+              <div class="big">12 450</div>
+              <div class="stat">
+                <div class="hp"><small>Здоровье</small><div class="bar"><i></i></div></div>
+                <div class="en"><small>Энергия</small><div class="bar"><i></i></div></div>
+              </div>
+            </div>
+            <div class="cta"><span class="badge">+3</span>⚔️ В подземелье</div>
+            <div class="sub2">
+              <div>🏰 Замок</div>
+              <div>🎖️ Генералы</div>
+              <div>🎒 Сумка</div>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="on"><span class="ic">🏠</span>Дом<span class="dot"></span></div>
+            <div><span class="ic">🗺️</span>Мир<span class="dot"></span></div>
+            <div><span class="ic">🎖️</span>Генералы</div>
+            <div><span class="ic">💬</span>Клан</div>
+          </div>
+        </div></div>
+      </div>
+      <div class="proscons">
+        <div class="pro">Ощущается игрой, проверенные паттерны удержания</div>
+        <div class="pro">Один акцент + табличные цифры = читаемость</div>
+        <div class="pro">Бейджи и CTA работают на возврат</div>
+        <div class="con">Больше CSS-работы, чем у A</div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="variant">
+      <h3>C · Фокус-погружение <span class="tag div">дивергентный</span></h3>
+      <p class="vdesc">Полноэкранная сцена (подземелье), поверх — минимальный парящий HUD. Как Soul Knight / Archero: сцена — герой, интерфейс — тонкая рамка.</p>
+      <div class="phones">
+        <div class="phone"><div class="screen sc-c"><div class="notch"></div>
+          <div class="dungeon"></div>
+          <div class="torch" style="left:18%;top:30%"></div>
+          <div class="torch" style="right:18%;top:34%"></div>
+          <div class="hud-top">
+            <div class="hp"><i></i><i></i><i></i><i class="off"></i></div>
+            <div class="gold">💰 340</div>
+          </div>
+          <div class="floor">Этаж 3 · Тёмные ходы</div>
+          <div class="ehp"><i></i></div>
+          <div class="enemy">👹</div>
+          <div class="side l"><span class="ic">🏰</span>Город</div>
+          <div class="side r"><span class="ic">🎒</span>Сумка</div>
+          <div class="atk">⚔️</div>
+        </div></div>
+      </div>
+      <div class="proscons">
+        <div class="pro">Максимальное погружение, отличается от конкурентов</div>
+        <div class="pro">Идеально ложится на концепцию подземелья</div>
+        <div class="con">Требует сцену/арт (хотя бы CSS-заглушку)</div>
+        <div class="con">Слабее для менеджмент-слоя (стройка, клан)</div>
+      </div>
+    </div>
+  </div>
+
+  <h2>3 · Токены рекомендованного направления B</h2>
+  <div class="tokens">
+    <div class="tk">
+      <b>Палитра</b>
+      <div class="swatches">
+        <div class="sw"><i style="background:#0c0f14"></i><span>фон #0c0f14</span></div>
+        <div class="sw"><i style="background:#151a22"></i><span>карточки #151a22</span></div>
+        <div class="sw"><i style="background:#e8b34b"></i><span>акцент #e8b34b</span></div>
+        <div class="sw"><i style="background:#46c07c"></i><span>успех #46c07c</span></div>
+        <div class="sw"><i style="background:#e5534b"></i><span>тревога #e5534b</span></div>
+        <div class="sw"><i style="background:#8b96a5"></i><span>приглуш. #8b96a5</span></div>
+      </div>
+    </div>
+    <div class="tk">
+      <b>Типографика</b>
+      <ul>
+        <li>Заголовки: системный стек, <code>700–800</code>, трекинг <code>-0.01em</code></li>
+        <li>Цифры: <code>tabular-nums</code> — колонки не прыгают</li>
+        <li>Шкала: 26 / 16 / 13 / 11 / 9px</li>
+        <li>Капс-лейблы: <code>uppercase + letter-spacing .12em</code></li>
+      </ul>
+    </div>
+    <div class="tk">
+      <b>Сетка и форма</b>
+      <ul>
+        <li>Отступы: кратны <code>4px</code>, карточки <code>12–16px</code></li>
+        <li>Радиусы: кнопки <code>12px</code>, карточки <code>14–16px</code>, телефон <code>24px</code></li>
+        <li>Тени: только у CTA и модалок, <code>rgba(0,0,0,.4)</code></li>
+        <li>Без градиентов на фонах, кроме лёгкой подсветки акцентом</li>
+      </ul>
+    </div>
+    <div class="tk">
+      <b>Движение</b>
+      <ul>
+        <li>Переходы экранов: <code>180ms ease-out</code>, сдвиг по X</li>
+        <li>Числа ресурсов: плавный тик при изменении</li>
+        <li>CTA: пульс раз в 30с, если есть событие-бейдж</li>
+        <li><code>prefers-reduced-motion</code> — отключать всё кроме прогресс-баров</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>Решение за тобой:</b> выбрать направление (или гибрид — например, оболочка B + фокус-сцена C для подземелья).
+    Дальше применяю к реальному скелету: переписываю <code>style.css</code>, добавляю бейджи на вкладки,
+    CTA-кнопку и модалки. Концепция при этом не меняется — меняется только кожа.
+  </div>
+</div>
+</body>
+</html>
