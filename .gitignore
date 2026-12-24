@@ -1,7 +1,9 @@
 .env
+.cf_creds
 .venv/
 __pycache__/
 *.pyc
 *.log
 nul
 backup-v1/
+assets/art/test/
