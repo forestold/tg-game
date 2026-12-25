@@ -151,6 +151,14 @@ function genWorld() {
     });
   }
 
+  // Дикие земли: локации для странствий генералов (подземелья, пещеры, святилища...)
+  for (const l of WORLD_LOCS) {
+    world.push({
+      id: l.id, type: l.type, name: l.name, icon: l.icon,
+      x: l.x, y: l.y, tier: l.tier, kind: l.kind, faction: null,
+    });
+  }
+
   return world;
 }
 
@@ -189,6 +197,11 @@ function newState(nickname, factionId) {
     equipBag: [],
     dungeon: null,
     dungeonStats: { runs: 0, wins: 0 },
+    // великий мир: странствия генералов по диким землям
+    journey: null,            // { generalId, toId, fromX, fromY, toX, toY, start, end }
+    discovered: [],           // исследованные дикие земли (id локаций)
+    cleared: {},              // посещённые локации: { locId: timestamp }
+    buffs: { expedition: null }, // благословение святилища: { atkPct, defPct, until }
     lastTick: Date.now(),
     created: Date.now(),
   };
@@ -231,6 +244,21 @@ function load() {
     s.equipBag = s.equipBag || [];
     s.dungeon = s.dungeon || null;
     s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
+    // великий мир: странствия генералов
+    s.journey = s.journey || null;
+    s.discovered = s.discovered || [];
+    s.cleared = s.cleared || {};
+    s.buffs = s.buffs || {};
+    s.buffs.expedition = s.buffs.expedition || null;
+    // миграция старых сохранений: дописываем дикие земли на карту
+    if (Array.isArray(s.world) && typeof WORLD_LOCS !== "undefined") {
+      const have = new Set(s.world.map(o => o.id));
+      for (const l of WORLD_LOCS) {
+        if (!have.has(l.id)) {
+          s.world.push({ id: l.id, type: l.type, name: l.name, icon: l.icon, x: l.x, y: l.y, tier: l.tier, kind: l.kind, faction: null });
+        }
+      }
+    }
     return s;
   } catch (e) {
     return null;

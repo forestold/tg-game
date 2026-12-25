@@ -22,6 +22,7 @@ let selGeneral = null;   // индекс генерала в модалке
 let showResDetail = false;
 let trainModal = null;   // { uid, n }
 let dungeonPick = null;  // id подземелья, ждущего выбора генерала
+let journeyPick = null;  // id локации дикой земли, ждущей выбора генерала
 
 /* ---------- Утилиты ---------- */
 
@@ -80,7 +81,7 @@ function progressHTML(item, now) {
 
 function closeModal() {
   formation = null; selBuilding = null; selGeneral = null;
-  showResDetail = false; trainModal = null; dungeonPick = null;
+  showResDetail = false; trainModal = null; dungeonPick = null; journeyPick = null;
   render();
 }
 
@@ -201,7 +202,7 @@ function render() {
     </div>
     <main id="screen" class="screen"></main>
     <nav class="tabbar">
-      ${TABS.map(t => `<button data-s="${t.id}" class="${screen === t.id ? "act" : ""}">${t.icon}<span>${t.name}</span></button>`).join("")}
+      ${TABS.map(t => `<button data-s="${t.id}" class="${screen === t.id ? "act" : ""}">${t.icon}<span>${t.name}</span>${t.id === "dungeons" && S.dungeon && !S.dungeon.over ? `<span class="tab-dot"></span>` : ""}</button>`).join("")}
     </nav>
     <div id="modal-root"></div>`;
 
@@ -251,6 +252,27 @@ function renderBestiary(host) {
           <div class="bst-desc">${m.desc}</div>
         </div>`;
       }).join("")}
+    </div>
+
+    <div class="bestiary-head" style="margin-top:20px">
+      <div class="bh-title">🌑 Дикие чудовища</div>
+      <div class="bh-sub">Встречено в дикой земле: <b>${WILD_MONSTERS.filter(m => (kills[m.id] || 0) > 0).length}/${WILD_MONSTERS.length}</b></div>
+    </div>
+    <div class="bestiary-grid">
+      ${WILD_MONSTERS.map(m => {
+        const k = kills[m.id] || 0;
+        const seen = k > 0;
+        return `
+        <div class="bst-cell ${seen ? "hunted" : "locked"}" style="--mc:${m.color}">
+          <div class="bst-badge">${seen ? "⚔️ ×" + k : "🔒"}</div>
+          <div class="bst-art wild-emoji">${seen ? m.icon : "❓"}</div>
+          <div class="bst-name">${seen ? m.name : "???"}</div>
+          <div class="bst-tier">${"★".repeat(m.tier)}${"☆".repeat(Math.max(0, 7 - m.tier))}</div>
+          ${seen ? `
+          <div class="bst-stats"><span>❤️ ${m.hp}</span><span>⚔ ${m.atk}</span><span>🛡 ${m.def}</span></div>
+          <div class="bst-desc">${m.desc}</div>` : `<div class="bst-desc">Победи его, чтобы узнать.</div>`}
+        </div>`;
+      }).join("")}
     </div>`;
 }
 
@@ -267,6 +289,12 @@ function renderDungeons(host) {
       <div class="dng-title">🕳️ Подземелья генералов</div>
       <div class="dng-sub">Спускай генералов под землю: трать энергию, сражайся с врагами, кастуй умения и получай снаряжение с артефактами.</div>
       <div class="dng-stats">Спусков: <b>${dgStats.runs}</b> · Побед: <b>${dgStats.wins}</b> · 🧪${potions.hp || 0} 🔷${potions.mp || 0}</div>
+      ${S.journey ? (() => {
+        const g = S.generals[S.journey.gi];
+        const o = objById(S, S.journey.toId);
+        return `<div class="dng-journey">🐎 ${g ? g.name : "Генерал"} странствует к «${o ? o.name : "?"}» — прибытие через ${fmtTime(S.journey.endTime - Date.now())}</div>`;
+      })() : ""}
+      <div class="dng-hint">🌑 Дикие земли на карте — подземелья, пещеры и святилища: отправляй туда генералов через вкладку «Карта». Они не восстанавливаются и дают уникальные реликвии.</div>
     </div>
 
     ${S.generals.length === 0 ? `<div class="dng-empty">⚠️ Нет генералов. Найми их в Зале генералов (вкладка «Армия»).</div>` : ""}
@@ -353,6 +381,46 @@ function dungeonPickerModal() {
       const gi = +b.dataset.dgostart;
       const res = startDungeon(S, dungeonPick, gi);
       if (res.ok) { toast("Спуск в подземелье!"); dungeonPick = null; closeModal(); }
+      else toast(res.why);
+    });
+  }, 0);
+  return w;
+}
+
+/* Модалка странствия: выбор генерала для отправки в дикую землю. */
+function journeyPickerModal() {
+  const target = journeyPick ? objById(S, journeyPick) : null;
+  if (!target) return modalWrap(`<p class="empty">Локация не найдена</p>`);
+  const home = objById(S, "cap_" + S.faction) || { x: 500, y: 350 };
+  const alive = S.generals.map((g, gi) => ({ g, gi })).filter(x => x.g.alive);
+  const busy = !!(S.journey || (S.dungeon && !S.dungeon.over));
+  const inner = `
+    <div class="dgp-head" style="--fc:${factionOf(S).color}">
+      <button class="bm-close" data-close="1">✕</button>
+      <div class="dgp-title">🐎 Странствие: ${target.icon || "❓"} ${target.name}</div>
+      <div class="dgp-sub">Выбери генерала · путь занимает реальное время</div>
+    </div>
+    <div class="dgp-list">
+      ${alive.length ? alive.map(({ g, gi }) => {
+        const ms = journeyTimeMs(S, gi, home, target);
+        return `
+        <div class="dgp-card ${busy ? "locked" : ""}">
+          <div class="dgp-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
+          <div class="dgp-info">
+            <b>${g.name}</b>
+            <span>${g.title}</span>
+            <span class="dgp-lvl ok">Ур. ${g.lvl} · путь ${fmtTime(ms)}</span>
+          </div>
+          <button class="btn primary sm" data-jostart="${gi}" ${busy ? "disabled" : ""}>В путь</button>
+        </div>`;
+      }).join("") : `<p class="empty">Нет живых генералов.</p>`}
+    </div>`;
+  const w = modalWrap(inner, "dgp-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-jostart]").forEach(b => b.onclick = () => {
+      const gi = +b.dataset.jostart;
+      const res = startJourney(S, gi, journeyPick);
+      if (res.ok) { toast("🐎 Генерал отправлен в странствие!"); journeyPick = null; closeModal(); }
       else toast(res.why);
     });
   }, 0);
@@ -455,6 +523,7 @@ function renderDungeonResult(host) {
         <div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>
         ${Object.entries(r.potions).map(([k, v]) => `<div class="dr-row">${k === "hp" ? "🧪" : "🔷"} Зелья: <b>+${v}</b></div>`).join("")}
         ${art ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[art.rarity]}">🎁 Артефакт: <b>${art.name}</b></div>` : ""}
+        ${r.firstArtifact ? (() => { const fa = ARTIFACTS.find(x => x.id === r.firstArtifact); return fa ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[fa.rarity]}">🏆 Тайна стража: <b>${fa.name}</b></div>` : ""; })() : ""}
         ${eq ? `<div class="dr-row dr-equip">⚔️ Снаряжение: <b>${eq.icon} ${eq.name}</b> — лежит в сумке генерала</div>` : ""}
       </div>`;
   } else if (d.result === "lose") {
@@ -489,6 +558,7 @@ function renderModals() {
   else if (showResDetail) root.appendChild(resDetailModal());
   else if (trainModal) root.appendChild(trainModalEl());
   else if (dungeonPick) root.appendChild(dungeonPickerModal());
+  else if (journeyPick) root.appendChild(journeyPickerModal());
 
   // клик по фону — закрыть
   $$("#modal-root .modal-wrap").forEach(w => {
@@ -577,7 +647,7 @@ function renderHome(host) {
         </div>`).join("") : `<p class="empty">Все квесты выполнены! Советник доволен.</p>`}
     </section>
 
-    ${(S.build || S.train || (S.research || []).length || (S.expeditions || []).length || marches.length) ? `
+    ${(S.build || S.train || (S.research || []).length || (S.expeditions || []).length || marches.length || S.journey) ? `
     <section class="panel">
       <div class="panel-head">⏳ Очереди и события</div>
       ${S.build ? (() => {
@@ -598,6 +668,11 @@ function renderHome(host) {
         const a = ACTIONS[m.action] || { icon: "⚔️", name: m.action };
         return `<div class="queue-card march-card"><b>${a.icon} Марш: ${a.name}</b> → ${o ? o.name : "?"} ${progressHTML(m, now)}</div>`;
       }).join("")}
+      ${S.journey ? (() => {
+        const g = S.generals[S.journey.gi];
+        const o = objById(S, S.journey.toId);
+        return `<div class="queue-card journey-card"><b>🐎 Странствие: ${g ? g.name : "Генерал"}</b> → ${o ? o.name : "?"} ${progressHTML(S.journey, now)}</div>`;
+      })() : ""}
     </section>` : ""}
 
     <section class="panel">
@@ -1228,6 +1303,23 @@ function renderWorld(host) {
       </g>`;
   }).join("");
 
+  // линия странствия генерала
+  let journeyLine = "";
+  if (S.journey) {
+    const jo = objById(S, S.journey.toId);
+    if (jo) {
+      const prog = Math.min(1, Math.max(0, (now - S.journey.startTime) / (S.journey.endTime - S.journey.startTime)));
+      const jx = S.journey.fromX + (jo.x - S.journey.fromX) * prog;
+      const jy = S.journey.fromY + (jo.y - S.journey.fromY) * prog;
+      journeyLine = `
+      <line x1="${S.journey.fromX}" y1="${S.journey.fromY}" x2="${jo.x}" y2="${jo.y}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="2 9" opacity=".75"/>
+      <g class="journey-marker">
+        <circle cx="${jx}" cy="${jy}" r="12" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
+        <text x="${jx}" y="${jy + 4}" text-anchor="middle" font-size="12">🎖️</text>
+      </g>`;
+    }
+  }
+
   const selObj = selectedObj ? objById(S, selectedObj) : null;
 
   host.innerHTML = `
@@ -1255,8 +1347,9 @@ function renderWorld(host) {
               const p = CAPITAL_POS[t.id];
               return `<text x="${p.x}" y="${p.y - 42}" text-anchor="middle" font-size="20" fill="${fc.color}" opacity=".9" font-weight="bold">${fc.name}</text>`;
             }).join("")}
-            ${objs.map(o => mapObjectSVG(o, captured.includes(o.id), o.id === selectedObj)).join("")}
+            ${objs.map(o => mapObjectSVG(o, captured.includes(o.id), { hidden: !!o.kind && !(S.discovered || []).includes(o.id), selected: o.id === selectedObj })).join("")}
             ${marchLines}
+            ${journeyLine}
           </g>
         </svg>
         <div class="map-legend">
@@ -1265,6 +1358,20 @@ function renderWorld(host) {
       </div>
       ${selObj ? objectInfoPanel(selObj) : `<p class="map-hint">Нажми на объект на карте, чтобы открыть панель управления. Перетаскивай карту, масштабируй щипком.</p>`}
     </section>
+
+    ${S.journey ? (() => {
+      const g = S.generals[S.journey.gi];
+      const o = objById(S, S.journey.toId);
+      return `
+    <section class="panel journey-panel">
+      <div class="panel-head">🐎 Странствие генерала</div>
+      <div class="queue-card journey-card">
+        <b>🎖️ ${g ? g.name : "Генерал"}</b> → ${o ? `${o.icon || ""} ${o.name}` : "?"}
+        ${progressHTML(S.journey, now)}
+      </div>
+      <div class="ip-actions"><button class="act-btn" data-jcancel="1">🏳️ Отозвать</button></div>
+    </section>`;
+    })() : ""}
 
     ${marches.length ? `
     <section class="panel">
@@ -1287,11 +1394,80 @@ function renderWorld(host) {
     render();
   });
 
+  host.querySelectorAll("[data-jcancel]").forEach(b => b.onclick = () => {
+    const res = cancelJourney(S);
+    toast(res.ok ? "🏳️ Генерал отозван." : res.why);
+    render();
+  });
   bindMapInteractions(host);
   bindObjectPanel(host);
 }
 
+/* Панель локации дикой земли: разведка, странствие генерала, статус зачистки. */
+function renderLocPanel(o, loc) {
+  const discovered = (S.discovered || []).includes(o.id);
+  const scouted = (S.scouted || []).includes(o.id);
+  const last = (S.cleared || {})[o.id] || 0;
+  const cdLeft = loc.cd ? Math.max(0, loc.cd - (Date.now() - last)) : 0;
+  const mt = MAP_TYPES[loc.type] || {};
+  const color = mt.color || "#7c3aed";
+
+  let rows = "";
+  if (!discovered) {
+    rows = `
+      <div class="ip-row"><span>Земли</span><b>Не исследованы</b></div>
+      <div style="margin:8px 2px;font-size:12px;color:#9ca3af;font-style:italic">Отправь генерала или разведать, чтобы узнать, что скрыто в этих землях.</div>`;
+  } else if (loc.kind === "combat") {
+    const enemies = (loc.enemies || []).map(wildMonsterById).filter(Boolean);
+    const known = scouted || !!last;
+    rows = `
+      <div class="ip-row"><span>Уровень угрозы</span><b>${"★".repeat(loc.tier)}${"☆".repeat(Math.max(0, 7 - loc.tier))}</b></div>
+      <div class="ip-row"><span>Стражи</span><b>${known ? enemies.map(e => `${e.icon} ${e.name}`).join(", ") : "???"}</b></div>
+      <div class="ip-row"><span>Босс локации</span><b>${known ? `${loc.boss.icon} ${loc.boss.name}` : "???"}</b></div>
+      <div class="ip-row"><span>Комнат</span><b>${known ? dgRooms(loc) : "???"}</b></div>
+      <div class="ip-row"><span>Добыча</span><b>${known ? `💰${loc.reward.gold[0]}–${loc.reward.gold[1]} + ресурсы` : "???"}</b></div>
+      <div style="margin:8px 2px;font-size:12px;color:#9ca3af;font-style:italic">${loc.desc}</div>
+      ${last ? `<div class="ip-row"><span>Статус</span><b>✅ Зачищена</b></div>` : ""}`;
+  } else {
+    const e = loc.effect || {};
+    const parts = [];
+    if (e.res) parts.push(...Object.entries(e.res).map(([k, v]) => `${RES_ICON[k] || ""}+${v}`));
+    if (e.gold) parts.push(`💰${e.gold[0]}–${e.gold[1]}`);
+    if (e.energy) parts.push(`⚡+${e.energy}`);
+    if (e.buff) parts.push(`⚔️+${e.buff.atkPct}% 🛡️+${e.buff.defPct}% (2ч)`);
+    if (e.reveal) parts.push(`🗺️ открыть ${e.reveal} ${e.reveal === 1 ? "землю" : "земли"}`);
+    rows = `
+      <div class="ip-row"><span>Дар локации</span><b>${scouted || last ? parts.join(" · ") : "???"}</b></div>
+      ${cdLeft > 0 ? `<div class="ip-row"><span>Повторно</span><b>⏳ ${fmtTime(cdLeft)}</b></div>` : ""}
+      <div style="margin:8px 2px;font-size:12px;color:#9ca3af;font-style:italic">${loc.desc}</div>`;
+  }
+
+  const actions = [];
+  if (!scouted) actions.push(`<button class="act-btn" data-act="scout" data-obj="${o.id}">🔭 Разведка<span>⚡${ACTIONS.scout.energy}</span></button>`);
+  if (!S.journey) {
+    actions.push(`<button class="act-btn primary" data-act="journey" data-obj="${o.id}">🐎 Отправить генерала</button>`);
+  } else {
+    actions.push(`<button class="act-btn" disabled style="opacity:.55;cursor:not-allowed">🐎 Генерал в странствии</button>`);
+  }
+
+  return `
+    <div class="info-panel" style="--fc:${color}">
+      <div class="ip-head">
+        <span class="ip-icon">${discovered ? loc.icon : "❓"}</span>
+        <div>
+          <div class="ip-name">${discovered ? loc.name : "Неизведанные земли"}</div>
+          <div class="ip-sub">${mt.name} · ⚔${loc.tier}${discovered && last ? " · ✅" : ""}</div>
+        </div>
+        <button class="bm-close" data-ipsel="">✕</button>
+      </div>
+      ${rows}
+      ${actions.length ? `<div class="ip-actions">${actions.join("")}</div>` : ""}
+    </div>`;
+}
+
 function objectInfoPanel(o) {
+  const loc = worldLocById(o.id);
+  if (loc) return renderLocPanel(o, loc);
   const captured = (S.captured || []).includes(o.id);
   const scouted = (S.scouted || []).includes(o.id);
   const f = o.faction ? factionById(o.faction) : null;
@@ -1374,7 +1550,16 @@ function bindObjectPanel(host) {
       const res = scoutObject(S, oid);
       if (!res.ok) { toast(res.why); return; }
       const o = res.o;
-      toast(`🔭 ${o.name}: стража ~${o.guard}${o.garrison ? `, гарнизон ${o.garrison}` : ""}${o.tribute ? `, дань 💰${o.tribute}/ч` : ""}`, 4200);
+      if (typeof worldLocById === "function" && worldLocById(oid)) {
+        toast(`🔭 ${o.name}: земли открыты!`, 3200);
+      } else {
+        toast(`🔭 ${o.name}: стража ~${o.guard}${o.garrison ? `, гарнизон ${o.garrison}` : ""}${o.tribute ? `, дань 💰${o.tribute}/ч` : ""}`, 4200);
+      }
+      render();
+      return;
+    }
+    if (act === "journey") {
+      journeyPick = oid;
       render();
       return;
     }
@@ -1743,6 +1928,11 @@ function tick() {
   for (const d of done) toast(d);
   for (const q of newQuests) toast(`📜 Квест выполнен: ${q.text}`);
 
+  // бой из странствия: автопереход на экран подземелий
+  if (S.dungeon && !S.dungeon.over && S.dungeon.fromJourney && screen !== "dungeons" && !mapInteracting) {
+    screen = "dungeons"; render();
+  }
+
   // лёгкое обновление: ресурсы, энергия, бафф
   $$(".res-item").forEach((el, i) => {
     const res = RES[i];
@@ -1756,7 +1946,7 @@ function tick() {
   if (enBar) enBar.style.width = (S.energy || 0) + "%";
 
   // перерисовка при активных делах (но не во время взаимодействия с картой)
-  const busy = S.build || S.train || (S.research || []).length || (S.expeditions || []).length || (S.marches || []).length || (S.buff && S.buff.until > now);
+  const busy = S.build || S.train || (S.research || []).length || (S.expeditions || []).length || (S.marches || []).length || S.journey || (S.buff && S.buff.until > now);
   if (busy && !mapInteracting && now - saveTimer > 900) {
     saveTimer = now;
     render();

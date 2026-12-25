@@ -83,6 +83,9 @@ function effectMult(s) {
   }
   // расовая способность (активный бафф)
   if (s.buff && s.buff.until > Date.now()) add(s.buff.effect);
+  // благословение святилища (бафф странствия)
+  const eb = s.buffs && s.buffs.expedition;
+  if (eb && eb.until > Date.now()) { m.atk += (eb.atkPct || 0) / 100; m.def += (eb.defPct || 0) / 100; }
   // голод: армия без продовольствия слабеет
   if (s.starving) m.atk -= 0.15;
   // полный бестиарий: постоянное усиление добычи
@@ -695,6 +698,11 @@ function scoutObject(s, targetId) {
   if ((s.energy || 0) < ACTIONS.scout.energy) return { ok: false, why: `Нужно ⚡${ACTIONS.scout.energy} энергии` };
   s.energy -= ACTIONS.scout.energy;
   s.scouted.push(targetId);
+  // дикие земли при разведке становятся открытыми (название известно)
+  if (typeof worldLocById === "function" && worldLocById(targetId)) {
+    s.discovered = s.discovered || [];
+    if (!s.discovered.includes(targetId)) s.discovered.push(targetId);
+  }
   addGeneralXp(s, 3);
   return { ok: true, o };
 }
@@ -794,6 +802,12 @@ function completeTimers(s, now = Date.now()) {
     }
   }
 
+  // странствие генерала: прибытие в локацию
+  if (s.journey && now >= s.journey.endTime) {
+    const res = resolveJourney(s, now);
+    if (res && res.text) done.push(res.text);
+  }
+
   return done;
 }
 
@@ -826,13 +840,31 @@ function dungeonEquipPool(tier) {
 }
 
 /* Создать экземпляр врага для комнаты (масштаб по комнате; босс в последней). */
+function dgRooms(dg) { return dg.rooms || (2 + Math.floor((dg.tier || 1) / 2)); }
+
 function makeEnemy(dg, room) {
-  const isBoss = room >= dg.rooms;
-  const pool = DUNGEON_ENEMIES[dg.tier] || DUNGEON_ENEMIES[1];
-  const base = isBoss ? DUNGEON_BOSSES[dg.tier] : pool[Math.floor(Math.random() * pool.length)];
+  const isBoss = room >= dgRooms(dg);
+  let base;
+  if (dg.kind === "combat") {
+    // Дикие земли: чудовища из пула локации; босс — её страж (x1.9 HP, x1.2 ATK)
+    const pool = (dg.enemies || []).map(wildMonsterById).filter(Boolean);
+    if (isBoss) {
+      const strong = pool[pool.length - 1] || { hp: 80, atk: 16, def: 6 };
+      base = {
+        id: "boss_" + dg.id, name: dg.boss.name, icon: dg.boss.icon, boss: true,
+        hp: Math.round(strong.hp * 1.9), atk: Math.round(strong.atk * 1.2), def: Math.round(strong.def * 1.15),
+      };
+    } else {
+      base = pool.length ? pool[Math.floor(Math.random() * pool.length)]
+        : { id: "wild_fallback", name: "Дикое чудовище", icon: "👹", hp: 70, atk: 15, def: 5 };
+    }
+  } else {
+    const pool = DUNGEON_ENEMIES[dg.tier] || DUNGEON_ENEMIES[1];
+    base = isBoss ? DUNGEON_BOSSES[dg.tier] : pool[Math.floor(Math.random() * pool.length)];
+  }
   const scale = 1 + (room - 1) * 0.06;
   return {
-    id: base.id, name: base.name, icon: base.icon, boss: !!base.boss,
+    id: base.id, name: base.name, icon: base.icon, boss: !!base.boss, wild: dg.kind === "combat",
     maxHp: Math.round(base.hp * scale), hp: Math.round(base.hp * scale),
     atk: Math.round(base.atk * scale), def: Math.round(base.def * scale),
   };
@@ -846,16 +878,19 @@ function startDungeon(s, dungeonId, gi) {
   const g = s.generals[gi];
   if (!g) return { ok: false, why: "Генерал не найден" };
   if (!g.alive) return { ok: false, why: "Генерал пал" };
-  if (g.lvl < dg.reqLvl) return { ok: false, why: `Нужен уровень генерала ${dg.reqLvl}` };
-  if ((s.energy || 0) < dg.energy) return { ok: false, why: `Нужно ${dg.energy} энергии`, cost: { energy: dg.energy } };
+  if (s.journey && s.journey.gi === gi) return { ok: false, why: "Генерал в странствии" };
+  const reqLvl = dg.reqLvl || 1;
+  const energyCost = dg.energy != null ? dg.energy : (dg.kind === "combat" ? 3 + (dg.tier || 1) : 0);
+  if (g.lvl < reqLvl) return { ok: false, why: `Нужен уровень генерала ${reqLvl}` };
+  if ((s.energy || 0) < energyCost) return { ok: false, why: `Нужно ${energyCost} энергии`, cost: { energy: energyCost } };
 
-  s.energy -= dg.energy;
+  s.energy -= energyCost;
   s.lastEnergy = Date.now();
 
   const cs = generalCombatStats(s, g);
   const firstEnemy = makeEnemy(dg, 1);
   s.dungeon = {
-    dungeonId: dg.id, gi: gi, room: 1, totalRooms: dg.rooms,
+    dungeonId: dg.id, gi: gi, room: 1, totalRooms: dgRooms(dg), killed: [],
     enemy: firstEnemy,
     gen: {
       hp: cs.maxHp, maxHp: cs.maxHp, mp: cs.maxMp, maxMp: cs.maxMp,
@@ -921,10 +956,29 @@ function finishDungeonWin(s, d, log) {
     rewards.equip = eid;
   }
 
+  // Дикие земли: отметка локации, учёт убийств, гарантированный артефакт при первой зачистке
+  if (dg.kind === "combat") {
+    s.cleared = s.cleared || {};
+    const first = !s.cleared[dg.id];
+    s.cleared[dg.id] = Date.now();
+    s.kills = s.kills || {};
+    for (const eid of d.killed || []) {
+      if (wildMonsterById(eid)) s.kills[eid] = (s.kills[eid] || 0) + 1;
+    }
+    if (first) {
+      const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
+      const aid = rollArtifact(pool);
+      s.artifacts = s.artifacts || {};
+      s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+      if (!rewards.artifact) rewards.artifact = aid;
+      else rewards.firstArtifact = aid;
+    }
+  }
+
   s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
   s.dungeonStats.wins++;
   g.history = g.history || [];
-  g.history.push({ text: `Пройдено подземелье: ${dg.name}`, ts: Date.now() });
+  g.history.push({ text: dg.kind === "combat" ? `Зачищена локация: ${dg.name}` : `Пройдено подземелье: ${dg.name}`, ts: Date.now() });
 
   d.over = true; d.result = "win"; d.rewards = rewards;
   log.push({ who: "sys", text: "🏆 Подземелье пройдено! Награды получены." });
@@ -991,6 +1045,8 @@ function dungeonAction(s, action, payload) {
   // враг повержен?
   if (enemy.hp <= 0) {
     log.push({ who: "sys", text: `${enemy.icon} ${enemy.name} повержен!` });
+    d.killed = d.killed || [];
+    d.killed.push(enemy.id);
     if (d.room >= d.totalRooms) return finishDungeonWin(s, d, log);
     d.room++;
     stats.hp = Math.min(stats.maxHp, stats.hp + Math.round(stats.maxHp * 0.15));
@@ -1065,3 +1121,137 @@ function buyPotion(s, potionId) {
 }
 
 function potionCount(s, id) { return (s.potions || {})[id] || 0; }
+/* ================= ВЕЛИКИЙ МИР: СТРАНСТВИЯ ГЕНЕРАЛА ================= */
+/* Генералы странствуют по карте в дикие земли: подземелья, пещеры, вершины,
+   топи, леса, святилища и поселения. Странствие занимает реальное время;
+   по прибытии — событие: бой со стражами локации, благословение или открытие земель. */
+
+function journeyMult(s, gi) {
+  const g = s.generals[gi];
+  let m = 1;
+  if (g) m += (g.params.career || 0) * 0.02; // карьера: быстрее путь
+  return m;
+}
+
+function journeyDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function journeyTimeMs(s, gi, fromObj, toObj) {
+  const dist = journeyDist(fromObj, toObj);
+  return Math.max(JOURNEY_CFG.minMs, Math.round(dist * JOURNEY_CFG.msPerUnit / journeyMult(s, gi)));
+}
+
+function canJourney(s, gi, targetId) {
+  const g = s.generals[gi];
+  if (!g) return { ok: false, why: "Генерал не найден" };
+  if (!g.alive) return { ok: false, why: "Генерал пал" };
+  if (s.journey) return { ok: false, why: "Генерал уже в странствии" };
+  if (s.dungeon && !s.dungeon.over) return { ok: false, why: "Генерал в подземелье" };
+  const target = objById(s, targetId);
+  if (!target) return { ok: false, why: "Локация не найдена" };
+  if (target.id === "cap_" + s.faction) return { ok: false, why: "Генерал и так в столице" };
+  if (target.type === "lair") return { ok: false, why: "Логова — для охоты армией" };
+  return { ok: true, target };
+}
+
+function startJourney(s, gi, targetId) {
+  const chk = canJourney(s, gi, targetId);
+  if (!chk.ok) return chk;
+  const target = chk.target;
+  const home = objById(s, "cap_" + s.faction);
+  const ms = journeyTimeMs(s, gi, home, target);
+  s.journey = {
+    gi: gi, toId: target.id,
+    fromX: home.x, fromY: home.y, toX: target.x, toY: target.y,
+    startTime: Date.now(), endTime: Date.now() + ms,
+  };
+  return { ok: true, ms };
+}
+
+function cancelJourney(s) {
+  if (!s.journey) return { ok: false, why: "Нет странствия" };
+  s.journey = null;
+  return { ok: true };
+}
+
+/* Эффекты утилитарных локаций: ресурсы, золото, энергия, благословение, открытие земель. */
+function applyLocEffect(s, loc) {
+  const e = loc.effect || {};
+  const parts = [];
+  if (e.res) {
+    for (const [k, v] of Object.entries(e.res)) { s.res[k] = (s.res[k] || 0) + v; parts.push(`${RES_ICON[k] || ""}+${v}`); }
+  }
+  if (e.gold) {
+    const gold = e.gold[0] + Math.floor(Math.random() * (e.gold[1] - e.gold[0] + 1));
+    s.res.gold = (s.res.gold || 0) + gold;
+    parts.push(`💰+${gold}`);
+  }
+  if (e.energy) {
+    s.energy = Math.min(ENERGY_MAX, (s.energy || 0) + e.energy);
+    s.lastEnergy = Date.now();
+    parts.push(`⚡+${e.energy}`);
+  }
+  if (e.buff) {
+    s.buffs = s.buffs || {};
+    s.buffs.expedition = { atkPct: e.buff.atkPct || 0, defPct: e.buff.defPct || 0, until: Date.now() + (e.buff.ms || 0) };
+    parts.push(`⚔️+${e.buff.atkPct}% 🛡️+${e.buff.defPct}% на 2ч`);
+  }
+  if (e.reveal) {
+    s.discovered = s.discovered || [];
+    const undiscovered = WORLD_LOCS.filter(l => !s.discovered.includes(l.id) && l.id !== loc.id);
+    for (let i = 0; i < e.reveal && undiscovered.length; i++) {
+      const pick = undiscovered.splice(Math.floor(Math.random() * undiscovered.length), 1)[0];
+      s.discovered.push(pick.id);
+      parts.push(`🗺️ ${pick.name}`);
+    }
+  }
+  s.cleared = s.cleared || {};
+  s.cleared[loc.id] = Date.now();
+  addGeneralXp(s, 12 + (loc.tier || 1) * 4);
+  return `✨ ${loc.icon} «${loc.name}»: ${parts.join(" ") || "тихая молитва"}`;
+}
+
+/* Прибытие генерала в локацию: бой, событие или разведка. */
+function resolveJourney(s, now) {
+  const j = s.journey;
+  if (!j) return null;
+  s.journey = null;
+  const target = objById(s, j.toId);
+  if (!target) return { text: "🐎 Странствие окончилось в пустошах." };
+  const g = s.generals[j.gi];
+  const gname = g ? g.name : "Генерал";
+  s.discovered = s.discovered || [];
+  if (!s.discovered.includes(target.id)) s.discovered.push(target.id);
+
+  // Дикая земля: бой со стражами или событие локации
+  const loc = worldLocById(target.id);
+  if (loc) {
+    if (loc.kind === "combat") {
+      const r = startDungeon(s, loc.id, j.gi);
+      if (!r.ok) return { text: `${loc.icon} ${gname} добрался до «${loc.name}», но ${r.why}.` };
+      if (s.dungeon) s.dungeon.fromJourney = true;
+      return { text: `${loc.icon} ${gname} входит в «${loc.name}»! Стражи преграждают путь...`, combat: true };
+    }
+    const last = (s.cleared || {})[loc.id] || 0;
+    if (loc.cd && Date.now() - last < loc.cd) {
+      addGeneralXp(s, 4);
+      return { text: `🕊️ ${gname}: духи «${loc.name}» затихли — вернись позже.` };
+    }
+    return { text: applyLocEffect(s, loc) };
+  }
+
+  // Своя столица: доклад и отдых
+  if (target.type === "capital" && target.faction === s.faction) {
+    addGeneralXp(s, 6);
+    return { text: `👑 ${gname} доложил из столицы и отдыхает в покоях.` };
+  }
+
+  // Чужой или нейтральный объект: разведка
+  s.scouted = s.scouted || [];
+  if (!s.scouted.includes(target.id)) {
+    s.scouted.push(target.id);
+    addGeneralXp(s, 8);
+    return { text: `🔭 ${gname} разведывает «${target.name}» — земли открываются.` };
+  }
+  addGeneralXp(s, 3);
+  return { text: `🐎 ${gname} завершил странствие у «${target.name}».` };
+}

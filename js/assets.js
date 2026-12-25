@@ -504,18 +504,23 @@ function capitalArtSVG(fid) {
 /* ================= КАРТА МИРА ================= */
 /* Объекты на карте: цветной круг + иконка типа; столицы — с гербом. */
 
-function mapObjectSVG(obj, captured) {
+function mapObjectSVG(obj, captured, opts) {
+  opts = opts || {};
+  const isLoc = !!obj.kind;            // дикая земля (локация странствий)
+  const hidden = !!opts.hidden;        // не исследована: серый «?»
   const f = obj.faction ? factionById(obj.faction) : null;
   const isLair = obj.type === "lair";
-  const color = isLair ? (obj.color || "#dc2626") : (f ? f.color : "#9ca3af");
-  const icon = (obj.type === "oasis" || isLair) ? obj.icon : MAP_TYPES[obj.type].icon;
+  const mt = MAP_TYPES[obj.type] || {};
+  const color = hidden ? "#4b5563" : isLair ? (obj.color || "#dc2626") : (isLoc ? (mt.color || "#7c3aed") : (f ? f.color : "#9ca3af"));
+  const icon = hidden ? "❓" : (obj.icon && (isLair || isLoc || obj.type === "oasis")) ? obj.icon : mt.icon;
   const r = obj.type === "capital" ? 26 : obj.type === "citadel" ? 20 : obj.type === "fortress" ? 18 : isLair ? 17 : 15;
   return `
-    <g class="map-obj${isLair ? " lair-obj" : ""}" data-id="${obj.id}">
-      ${isLair ? `<circle cx="${obj.x}" cy="${obj.y}" r="${r + 4}" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.45" stroke-dasharray="3 3"/>` : ""}
-      <circle cx="${obj.x}" cy="${obj.y}" r="${r}" fill="${color}" opacity="${captured ? 0.25 : 0.85}" stroke="${captured ? "#22c55e" : color}" stroke-width="3"/>
-      <text x="${obj.x}" y="${obj.y + 6}" text-anchor="middle" font-size="${r}" >${icon}</text>
+    <g class="map-obj${isLair ? " lair-obj" : ""}${isLoc ? " loc-obj" : ""}${hidden ? " hidden-obj" : ""}" data-id="${obj.id}">
+      ${(isLair || hidden) ? `<circle cx="${obj.x}" cy="${obj.y}" r="${r + 4}" fill="none" stroke="${color}" stroke-width="1.5" opacity="0.45" stroke-dasharray="3 3"/>` : ""}
+      <circle cx="${obj.x}" cy="${obj.y}" r="${r}" fill="${color}" opacity="${hidden ? 0.35 : captured ? 0.25 : 0.85}" stroke="${captured ? "#22c55e" : color}" stroke-width="3"/>
+      <text x="${obj.x}" y="${obj.y + 6}" text-anchor="middle" font-size="${r}">${icon}</text>
       ${isLair ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="10" fill="${color}" font-weight="bold">★${obj.level}</text>` : ""}
+      ${isLoc && !hidden ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="9" fill="${color}" font-weight="bold">⚔${obj.tier}</text>` : ""}
       ${captured ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="14">✅</text>` : ""}
     </g>`;
 }

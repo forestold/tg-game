@@ -48,7 +48,7 @@ check("мир: 5 крепостей", world.filter(o => o.type === "fortress").l
 check("мир: 3 цитадели", world.filter(o => o.type === "citadel").length === 3);
 check("мир: 4 ресурсные", world.filter(o => o.type === "resource").length === 4);
 check("мир: 5 оазисов", world.filter(o => o.type === "oasis").length === 5);
-check("мир: 4 руины", world.filter(o => o.type === "ruin").length === 4);
+check("мир: 4 руины + 1 дикая земля-руина", world.filter(o => o.type === "ruin").length === 5);
 check("все объекты в границах карты", world.every(o => o.x >= 0 && o.x <= 1000 && o.y >= 0 && o.y <= 700));
 check("у всех объектов есть id", world.every(o => o.id));
 

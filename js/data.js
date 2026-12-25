@@ -459,6 +459,15 @@ const MAP_TYPES = {
   oasis: { name: "Оазис", icon: "🌴" },
   ruin: { name: "Руины", icon: "🗿" },
   lair: { name: "Логово чудовищ", icon: "🕳️" },
+  // Дикие земли (странствия генералов)
+  dungeon: { name: "Подземелье", icon: "🕳️", color: "#7c3aed" },
+  cave: { name: "Пещера", icon: "⛰️", color: "#57534e" },
+  peak: { name: "Гора", icon: "🗻", color: "#0e7490" },
+  swamp: { name: "Топи", icon: "🌿", color: "#3f6212" },
+  forest: { name: "Лес", icon: "🌲", color: "#15803d" },
+  shrine: { name: "Святилище", icon: "⛩️", color: "#dc2626" },
+  village: { name: "Поселение", icon: "🏮", color: "#f59e0b" },
+  grove: { name: "Роща", icon: "🌳", color: "#16a34a" },
 };
 
 const CASTLE_NAMES = ["Клык", "Тень", "Железо", "Рассвет", "Буря", "Ворон", "Пепел", "Мороз", "Солнце", "Луна", "Гроза", "Клык Севера", "Полынь", "Ястреб", "Заря"];
@@ -577,6 +586,7 @@ const MAP_FILTERS = [
   { id: "resource", name: "Ресурсы", types: ["resource", "oasis"] },
   { id: "ruin", name: "Руины", types: ["ruin"] },
   { id: "lair", name: "Логова", types: ["lair"] },
+  { id: "explore", name: "Дикие земли", types: ["dungeon", "cave", "peak", "swamp", "forest", "shrine", "village", "grove"] },
   { id: "captured", name: "Мои объекты", types: "captured" },
 ];
 
@@ -699,7 +709,13 @@ const DUNGEONS = [
   },
 ];
 
-function dungeonById(id) { return DUNGEONS.find(d => d.id === id); }
+function dungeonById(id) {
+  const d = DUNGEONS.find(x => x.id === id);
+  if (d) return d;
+  // боевые локации диких земель тоже «подземелья» для боя генерала
+  const l = WORLD_LOCS.find(x => x.id === id && x.kind === "combat");
+  return l || null;
+}
 function dungeonEnemy(id) {
   for (const t of Object.keys(DUNGEON_ENEMIES)) {
     const f = DUNGEON_ENEMIES[t].find(e => e.id === id);
@@ -708,3 +724,228 @@ function dungeonEnemy(id) {
   for (const t of Object.keys(DUNGEON_BOSSES)) if (DUNGEON_BOSSES[t].id === id) return DUNGEON_BOSSES[t];
   return null;
 }
+/* ================= ДИКИЕ ЗЕМЛИ: СТРАНСТВИЯ ГЕНЕРАЛА ================= */
+/* Мирная карта расширена дикими землями: подземелья, пещеры, вершины, топи,
+   леса, святилища и поселения. Генерал странствует между ними, исследует,
+   сражается с дикими чудовищами и получает добычу. Монстры — в духе классических
+   стратегий (гоблины, орки, тролли, циклопы, минотавры, медузы, личи, гидры,
+   демоны, вампиры, ангелы), но с аниме-именами и образами. */
+
+const WILD_MONSTERS = [
+  // Тир 1
+  { id: "goblin_scav", name: "Гоблин-падальщик", icon: "👺", tier: 1, hp: 75, atk: 15, def: 5, color: "#84cc16", desc: "Мелкий юркий гоблин с ржавым тесаком. Ходит стаей и крадёт всё блестящее." },
+  { id: "plague_rat", name: "Крыса-падальщик", icon: "🐀", tier: 1, hp: 70, atk: 17, def: 4, color: "#a16207", desc: "Чумная крыра размером с пса. Перегрызает даже канаты мостов." },
+  { id: "kodama", name: "Кодама-дух", icon: "🌱", tier: 1, hp: 90, atk: 13, def: 7, color: "#22c55e", desc: "Дух-росток из старого леса. Безобиден, пока не тронешь его рощу." },
+  // Тир 2
+  { id: "kappa", name: "Каппа-болотник", icon: "🐢", tier: 2, hp: 130, atk: 25, def: 13, color: "#0ea5e9", desc: "Водяной демон болот. Тянет путников на дно и крадёт чашу на голове." },
+  { id: "tanuki", name: "Тануки-плут", icon: "🦝", tier: 2, hp: 120, atk: 28, def: 10, color: "#b45309", desc: "Зверь-перевертыш. Обманывает охотников и подменяет трофеи листвой." },
+  { id: "bone_archer", name: "Костяной лучник", icon: "💀", tier: 2, hp: 110, atk: 30, def: 8, color: "#cbd5e1", desc: "Воин-скелет с луком из ребра дракона. Стреляет из темноты." },
+  { id: "mantis", name: "Богомол-серп", icon: "🦗", tier: 2, hp: 115, atk: 29, def: 9, color: "#65a30d", desc: "Гигантский богомол с клинками вместо лап. Режет доспех, как бумагу." },
+  // Тир 3
+  { id: "raiju", name: "Райдзю-громовник", icon: "⚡", tier: 3, hp: 240, atk: 42, def: 18, color: "#facc15", desc: "Тигр, рождённый в грозе. Его рычание раскалывается на молнии." },
+  { id: "yuki_onna", name: "Юки-онна", icon: "❄️", tier: 3, hp: 230, atk: 40, def: 20, color: "#7dd3fc", desc: "Снежная женщина. Её взгляд замораживает кровь, а дыхание — сердца." },
+  { id: "cyclops", name: "Циклоп-кузнец", icon: "👁️", tier: 3, hp: 280, atk: 38, def: 22, color: "#f97316", desc: "Одноглазый великан, кующий оружие в кратерах спящих вулканов." },
+  { id: "orc_war", name: "Орк-воевода", icon: "👹", tier: 3, hp: 260, atk: 40, def: 19, color: "#dc2626", desc: "Орк в шкурах врагов. Воюет за честь и куёт цепи из трофеев." },
+  // Тир 4
+  { id: "minotaur", name: "Минотавр-лабиринтный", icon: "🐂", tier: 4, hp: 460, atk: 55, def: 26, color: "#92400e", desc: "Рогатый гигант, хранитель кривых лабиринтов. Из него нет выхода." },
+  { id: "medusa", name: "Медуза из туманов", icon: "🐍", tier: 4, hp: 430, atk: 58, def: 24, color: "#10b981", desc: "Змеиные волосы и взгляд, превращающий в камень. Туман — её плащ." },
+  { id: "salamander", name: "Саламандра магмы", icon: "🦎", tier: 4, hp: 440, atk: 56, def: 25, color: "#ef4444", desc: "Ящер, живущий в лаве. Чешуя раскалена, кровь — магма." },
+  { id: "bone_dragon_w", name: "Костяной дракон", icon: "☠️", tier: 4, hp: 480, atk: 52, def: 28, color: "#d6d3d1", desc: "Восставший дракон-нежить. Дыхание — ледяная смерть." },
+  // Тир 5
+  { id: "tengu", name: "Тэнгу-небесный воин", icon: "🐦‍⬛", tier: 5, hp: 620, atk: 66, def: 30, color: "#6366f1", desc: "Крылый горный демон со стальным веером. Сшибает ветер с вершин." },
+  { id: "hydra", name: "Гидра из топей", icon: "🐉", tier: 5, hp: 680, atk: 62, def: 32, color: "#059669", desc: "Девятиголовая гидра. Отрежешь голову — вырастут две." },
+  { id: "kraken_spawn", name: "Порождение krakena", icon: "🐙", tier: 5, hp: 640, atk: 68, def: 28, color: "#7c3aed", desc: "Щупальце самого krakena, оторванное в бездне. Всё ещё живо." },
+  { id: "lich", name: "Лич-архимаг", icon: "🧙", tier: 5, hp: 600, atk: 70, def: 26, color: "#8b5cf6", desc: "Бессмертный маг в короне. Его слово — приговор, его жест — некроз." },
+  // Тир 6
+  { id: "abyss_demon", name: "Демон бездны", icon: "😈", tier: 6, hp: 800, atk: 78, def: 36, color: "#be123c", desc: "Древний демон из разлома. Пламя его крыльев гаснет только в крови." },
+  { id: "blood_vampire", name: "Вампир кровавой луны", icon: "🧛", tier: 6, hp: 780, atk: 80, def: 34, color: "#9f1239", desc: "Аристократ ночи. Пьёт лунный свет и воспоминания своих жертв." },
+  { id: "phoenix", name: "Багряный феникс", icon: "🔥", tier: 6, hp: 820, atk: 76, def: 35, color: "#f59e0b", desc: "Птица пламени. Сгорает и возрождается в пепле каждый рассвет." },
+  // Тир 7
+  { id: "fallen_angel", name: "Падший ангел", icon: "👼", tier: 7, hp: 1000, atk: 92, def: 40, color: "#eab308", desc: "Изгнанный с небес. Меч из пламени помнит его клятву — и проклятие." },
+];
+
+function wildMonsterById(id) { return WILD_MONSTERS.find(m => m.id === id); }
+
+/* Награда за зачистку локации тира t. */
+function locReward(t) {
+  return {
+    gold: [120 + 90 * t, 220 + 150 * t],
+    res: { iron: 100 + 60 * t, stone: 60 + 40 * t, wood: 40 + 30 * t },
+    xp: 55 + 42 * t,
+    potions: t >= 5 ? { hp: 1, mp: 1 } : (t >= 3 ? { hp: 1 } : {}),
+    artTier: Math.min(5, Math.ceil(t * 0.8)),
+    artChance: Math.min(0.42, 0.12 + 0.03 * t),
+    equipChance: Math.min(0.55, 0.20 + 0.035 * t),
+  };
+}
+
+/* Боевые локации: enemies — пул чудовищ, boss — последний страж.
+   rooms = 2 + floor(tier/2); последняя комната — босс (множители x1.9 HP, x1.2 ATK). */
+const WORLD_LOCS = [
+  {
+    id: "loc_goblin_ravine", type: "dungeon", kind: "combat", icon: "👺", tier: 1, x: 175, y: 45,
+    name: "Гоблинская расщелина", enemies: ["goblin_scav", "plague_rat"],
+    boss: { name: "Кобун, Гоблин-Король", icon: "👑" },
+    desc: "Тесные тоннели под холмами: гоблины копят ржавое железо и похищают скот у трактов.",
+    reward: locReward(1),
+  },
+  {
+    id: "loc_raiju_peak", type: "peak", kind: "combat", icon: "⚡", tier: 3, x: 310, y: 45,
+    name: "Грозовая вершина Райдзю", enemies: ["raiju"],
+    boss: { name: "Райдзю-Патриарх", icon: "🌩️" },
+    desc: "Вершина, вечно укрытая грозовыми тучами. На ней живёт тигр-шторм.",
+    reward: locReward(3),
+  },
+  {
+    id: "loc_bone_cavern", type: "cave", kind: "combat", icon: "☠️", tier: 4, x: 560, y: 55,
+    name: "Пещера Костяного Дракона", enemies: ["bone_dragon_w", "bone_archer"],
+    boss: { name: "Древний Костяной Дракон", icon: "🦴" },
+    desc: "Костяные гроты, где спит дракон-нежить, охраняя кучу краденого золота.",
+    reward: locReward(4),
+  },
+  {
+    id: "loc_lich_necropolis", type: "dungeon", kind: "combat", icon: "💀", tier: 5, x: 775, y: 65,
+    name: "Некрополь Лич-Короля", enemies: ["lich", "bone_archer"],
+    boss: { name: "Лич-Король Нежити", icon: "👑" },
+    desc: "Чёрные башни над полями битв. Лич-Король собирает армии павших.",
+    reward: locReward(5),
+  },
+  {
+    id: "loc_medusa_swamp", type: "swamp", kind: "combat", icon: "🐍", tier: 4, x: 950, y: 195,
+    name: "Туманные топи Медузы", enemies: ["medusa"],
+    boss: { name: "Медуза-Царица", icon: "🐍" },
+    desc: "Топи, где туман скрывает каменные статуи путников. Это не статуи.",
+    reward: locReward(4),
+  },
+  {
+    id: "loc_yuki_cave", type: "cave", kind: "combat", icon: "❄️", tier: 3, x: 55, y: 210,
+    name: "Ледяная пещера Юки-Онны", enemies: ["yuki_onna"],
+    boss: { name: "Снежная Королева Юки", icon: "👸" },
+    desc: "Пещера, где снег не тает веками. Говорят, она плавит его взглядом влюблённых.",
+    reward: locReward(3),
+  },
+  {
+    id: "loc_minotaur_labyrinth", type: "dungeon", kind: "combat", icon: "🐂", tier: 4, x: 405, y: 335,
+    name: "Лабиринт Минотавра-Царя", enemies: ["minotaur"],
+    boss: { name: "Минотавр-Царь Лабиринта", icon: "🐂" },
+    desc: "Кривые коридоры, что меняются каждую ночь. В центре — рогатый царь.",
+    reward: locReward(4),
+  },
+  {
+    id: "loc_phoenix_peak", type: "peak", kind: "combat", icon: "🔥", tier: 6, x: 60, y: 470,
+    name: "Багровая вершина Феникса", enemies: ["phoenix"],
+    boss: { name: "Багряный Феникс", icon: "🔥" },
+    desc: "Вулканический пик, пылающий даже под снегом. Перья феникса — величайшая награда.",
+    reward: locReward(6),
+  },
+  {
+    id: "loc_cyclops_cavern", type: "cave", kind: "combat", icon: "👁️", tier: 3, x: 350, y: 625,
+    name: "Пещера Циклопа-Кузнеца", enemies: ["cyclops", "goblin_scav"],
+    boss: { name: "Циклоп-Чёрный Кузнец", icon: "🔨" },
+    desc: "Подземная кузня: молоты циклопов слышно за три долины.",
+    reward: locReward(3),
+  },
+  {
+    id: "loc_fallen_angel_altar", type: "ruin", kind: "combat", icon: "👼", tier: 7, x: 475, y: 555,
+    name: "Алтарь Падшего Ангела", enemies: ["fallen_angel"],
+    boss: { name: "Падший Ангел-Страж", icon: "⚔️" },
+    desc: "Древний алтарь на краю бездны. Ангел-изгнанник стережёт запечатанную дверь.",
+    reward: locReward(7),
+  },
+  {
+    id: "loc_hydra_swamp", type: "swamp", kind: "combat", icon: "🐉", tier: 5, x: 625, y: 645,
+    name: "Топи Гидры", enemies: ["hydra"],
+    boss: { name: "Девятиголовая Гидра", icon: "🐉" },
+    desc: "Чёрная вода, девять теней и болотная свирепость. Гидра растёт здесь с древних времён.",
+    reward: locReward(5),
+  },
+  {
+    id: "loc_demon_rift", type: "dungeon", kind: "combat", icon: "😈", tier: 6, x: 930, y: 455,
+    name: "Разлом Демона Бездны", enemies: ["abyss_demon"],
+    boss: { name: "Демон-Лорд Бездны", icon: "🔱" },
+    desc: "Трещина в земле, из которой сочится адский жар. Демоны строят там мосты в мир живых.",
+    reward: locReward(6),
+  },
+  {
+    id: "loc_kraken_cave", type: "cave", kind: "combat", icon: "🐙", tier: 5, x: 240, y: 640,
+    name: "Коралловая пещера krakena", enemies: ["kraken_spawn"],
+    boss: { name: "Мурена Бездны", icon: "🌊" },
+    desc: "Затопленные гроты, где водоросли спутаны со щупальцами. krakena спит где-то глубже.",
+    reward: locReward(5),
+  },
+  {
+    id: "loc_tengu_fortress", type: "dungeon", kind: "combat", icon: "☁️", tier: 5, x: 610, y: 420,
+    name: "Облачная твердыня Тэнгу", enemies: ["tengu"],
+    boss: { name: "Тэнгу-Магистр Небес", icon: "🌪️" },
+    desc: "Храм на пике, скрытый облаками. Тэнгу охраняют ветры и древние свитки.",
+    reward: locReward(5),
+  },
+  {
+    id: "loc_salamander_cave", type: "cave", kind: "combat", icon: "🦎", tier: 4, x: 505, y: 472,
+    name: "Магмовая пещера Саламандры", enemies: ["salamander"],
+    boss: { name: "Магма-Саламандра", icon: "🌋" },
+    desc: "Гроты над лавовыми реками. Саламандры плавят в жерлах rudу.",
+    reward: locReward(4),
+  },
+  {
+    id: "loc_vampire_castle", type: "dungeon", kind: "combat", icon: "🧛", tier: 6, x: 820, y: 620,
+    name: "Замок Кровавой Луны", enemies: ["blood_vampire"],
+    boss: { name: "Граф Кровавой Луны", icon: "🌙" },
+    desc: "Чёрный шпиль в пустошах. Каждая ночь в нём на одну свечу меньше — и на одного гостя больше.",
+    reward: locReward(6),
+  },
+  // ---- Утилитарные локации (без боя: бонусы, исцеление, разведка, добыча) ----
+  {
+    id: "loc_kitsune_shrine", type: "shrine", kind: "shrine", icon: "🦊", tier: 2, x: 430, y: 90,
+    name: "Святилище Девятихвостой Лисы",
+    desc: "Старый храм под сакурой. Лиса-хранитель благословляет странников и прогоняет усталость.",
+    effect: { heal: true, energy: 4, buff: { atkPct: 12, defPct: 12, ms: 2 * 3600 * 1000 } }, cd: 30 * 60 * 1000,
+  },
+  {
+    id: "loc_wind_torii", type: "shrine", kind: "shrine", icon: "🌪️", tier: 2, x: 352, y: 152,
+    name: "Врата Торий Духа Ветра",
+    desc: "Алые врата на холме: ветер шепчет имена тех, кто войдёт внутрь.",
+    effect: { heal: true, energy: 4, buff: { atkPct: 10, defPct: 14, ms: 2 * 3600 * 1000 } }, cd: 30 * 60 * 1000,
+  },
+  {
+    id: "loc_deer_grove", type: "grove", kind: "grove", icon: "🦌", tier: 2, x: 600, y: 330,
+    name: "Роща Оленя-Духа",
+    desc: "Тихая роща, где оленьи духи делятся дарами леса с достойными.",
+    effect: { heal: true, res: { wood: 260, food: 200, gold: 120 } }, cd: 40 * 60 * 1000,
+  },
+  {
+    id: "loc_oni_village", type: "village", kind: "village", icon: "👹", tier: 3, x: 935, y: 85,
+    name: "Деревня Масок Они",
+    desc: "Деревня они в масках.",
+    effect: { heal: true, reveal: 2, gold: [200, 350] }, cd: 60 * 60 * 1000,
+  },
+  {
+    id: "loc_catspa_village", type: "village", kind: "village", icon: "🐱", tier: 1, x: 940, y: 625,
+    name: "Деревня Горячих Источников",
+    desc: "Кошачья деревня у гейзеров: пар исцеляет раны, а сны сбываются.",
+    effect: { heal: true, energy: 5, reveal: 1 }, cd: 60 * 60 * 1000,
+  },
+  {
+    id: "loc_tanuki_grove", type: "forest", kind: "forest", icon: "🦝", tier: 1, x: 65, y: 95,
+    name: "Бамбуковая роща Тануки",
+    desc: "Тануки заготавливают бамбук и делятся с путниками — но только кажется.",
+    effect: { res: { wood: 220, food: 120 } }, cd: 35 * 60 * 1000,
+  },
+  {
+    id: "loc_kodama_grove", type: "forest", kind: "forest", icon: "🌱", tier: 1, x: 665, y: 55,
+    name: "Золотой лес Кодама",
+    desc: "Духи-кодама поют в золотых кронах, а под деревьями растёт съедобный корень.",
+    effect: { res: { food: 180, gold: 90 } }, cd: 35 * 60 * 1000,
+  },
+  {
+    id: "loc_ninja_monkeys", type: "forest", kind: "forest", icon: "🐒", tier: 2, x: 45, y: 620,
+    name: "Бамбуковый лес Ниндзя-Обезьян",
+    desc: "Обезьяны-ниндзя крадут железо и прячут его в дуплах. Хитрые — но щедрые.",
+    effect: { res: { iron: 90, gold: 120 } }, cd: 35 * 60 * 1000,
+  },
+];
+
+function worldLocById(id) { return WORLD_LOCS.find(l => l.id === id); }
+
+/* Скорость и время странствия генерала. */
+const JOURNEY_CFG = { msPerUnit: 550, minMs: 15000 };
