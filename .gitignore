@@ -7,3 +7,5 @@ __pycache__/
 nul
 backup-v1/
 assets/art/test/
+node_modules/
+test_results.json
