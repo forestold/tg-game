@@ -1341,6 +1341,7 @@ function renderWorld(host) {
           </defs>
           <rect width="1000" height="700" fill="url(#mapbg)"/>
           <g id="worldG" transform="translate(${worldView.x},${worldView.y}) scale(${worldView.s})">
+            <image class="map-world-art" href="assets/art/screens/map_world.webp" x="0" y="0" width="1000" height="700" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>
             ${territoriesSVG()}
             ${TERRITORIES.map(t => {
               const fc = factionById(t.id);

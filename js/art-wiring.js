@@ -1,5 +1,5 @@
 /* art-wiring.js — подключает генеративный арт (art-manifest.js) к рендеру.
-   Перехватывает 7 функций assets.js: если для слота есть webp в манифесте —
+   Перехватывает 6 функций assets.js: если для слота есть webp в манифесте —
    возвращает <img class="art-img"> с авто-фолбэком на SVG через onerror;
    если слота нет или что-то упало — возвращает исходный SVG без изменений.
    Полностью обратимо: убрать этот файл + <script> из index.html + CSS-блок .art-img.
@@ -48,6 +48,8 @@
   _wrap("portraitSVG",        function (fid, gender) { return "port_" + fid + "_" + (gender || "m"); });
   _wrap("protagonistSVG",     function (fid) { return "ren_" + fid; });
   _wrap("monsterSVG",         function (type) { return "mon_" + type; });
-  _wrap("territoriesSVG",     function () { return "map_world"; });
+  // territoriesSVG НЕ оборачиваем: её вывод вставляется внутрь <svg> (worldG),
+  // а <img> внутри SVG — breakout-тег, парсер ломает всю структуру карты.
+  // Фон карты рендерится в ui.js как нативный SVG-<image>.
   _wrap("generalPortraitSVG", _generalId);
 })();
