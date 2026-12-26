@@ -379,6 +379,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
   background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .38); color: var(--gold);
 }
 .dng-hint { margin: 10px 14px 0; font-size: 11.5px; color: var(--dim); line-height: 1.5; }
+.dng-worldmap-btn { margin: 10px 14px 0; width: calc(100% - 28px); }
 .tabbar button { position: relative; }
 .tab-dot {
   position: absolute; top: 5px; right: 8px; width: 7px; height: 7px; border-radius: 50%;
@@ -1484,3 +1485,59 @@ body::after {
 .sm-log-line.sys { color: var(--gold); font-weight: 700; }
 .sm-log-line.gen { color: #86efac; }
 .sm-log-line.enemy { color: #f87171; }
+
+/* --- Полноценная карта мира (16x14, биомы, туман войны, локации, выход) --- */
+.wm-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--gw, 16), 1fr);
+  gap: 2px;
+  background: #0c0a14;
+  border: 1px solid var(--panel2);
+  border-radius: var(--radius);
+  padding: 6px;
+  margin: 0 auto 12px;
+  max-width: 560px;
+  touch-action: manipulation;
+}
+.wm-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(9px, 2.6vw, 16px);
+  border-radius: 4px;
+  background: #1c2417;
+  user-select: none;
+  position: relative;
+}
+/* Биомы — фон клетки */
+.wm-cell.plains { background: #22301a; }
+.wm-cell.forest { background: #14291a; }
+.wm-cell.mountain { background: #2b2a33; }
+.wm-cell.desert { background: #3a2f1a; }
+.wm-cell.swamp { background: #1e2a22; }
+.wm-cell.snow { background: #26303a; }
+.wm-cell.volcanic { background: #301c1c; }
+.wm-cell.fog { background: #12101c; }
+.wm-cell.fog::after { content: "?"; color: #332d4a; font-size: 10px; }
+.wm-cell.hero { background: #2a4a2a; box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.6); }
+.wm-cell.start { background: #24384a; }
+.wm-cell.exit { background: #4a3a1a; box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.5); }
+.wm-cell.monster { background: #3a1a24; }
+.wm-cell.energy { background: #16323a; }
+.wm-cell.equip { background: #332814; }
+.wm-cell.loc { background: #1e1a3a; box-shadow: inset 0 0 6px rgba(139, 92, 246, 0.4); }
+.wm-cell.loc.cleared { box-shadow: inset 0 0 6px rgba(74, 222, 128, 0.5); filter: saturate(.7); }
+.wm-cell.reachable { cursor: pointer; outline: 2px solid rgba(250, 204, 21, 0.55); outline-offset: -2px; }
+.wm-cell.reachable:active { transform: scale(0.88); }
+.wm-head { background: var(--panel); border: 1px solid var(--panel2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+.wm-title { font-size: 16px; font-weight: 900; color: var(--fc); margin-bottom: 8px; }
+.wm-hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wm-hud-item { font-size: 13px; font-weight: 700; background: var(--panel2); border-radius: var(--radius-sm); padding: 4px 10px; }
+.wm-hud .btn { margin-left: auto; }
+.wm-sub { font-size: 12px; color: var(--dim); margin-top: 8px; line-height: 1.4; }
+.wm-log { display: flex; flex-direction: column; gap: 3px; background: var(--panel); border-radius: var(--radius-sm); padding: 8px 12px; max-height: 140px; overflow-y: auto; }
+.wm-log-line { font-size: 12px; line-height: 1.4; color: var(--dim); }
+.wm-log-line.sys { color: var(--gold); font-weight: 700; }
+.wm-log-line.gen { color: #86efac; }
+.wm-log-line.enemy { color: #f87171; }

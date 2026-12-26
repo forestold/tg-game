@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "dungeonmap.js", "worldmap.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -289,6 +289,256 @@ check("экспедиция стартовала", exp.ok === true);
   check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));
   check("умения: есть атака/защита/лечение", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.some(x=>x.type==='attack') && sk.some(x=>x.type==='defense') && sk.some(x=>x.type==='heal'))`));
   check("зелья: определены hp и mp", run(`POTION_DEFS.some(x=>x.id==='hp') && POTION_DEFS.some(x=>x.id==='mp')`));
+}
+
+// 9. Полноценная карта мира: генерация, ходы, бои с WILD_MONSTERS, локации, выход
+{
+  const STRONG = `{ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+    params:{ atk:100, def:60, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 }, equip:{}, history:[] }`;
+
+  // --- A. Валидация входа и генерация карты ---
+  const A = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 0; s.lastEnergy = Date.now();
+    var out = {};
+    out.noEnergy = startWorldMap(s, 0).ok === false;
+    out.noGen = startWorldMap(s, 99).ok === false;
+    s.energy = 100;
+    out.startOk = startWorldMap(s, 0).ok === true;
+    out.energySpent = 100 - s.energy;
+    out.runs = s.dungeonStats.runs;
+    var m = s.worldMap;
+    out.dims = (m.w === 16 && m.h === 12);
+    out.startCell = m.cells[m.startY][m.startX].type === 'start';
+    out.exitCell = m.cells[m.exitY][m.exitX].type === 'exit';
+    out.heroAtStart = (m.heroX === m.startX && m.heroY === m.startY);
+    var mon = 0, monOk = true, loc = 0, energy = 0, equip = 0;
+    for (var y = 0; y < m.h; y++) for (var x = 0; x < m.w; x++) {
+      var c = m.cells[y][x];
+      if (c.type === 'monster') {
+        mon++;
+        if (!c.content || !c.content.monsterId || !wildMonsterById(c.content.monsterId)) monOk = false;
+      }
+      if (c.type === 'loc') loc++;
+      if (c.type === 'energy') energy++;
+      if (c.type === 'equip') equip++;
+    }
+    out.monsters = mon; out.monsterIdsValid = monOk;
+    out.locs = loc; out.energyCells = energy; out.equipCells = equip;
+    out.fogHero = m.cells[m.heroY][m.heroX].revealed === true;
+    out.fogCornerHidden = m.cells[0][0].revealed === false;
+    out.busy = startWorldMap(s, 0).ok === false;
+    return out;
+  })()`);
+  check("мир-карта: без энергии вход запрещён", A.noEnergy === true);
+  check("мир-карта: без генерала вход запрещён", A.noGen === true);
+  check("мир-карта: старт успешен", A.startOk === true);
+  check("мир-карта: энергия списана (5)", A.energySpent === 5);
+  check("мир-карта: спуск засчитан в статистику", A.runs === 1);
+  check("мир-карта: размер 16x12", A.dims === true);
+  check("мир-карта: старт и выход на местах", A.startCell && A.exitCell);
+  check("мир-карта: герой на старте", A.heroAtStart === true);
+  check("мир-карта: монстры расставлены", A.monsters >= 20);
+  check("мир-карта: у каждого монстра валидный id из WILD_MONSTERS", A.monsterIdsValid === true);
+  check("мир-карта: локации WORLD_LOCS на карте", A.locs >= 5);
+  check("мир-карта: банки энергии и тайники", A.energyCells >= 5 && A.equipCells >= 5);
+  check("мир-карта: туман войны вокруг героя раскрыт", A.fogHero === true && A.fogCornerHidden === true);
+  check("мир-карта: повторный вход запрещён", A.busy === true);
+
+  // --- B. Ходы: валидация дистанции, стоимость шага, раскрытие тумана ---
+  const B = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    out.badDist = worldMove(s, m.heroX + 2, m.heroY).ok === false;
+    // ищем соседнюю пустую клетку
+    var tx = -1, ty = -1;
+    for (var dy = -1; dy <= 1 && tx < 0; dy++) for (var dx = -1; dx <= 1; dx++) {
+      var nx = m.heroX + dx, ny = m.heroY + dy;
+      if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+      var c = wCellAt(m, nx, ny);
+      if (c && c.type === 'empty') { tx = nx; ty = ny; break; }
+    }
+    out.found = tx >= 0;
+    var e0 = s.energy;
+    var res = worldMove(s, tx, ty);
+    out.moved = res.ok === true && res.event === 'move';
+    out.energyCost = e0 - s.energy;
+    out.revealed = wCellAt(m, tx, ty).revealed === true;
+    out.explored = m.explored;
+    return out;
+  })()`);
+  check("мир-карта: ход на расстояние >1 запрещён", B.badDist === true);
+  check("мир-карта: соседний пустой клетки найден", B.found === true);
+  check("мир-карта: ход выполнен", B.moved === true);
+  check("мир-карта: шаг стоит энергию", B.energyCost === 1);
+  check("мир-карта: туман раскрылся после хода", B.revealed === true);
+
+  // --- C. Бой с монстром: встречный бой, победа, зачистка клетки ---
+  const C = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    // телепорт героя к клетке с монстром
+    var mx = -1, my = -1;
+    for (var y = 0; y < m.h && mx < 0; y++) for (var x = 0; x < m.w; x++) {
+      var c = m.cells[y][x];
+      if (c.type === 'monster' && !(c.content && c.content.guardian)) { mx = x; my = y; break; }
+    }
+    out.found = mx >= 0;
+    var px = mx, py = my + 1; // герой встаёт под монстром
+    m.heroX = px; m.heroY = py;
+    var res = worldMove(s, mx, my);
+    out.combatStarted = res.ok && res.event === 'combat' && !!m.combat;
+    out.enemyWild = !!(m.combat && m.combat.enemy && m.combat.enemy.wild && m.combat.enemy.hp > 0);
+    var total0 = m.monstersLeft;
+    var guard = 0;
+    while (m.combat && guard < 200) { worldCombatAction(s, 'attack'); guard++; }
+    out.won = !m.combat && m.cells[my][mx].type === 'empty';
+    out.kills = m.kills;
+    out.leftDropped = total0 - m.monstersLeft;
+    return out;
+  })()`);
+  check("мир-карта: монстр найден", C.found === true);
+  check("мир-карта: вход в клетку монстра = бой", C.combatStarted === true);
+  check("мир-карта: враг из WILD_MONSTERS", C.enemyWild === true);
+  check("мир-карта: победа в бою", C.won === true);
+  check("мир-карта: убийство засчитано", C.kills === 1 && C.leftDropped === 1);
+
+  // --- D. Бой с боевой локацией: зачистка + награда локации ---
+  const D = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    s.res.gold = 0;
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    var lx = -1, ly = -1;
+    for (var y = 0; y < m.h && lx < 0; y++) for (var x = 0; x < m.w; x++) {
+      var c = m.cells[y][x];
+      if (c.type === 'loc' && c.locId) {
+        var loc = worldLocById(c.locId);
+        if (loc && loc.kind === 'combat') { lx = x; ly = y; break; }
+      }
+    }
+    out.found = lx >= 0;
+    m.heroX = lx; m.heroY = ly + 1;
+    var res = worldMove(s, lx, ly);
+    out.combatStarted = res.ok && res.event === 'combat' && !!m.combat;
+    out.locId = m.combat ? m.combat.locId : null;
+    var guard = 0;
+    while (m.combat && guard < 200) { worldCombatAction(s, 'attack'); guard++; }
+    out.won = !m.combat && m.cells[ly][lx].type === 'empty';
+    out.locsCleared = m.locsCleared;
+    out.goldGain = s.res.gold;
+    return out;
+  })()`);
+  check("мир-карта: боевая локация найдена", D.found === true);
+  check("мир-карта: вход в локацию = бой", D.combatStarted === true);
+  check("мир-карта: бой привязан к локации", !!D.locId);
+  check("мир-карта: локация зачищена после победы", D.won === true && D.locsCleared === 1);
+  check("мир-карта: награда локации выдана (золото)", D.goldGain > 0);
+
+  // --- E. Выход найден: награды и закрытие карты ---
+  const E = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    var gold0 = s.res.gold, xp0 = s.generals[0].xp;
+    m.heroX = m.exitX - 1 >= 0 ? m.exitX - 1 : m.exitX;
+    m.heroY = m.exitX - 1 >= 0 ? m.exitY : m.exitY + 1;
+    var res = worldMove(s, m.exitX, m.exitY);
+    out.win = res.ok && res.result === 'win' && m.over === true && m.result === 'win';
+    out.goldGain = s.res.gold - gold0;
+    out.xpGain = s.generals[0].xp - xp0;
+    out.wins = s.dungeonStats.wins;
+    out.rewards = !!m.rewards;
+    worldClose(s);
+    out.closed = s.worldMap === null;
+    out.alive = s.generals[0].alive;
+    return out;
+  })()`);
+  check("мир-карта: выход приносит победу", E.win === true);
+  check("мир-карта: золото за выход начислено", E.goldGain > 0);
+  check("мир-карта: опыт за выход начислен", E.xpGain > 0);
+  check("мир-карта: победа в статистике", E.wins === 1);
+  check("мир-карта: награды сформированы", E.rewards === true);
+  check("мир-карта: worldClose убирает карту", E.closed === true && E.alive === true);
+
+  // --- F. Поражение: генерал падает ---
+  const F = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    var mx = -1, my = -1;
+    for (var y = 0; y < m.h && mx < 0; y++) for (var x = 0; x < m.w; x++) {
+      var c = m.cells[y][x];
+      if (c.type === 'monster' && !(c.content && c.content.guardian)) { mx = x; my = y; break; }
+    }
+    m.heroX = mx; m.heroY = my + 1;
+    worldMove(s, mx, my);
+    out.combat = !!m.combat;
+    // подставляем безнадёжный бой
+    m.combat.gen.hp = 1;
+    m.combat.enemy.hp = 5000; m.combat.enemy.atk = 9999;
+    var res = worldCombatAction(s, 'attack');
+    out.lose = res.event === 'combatLose' && m.over === true && m.result === 'lose';
+    worldClose(s);
+    out.dead = s.generals[0].alive === false;
+    out.closed = s.worldMap === null;
+    return out;
+  })()`);
+  check("мир-карта: бой начался", F.combat === true);
+  check("мир-карта: поражение при гибели героя", F.lose === true);
+  check("мир-карта: генерал считается павшим после поражения", F.dead === true && F.closed === true);
+
+  // --- G. Отступление и умения в бою ---
+  const G = run(`(function(){
+    var s = newState('Мир','kageri');
+    s.generals.push(${STRONG});
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    s.potions = { hp: 2, mp: 1 };
+    startWorldMap(s, 0);
+    var m = s.worldMap, out = {};
+    var mx = -1, my = -1;
+    for (var y = 0; y < m.h && mx < 0; y++) for (var x = 0; x < m.w; x++) {
+      var c = m.cells[y][x];
+      if (c.type === 'monster' && !(c.content && c.content.guardian)) { mx = x; my = y; break; }
+    }
+    var px = mx, py = my + 1;
+    m.heroX = px; m.heroY = py;
+    worldMove(s, mx, my);
+    out.combat = !!m.combat;
+    // усиливаем врага, чтобы бой не закончился с одного удара
+    if (m.combat) { m.combat.enemy.hp = 5000; m.combat.enemy.maxHp = 5000; m.combat.enemy.atk = 1; }
+    // умение трат ману
+    var mp0 = m.combat.gen.mp;
+    var sk = (DUNGEON_SKILLS['kageri'] || [])[0];
+    var r1 = worldCombatAction(s, 'skill', { skillId: sk.id });
+    out.skillOk = r1.ok === true && m.combat.gen.mp < mp0;
+    // зелье лечит
+    m.combat.gen.hp = 5;
+    var hp0 = m.combat.gen.hp;
+    var r2 = worldCombatAction(s, 'potion', { potionId: 'hp' });
+    out.potionOk = r2.ok === true && m.combat.gen.hp > hp0 && s.potions.hp === 1;
+    // отступ: герой возвращается на предыдущую клетку
+    var r3 = worldCombatAction(s, 'flee');
+    out.fleeOk = r3.ok === true && !m.combat && m.heroX === px && m.heroY === py;
+    return out;
+  })()`);
+  check("мир-карта: бой начался для тестов умений", G.combat === true);
+  check("мир-карта: умение трат ману в бою", G.skillOk === true);
+  check("мир-карта: зелье лечит и тратится", G.potionOk === true);
+  check("мир-карта: отступ возвращает героя", G.fleeOk === true);
 }
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
