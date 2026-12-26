@@ -196,11 +196,14 @@ function newState(nickname, factionId) {
     potions: { hp: 0, mp: 0 },
     equipBag: [],
     dungeon: null,
+    dungeonMap: null,         // пространственная карта (Heroes-стиль): активное исследование
     dungeonStats: { runs: 0, wins: 0 },
     // великий мир: странствия генералов по диким землям
     journey: null,            // { generalId, toId, fromX, fromY, toX, toY, start, end }
     discovered: [],           // исследованные дикие земли (id локаций)
     cleared: {},              // посещённые локации: { locId: timestamp }
+    heroPos: null,            // позиция героя на мир-карте {x,y} (движение за энергию)
+    heroAt: null,             // id локации, где сейчас находится герой
     buffs: { expedition: null }, // благословение святилища: { atkPct, defPct, until }
     lastTick: Date.now(),
     created: Date.now(),
@@ -243,6 +246,7 @@ function load() {
     s.potions = s.potions || { hp: 0, mp: 0 };
     s.equipBag = s.equipBag || [];
     s.dungeon = s.dungeon || null;
+    s.dungeonMap = s.dungeonMap || null;
     s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
     // великий мир: странствия генералов
     s.journey = s.journey || null;

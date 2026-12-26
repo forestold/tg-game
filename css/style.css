@@ -1438,3 +1438,49 @@ body::after {
 .dr-msg.fail { color: #fca5a5; }
 .dr-msg.flee { color: var(--dim); }
 .dr-actions .btn { min-width: 160px; }
+
+/* --- Пространственная карта (Heroes-стиль) --- */
+.sm-head { background: var(--panel); border: 1px solid var(--panel2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+.sm-title { font-size: 16px; font-weight: 900; color: var(--fc); margin-bottom: 8px; }
+.sm-hud { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sm-hud-item { font-size: 13px; font-weight: 700; background: var(--panel2); border-radius: var(--radius-sm); padding: 4px 10px; }
+.sm-hud .btn { margin-left: auto; }
+.sm-sub { font-size: 12px; color: var(--dim); margin-top: 8px; line-height: 1.4; }
+.sm-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--gw, 7), 1fr);
+  gap: 4px;
+  background: var(--panel2);
+  border: 1px solid var(--panel2);
+  border-radius: var(--radius);
+  padding: 8px;
+  margin: 0 auto 12px;
+  max-width: 460px;
+}
+.sm-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(14px, 5vw, 22px);
+  border-radius: var(--radius-sm);
+  background: #2a2438;
+  user-select: none;
+}
+.sm-cell.fog { background: #14111f; }
+.sm-cell.fog::after { content: "?"; color: #3a3350; font-size: 13px; }
+.sm-cell.wall { background: #1a1626; }
+.sm-cell.floor { background: #2a2438; }
+.sm-cell.start { background: #24384a; }
+.sm-cell.exit { background: #4a3a1a; box-shadow: inset 0 0 8px rgba(250, 204, 21, 0.45); }
+.sm-cell.monster { background: #3a1a24; }
+.sm-cell.energy { background: #1a3a3a; }
+.sm-cell.equip { background: #3a2a1a; }
+.sm-cell.hero { background: #2a4a2a; box-shadow: inset 0 0 10px rgba(74, 222, 128, 0.55); }
+.sm-cell.reachable { cursor: pointer; outline: 2px solid rgba(250, 204, 21, 0.55); outline-offset: -2px; }
+.sm-cell.reachable:active { transform: scale(0.9); }
+.sm-log { display: flex; flex-direction: column; gap: 3px; background: var(--panel); border-radius: var(--radius-sm); padding: 8px 12px; max-height: 140px; overflow-y: auto; }
+.sm-log-line { font-size: 12px; line-height: 1.4; color: var(--dim); }
+.sm-log-line.sys { color: var(--gold); font-weight: 700; }
+.sm-log-line.gen { color: #86efac; }
+.sm-log-line.enemy { color: #f87171; }

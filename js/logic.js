@@ -1271,3 +1271,71 @@ function resolveJourney(s, now) {
   addGeneralXp(s, 3);
   return { text: `🐎 ${gname} завершил странствие у «${target.name}».` };
 }
+
+/* ================= ДВИЖЕНИЕ ГЕРОЯ ПО КАРТЕ ЗА ЭНЕРГИЮ ================= */
+/* Прямое перемещение героя по мир-карте (как в HoMM3, но без тайлов): тап по
+   локации → герой приходит туда, тратя энергию по дистанции. По прибытии —
+   событие локации: бой со стражами (боевые дикие земли), эффект святилища/
+   оазиса или разведка земель. Герой не может двигаться, пока в подземелье или
+   в странствии. */
+
+const HERO_MOVE_DIV = 220; // сколько дистанции карты стоит 1 энергия
+
+function heroCurrentPos(s) {
+  if (s.heroPos && typeof s.heroPos.x === "number") return s.heroPos;
+  const cap = objById(s, "cap_" + s.faction);
+  return { x: cap ? cap.x : 500, y: cap ? cap.y : 350 };
+}
+
+function moveEnergyCost(from, to) {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  return Math.max(1, Math.round(dist / HERO_MOVE_DIV));
+}
+
+function canMoveHero(s, targetId) {
+  const target = objById(s, targetId);
+  if (!target) return { ok: false, why: "Локация не найдена" };
+  if (s.dungeon && !s.dungeon.over) return { ok: false, why: "Герой в подземелье" };
+  if (s.journey) return { ok: false, why: "Герой в странствии" };
+  const from = heroCurrentPos(s);
+  const dist = Math.hypot(from.x - target.x, from.y - target.y);
+  if (dist < 1) return { ok: false, why: "Герой уже здесь" };
+  const cost = moveEnergyCost(from, target);
+  if ((s.energy || 0) < cost) return { ok: false, why: `Нужно ⚡${cost} энергии`, cost };
+  return { ok: true, cost, target, dist };
+}
+
+function moveHero(s, targetId) {
+  const c = canMoveHero(s, targetId);
+  if (!c.ok) return c;
+  s.energy -= c.cost;
+  s.lastEnergy = Date.now();
+  s.heroPos = { x: c.target.x, y: c.target.y };
+  s.heroAt = c.target.id;
+  s.discovered = s.discovered || [];
+  if (!s.discovered.includes(c.target.id)) s.discovered.push(c.target.id);
+  const t = c.target;
+  const loc = (typeof worldLocById === "function") ? worldLocById(t.id) : null;
+
+  // Боевая дикая земля → бой со стражами (кулдаун зачистки, как у странствия)
+  if (loc && loc.kind === "combat") {
+    const last = (s.cleared || {})[loc.id] || 0;
+    if (last && Date.now() - last < WILD_COOLDOWN) {
+      return { ok: true, cost: c.cost, target: t, text: `🕊️ Герой у «${loc.name}», но стражи ещё не разошлись.` };
+    }
+    const r = startDungeon(s, loc.id, s.activeGeneral);
+    if (!r.ok) return { ok: true, cost: c.cost, target: t, text: `${loc.icon} Герой у «${loc.name}», но ${r.why}.` };
+    if (s.dungeon) s.dungeon.fromMove = true;
+    return { ok: true, cost: c.cost, target: t, combat: true, text: `${loc.icon} Герой входит в «${loc.name}»! Стражи преграждают путь...` };
+  }
+
+  // Полезная локация → эффект (ресурсы/золото/энергия/благословение/разкрытие)
+  if (loc) return { ok: true, cost: c.cost, target: t, text: applyLocEffect(s, loc) };
+
+  // Прочие объекты → разведка / доклад из столицы
+  addGeneralXp(s, 6);
+  const text = (t.type === "capital" && t.faction === s.faction)
+    ? `👑 Герой доложил из столицы и отдыхает.`
+    : `🔭 Герой осмотрел «${t.name}» — земли открываются.`;
+  return { ok: true, cost: c.cost, target: t, text };
+}

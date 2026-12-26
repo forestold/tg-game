@@ -23,6 +23,7 @@ let showResDetail = false;
 let trainModal = null;   // { uid, n }
 let dungeonPick = null;  // id подземелья, ждущего выбора генерала
 let journeyPick = null;  // id локации дикой земли, ждущей выбора генерала
+let spatialPick = null;  // id подземелья, ждущего выбора генерала для пространственной карты
 
 /* ---------- Утилиты ---------- */
 
@@ -81,7 +82,7 @@ function progressHTML(item, now) {
 
 function closeModal() {
   formation = null; selBuilding = null; selGeneral = null;
-  showResDetail = false; trainModal = null; dungeonPick = null; journeyPick = null;
+  showResDetail = false; trainModal = null; dungeonPick = null; journeyPick = null; spatialPick = null;
   render();
 }
 
@@ -279,6 +280,7 @@ function renderBestiary(host) {
 /* ---------- Подземелья генералов ---------- */
 
 function renderDungeons(host) {
+  if (S.dungeonMap) { renderSpatialMap(host); return; }
   if (S.dungeon) { renderCombat(host); return; }
   const dgStats = S.dungeonStats || { runs: 0, wins: 0 };
   const f = factionOf(S);
@@ -323,6 +325,7 @@ function renderDungeons(host) {
           <div class="dng-card-foot">
             <span class="dng-req ${canEnter ? "ok" : "no"}">Генерал ур. ${dg.reqLvl}+</span>
             <span class="dng-cost ${hasEnergy ? "" : "no"}">⚡${dg.energy}</span>
+            <button class="btn ghost sm" data-sdungeon="${dg.id}" title="Пространственная карта в стиле Heroes">🗺️</button>
             <button class="btn primary sm" data-dungeon="${dg.id}" ${canEnter && hasEnergy ? "" : "disabled"}>Войти</button>
           </div>
         </div>`;
@@ -343,6 +346,7 @@ function renderDungeons(host) {
     </div>`;
 
   host.querySelectorAll("[data-dungeon]").forEach(b => b.onclick = () => { dungeonPick = b.dataset.dungeon; render(); });
+  host.querySelectorAll("[data-sdungeon]").forEach(b => b.onclick = () => { spatialPick = b.dataset.sdungeon; render(); });
   host.querySelectorAll("[data-buypotion]").forEach(b => b.onclick = () => {
     const res = buyPotion(S, b.dataset.buypotion);
     if (res.ok) { toast("Зелье куплено"); render(); } else toast(res.why);
@@ -546,6 +550,215 @@ function renderDungeonResult(host) {
   host.querySelector("[data-dnclose]").onclick = () => { dungeonClose(S); screen = "dungeons"; render(); };
 }
 
+/* ---------- Пространственная карта (Heroes-стиль) ---------- */
+
+// Модалка выбора генерала для входа на пространственную карту.
+function spatialPickerModal() {
+  const dg = dungeonById(spatialPick);
+  if (!dg) return modalWrap(`<p class="empty">Подземелье не найдено</p>`);
+  const alive = S.generals.map((g, gi) => ({ g, gi })).filter(x => x.g.alive);
+  const inner = `
+    <div class="dgp-head" style="--fc:${factionOf(S).color}">
+      <button class="bm-close" data-close="1">✕</button>
+      <div class="dgp-title">🗺️ ${dg.name} · Карта</div>
+      <div class="dgp-sub">Пространственная карта · вход ⚡${MAP_ENTRY_COST}, шаг ⚡${MAP_STEP_COST} · нужен ур. ${dg.reqLvl}</div>
+    </div>
+    <div class="dgp-list">
+      ${alive.length ? alive.map(({ g, gi }) => {
+        const ok = g.lvl >= dg.reqLvl;
+        return `
+        <div class="dgp-card ${ok ? "" : "locked"}">
+          <div class="dgp-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
+          <div class="dgp-info">
+            <b>${g.name}</b>
+            <span>${g.title}</span>
+            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
+          </div>
+          <button class="btn primary sm" data-sgostart="${gi}" ${ok ? "" : "disabled"}>На карту</button>
+        </div>`;
+      }).join("") : `<p class="empty">Нет живых генералов.</p>`}
+    </div>`;
+  const w = modalWrap(inner, "dgp-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-sgostart]").forEach(b => b.onclick = () => {
+      const gi = +b.dataset.sgostart;
+      const res = startSpatialDungeon(S, spatialPick, gi);
+      if (res.ok) { toast("🗺️ Карта создана! Вперёд к выходу."); spatialPick = null; closeModal(); }
+      else toast(res.why);
+    });
+  }, 0);
+  return w;
+}
+
+// Одна клетка карты.
+function spatialCellHtml(map, x, y) {
+  const c = mapCellAt(map, x, y);
+  if (!c) return "";
+  if (!c.revealed) return `<div class="sm-cell fog" data-smcell="1" data-smx="${x}" data-smy="${y}"></div>`;
+  const isHero = (x === map.heroX && y === map.heroY);
+  let cls = "sm-cell", icon = "";
+  if (isHero) { icon = "🧝"; cls += " hero"; }
+  else if (c.type === "wall") { icon = "🪨"; cls += " wall"; }
+  else if (c.type === "start") { icon = "🚩"; cls += " start"; }
+  else if (c.type === "exit") { icon = "🚪"; cls += " exit"; }
+  else if (c.type === "monster") { icon = (c.content && c.content.guardian) ? "👿" : "👹"; cls += " monster"; }
+  else if (c.type === "energy") { icon = "⚡"; cls += " energy"; }
+  else if (c.type === "equip") { icon = "🎁"; cls += " equip"; }
+  else { cls += " floor"; }
+  const adj = Math.abs(x - map.heroX) + Math.abs(y - map.heroY) === 1;
+  if (adj && c.type !== "wall" && !isHero) cls += " reachable";
+  return `<div class="${cls}" data-smcell="1" data-smx="${x}" data-smy="${y}">${icon}</div>`;
+}
+
+// Экран пространственной карты: сетка + HUD + лог.
+function renderSpatialMap(host) {
+  const map = S.dungeonMap;
+  if (map.over) { renderSpatialResult(host); return; }
+  if (map.combat) { renderSpatialCombat(host); return; }
+  const dg = dungeonById(map.dungeonId);
+  const f = factionOf(S);
+  const sum = mapSummary(S, map);
+
+  let cells = "";
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) cells += spatialCellHtml(map, x, y);
+
+  host.innerHTML = `
+    <div class="sm-head" style="--fc:${f.color}">
+      <div class="sm-title">${dg.icon} ${dg.name} · 🗺️ Карта</div>
+      <div class="sm-hud">
+        <span class="sm-hud-item" title="Энергия">⚡ ${sum.energy}</span>
+        <span class="sm-hud-item" title="HP генерала">❤️ ${sum.hp}/${sum.maxHp}</span>
+        <span class="sm-hud-item" title="Осталось встреч">👹 ${sum.monstersLeft}/${map.monstersTotal}</span>
+        <button class="btn ghost sm" data-smexit="1">🏳️ Выйти</button>
+      </div>
+      <div class="sm-sub">Найди выход 🚪. Шаг стоит ⚡${MAP_STEP_COST}. Собирай ⚡-банки (энергия+HP) и 🎁-тайники (лут, навыки, зелья).</div>
+    </div>
+    <div class="sm-grid" style="--gw:${map.w}">${cells}</div>
+    <div class="sm-log">${(map.log || []).slice(-6).map(l => `<div class="sm-log-line ${l.who}">${l.text}</div>`).join("")}</div>`;
+
+  host.querySelectorAll("[data-smcell]").forEach(el => {
+    el.onclick = () => {
+      const x = +el.dataset.smx, y = +el.dataset.smy;
+      const res = mapMove(S, x, y);
+      if (!res.ok) { toast(res.why); return; }
+      if (res.event === "energy") toast(`⚡ Банк энергии: +${res.amount}`);
+      else if (res.event === "equip") toast(res.loot.text);
+      else if (res.event === "combat") toast(`⚔️ Встреча: ${res.enemy.name}!`);
+      render();
+    };
+  });
+  const exitBtn = host.querySelector("[data-smexit]");
+  if (exitBtn) exitBtn.onclick = () => confirmBox("Выйти с карты? Прогресс исследования будет потерян.", () => { spatialClose(S); render(); });
+}
+
+// Бой-встреча на карте (использует map.combat).
+function renderSpatialCombat(host) {
+  const map = S.dungeonMap;
+  const combat = map.combat;
+  const dg = dungeonById(map.dungeonId);
+  const g = S.generals[map.gi];
+  const f = factionOf(S);
+  const stats = combat.gen, enemy = combat.enemy;
+  const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
+  const potions = S.potions || { hp: 0, mp: 0 };
+  const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
+  const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
+  const ehpPct = Math.max(0, Math.round(enemy.hp / enemy.maxHp * 100));
+
+  host.innerHTML = `
+    <div class="cb-top" style="--fc:${f.color}">
+      <button class="cb-flee" data-smflee="1">🏃 Отступить</button>
+      <div class="cb-room">${dg.icon} ${dg.name} · Встреча на карте</div>
+    </div>
+    <div class="cb-arena">
+      <div class="cb-side cb-gen">
+        <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
+        <div class="cb-name">${g.name} · ур.${g.lvl}</div>
+        <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
+        <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
+      </div>
+      <div class="cb-vs">⚔️</div>
+      <div class="cb-side cb-enemy ${enemy.boss ? "boss" : ""}">
+        <div class="cb-portrait big">${enemy.icon}</div>
+        <div class="cb-name">${enemy.name}${enemy.boss ? " 👑" : ""}</div>
+        <div class="cb-bar"><div class="cb-ehp" style="width:${ehpPct}%"></div><span>❤️ ${enemy.hp}/${enemy.maxHp}</span></div>
+        <div class="cb-estats">⚔️ ${enemy.atk} · 🛡️ ${enemy.def}</div>
+      </div>
+    </div>
+    <div class="cb-actions">
+      <button class="btn primary" data-smca="attack">⚔️ Атака</button>
+      <button class="btn ghost" data-smca="defend">🛡️ Защита <small>+10🔷</small></button>
+      <button class="btn ghost" data-smpot="hp" ${(potions.hp || 0) > 0 ? "" : "disabled"}>🧪 HP ×${potions.hp || 0}</button>
+      <button class="btn ghost" data-smpot="mp" ${(potions.mp || 0) > 0 ? "" : "disabled"}>🔷 MP ×${potions.mp || 0}</button>
+    </div>
+    <div class="cb-skills">
+      ${skills.map(sk => `
+        <button class="cb-skill t-${sk.type}" data-smskill="${sk.id}" ${stats.mp >= sk.mp ? "" : "disabled"} title="${sk.desc}">
+          <span class="csk-icon">${sk.icon}</span>
+          <span class="csk-name">${sk.name}</span>
+          <span class="csk-mp">🔷${sk.mp}</span>
+        </button>`).join("")}
+    </div>
+    <div class="cb-log">
+      ${(combat.log || []).slice(-9).map(l => `<div class="cb-log-line ${l.who}">${l.text}</div>`).join("")}
+    </div>`;
+
+  host.querySelector("[data-smflee]").onclick = () => { mapCombatAction(S, "flee"); render(); };
+  host.querySelectorAll("[data-smca]").forEach(b => b.onclick = () => {
+    const res = mapCombatAction(S, b.dataset.smca);
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-smskill]").forEach(b => b.onclick = () => {
+    const res = mapCombatAction(S, "skill", { skillId: b.dataset.smskill });
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-smpot]").forEach(b => b.onclick = () => {
+    const res = mapCombatAction(S, "potion", { potionId: b.dataset.smpot });
+    if (!res.ok) toast(res.why); else render();
+  });
+}
+
+// Итог пространственной карты (выход найден / генерал пал).
+function renderSpatialResult(host) {
+  const map = S.dungeonMap;
+  const dg = dungeonById(map.dungeonId);
+  const g = S.generals[map.gi];
+  const f = factionOf(S);
+  const win = map.result === "win";
+  const r = map.rewards;
+
+  let rewardHtml = "";
+  if (win && r) {
+    const art = r.artifact ? ARTIFACTS.find(x => x.id === r.artifact) : null;
+    const eq = r.equip ? EQUIP_ITEMS.find(x => x.id === r.equip) : null;
+    rewardHtml = `
+      <div class="dr-rewards">
+        <div class="dr-row">💰 Золото: <b>+${r.gold}</b></div>
+        ${Object.entries(r.res).map(([k, v]) => `<div class="dr-row">${RES_ICON[k] || ""} ${RES_NAME[k] || k}: <b>+${v}</b></div>`).join("")}
+        <div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>
+        ${Object.entries(r.potions).map(([k, v]) => `<div class="dr-row">${k === "hp" ? "🧪" : "🔷"} Зелья: <b>+${v}</b></div>`).join("")}
+        ${art ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[art.rarity]}">🏺 Артефакт: <b>${art.name}</b></div>` : ""}
+        ${eq ? `<div class="dr-row dr-equip">⚔️ Снаряжение: <b>${eq.icon} ${eq.name}</b> — в сумке</div>` : ""}
+      </div>`;
+  } else if (map.result === "lose") {
+    rewardHtml = `<div class="dr-msg fail">💀 ${g.name} пал на карте. Награды потеряны. Воскресить можно в Зале генералов за золото.</div>`;
+  }
+
+  host.innerHTML = `
+    <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
+      <div class="dr-art">${win ? "🏆" : "💀"}</div>
+      <div class="dr-title">${win ? "Выход найден!" : "Поражение"}</div>
+      <div class="dr-sub">${dg.icon} ${dg.name} · Карта</div>
+      ${rewardHtml}
+      <div class="dr-actions">
+        <button class="btn primary" data-smclose="1">Завершить</button>
+      </div>
+    </div>`;
+
+  host.querySelector("[data-smclose]").onclick = () => { spatialClose(S); render(); };
+}
+
 /* ---------- Модалки ---------- */
 
 function renderModals() {
@@ -559,6 +772,7 @@ function renderModals() {
   else if (trainModal) root.appendChild(trainModalEl());
   else if (dungeonPick) root.appendChild(dungeonPickerModal());
   else if (journeyPick) root.appendChild(journeyPickerModal());
+  else if (spatialPick) root.appendChild(spatialPickerModal());
 
   // клик по фону — закрыть
   $$("#modal-root .modal-wrap").forEach(w => {
