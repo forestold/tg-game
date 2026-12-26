@@ -6,7 +6,7 @@
 //  - comments are stripped before extraction, so words inside comments aren't read as code
 const fs = require('fs');
 const read = f => fs.readFileSync(__dirname + '/../' + f, 'utf8');
-const files = ['js/data.js', 'js/logic.js', 'js/state.js', 'js/assets.js'];
+const files = ['js/data.js', 'js/hero.js', 'js/logic.js', 'js/state.js', 'js/assets.js'];
 
 // Remove /* */ block comments and // line comments (but keep https:// intact).
 const stripComments = s => s

@@ -51,7 +51,7 @@ function totalArmy(s) {
 /* ---- Множители: здания + технологии + раса + артефакты + генерал + бафф ---- */
 
 function effectMult(s) {
-  const m = { atk: 0, def: 0, prod: 0, loot: 0, research: 0, trainSpeed: 0, losses: 0, speed: 0, protect: 0, gold: 0, genXp: 0, buildSpeed: 0, popCap: 0 };
+  const m = { atk: 0, def: 0, prod: 0, loot: 0, research: 0, trainSpeed: 0, losses: 0, speed: 0, protect: 0, gold: 0, genXp: 0, buildSpeed: 0, popCap: 0, luck: 0, morale: 0, energyRegen: 0, skillPower: 0 };
   const add = (obj) => {
     if (!obj) return;
     for (const [k, v] of Object.entries(obj)) if (k in m) m[k] += v;
@@ -80,6 +80,8 @@ function effectMult(s) {
     m.def += g.params.cmdDef * 0.005;
     m.losses -= Math.min(0.3, g.params.medicine * 0.01);
     m.loot += g.params.war * 0.005;
+    // экипированные артефакты + навыки героя (слой HoMM3)
+    if (typeof heroTotalBonus === "function") add(heroTotalBonus(g));
   }
   // расовая способность (активный бафф)
   if (s.buff && s.buff.until > Date.now()) add(s.buff.effect);
@@ -161,12 +163,20 @@ function applyProduction(s, hours) {
 const ENERGY_MAX = 100;
 const ENERGY_REGEN_MS = 90000; // +1 каждые 90 секунд
 
+function energyRegenSpeed(s) {
+  if (typeof heroSkillBonus !== "function") return 1;
+  const g = activeGeneral(s);
+  if (!g) return 1;
+  return 1 + Math.max(0, heroSkillBonus(g).energyRegen || 0);
+}
+
 function energyTick(s, now = Date.now()) {
   if (s.lastEnergy == null) s.lastEnergy = now;
-  const ticks = Math.floor((now - s.lastEnergy) / ENERGY_REGEN_MS);
+  const interval = ENERGY_REGEN_MS / energyRegenSpeed(s);
+  const ticks = Math.floor((now - s.lastEnergy) / interval);
   if (ticks > 0) {
     s.energy = Math.min(ENERGY_MAX, (s.energy || 0) + ticks);
-    s.lastEnergy += ticks * ENERGY_REGEN_MS;
+    s.lastEnergy += ticks * interval;
   }
 }
 

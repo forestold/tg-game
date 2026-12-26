@@ -1775,11 +1775,43 @@ function generalModal(gi) {
         </div>`;
       }).join("") : `<p class="empty">Пусто. Снаряжение выпадает в подземельях.</p>`}
 
-      <div class="gm-section">Артефакты (${artifacts.length})</div>
-      ${artifacts.length ? artifacts.map(([aid, n]) => {
+      <div class="gm-section">Артефакты героя (${artifacts.length})</div>
+      <div class="gm-artdoll">
+        ${ARTIFACT_SLOTS.map(sl => {
+          const eqId = (g.artSlots || {})[sl.id];
+          const a = eqId ? ARTIFACTS.find(x => x.id === eqId) : null;
+          return `<div class="gm-aslot ${a ? "filled r-" + a.rarity : ""}">
+            <div class="gm-aslot-ic">${a ? a.icon : sl.icon}</div>
+            <div class="gm-aslot-nm">${sl.name}</div>
+            ${a ? `<div class="gm-aslot-art" style="color:${RARITY_COLOR[a.rarity]}">${a.name}</div>
+              <button class="btn ghost sm" data-unequipart="${gi}" data-slot="${sl.id}">Снять</button>`
+              : `<div class="gm-aslot-empty">пусто</div>`}
+          </div>`;
+        }).join("")}
+      </div>
+      ${artifacts.length ? `<div class="gm-artlist">${artifacts.map(([aid, n]) => {
         const a = ARTIFACTS.find(x => x.id === aid);
-        return `<div class="gm-artifact"><b style="color:${RARITY_COLOR[a.rarity]}">${a.name}</b> ×${n} <span style="color:${RARITY_COLOR[a.rarity]}">· ${RARITY_NAME[a.rarity]}</span> — ${a.desc}</div>`;
-      }).join("") : `<p class="empty">Артефакты добываются в экспедициях, руинах и на охоте.</p>`}
+        const isEquipped = equippedArtifactIds(g).includes(aid);
+        return `<div class="gm-artifact">
+          <b style="color:${RARITY_COLOR[a.rarity]}">${a.icon} ${a.name}</b> ×${n} <span style="color:${RARITY_COLOR[a.rarity]}">· ${RARITY_NAME[a.rarity]}</span> — ${a.desc}
+          ${g.alive && !isEquipped ? `<button class="btn ghost sm" data-equipart="${gi}" data-art="${aid}">Надеть</button>` : ""}
+        </div>`;
+      }).join("")}</div>` : `<p class="empty">Артефакты добываются в экспедициях, руинах и на охоте.</p>`}
+
+      <div class="gm-section">Навыки (${Object.keys(g.skills || {}).length}/${SKILL_MAX_COUNT}) · свободно очков: <b>${unspentSkillPoints(g)}</b></div>
+      <div class="gm-skilltree">
+        ${SKILLS.map(sk => {
+          const lvl = skillLevel(g, sk.id);
+          const eff = lvl > 0 ? sk.effects[lvl - 1] : null;
+          const canLearn = canLearnSkill(S, gi, sk.id).ok;
+          return `<div class="gm-skill ${lvl ? "learned" : ""}">
+            <div class="gm-skill-head">${sk.icon} <b>${sk.name}</b> <span class="gm-skill-lvl">${lvl}/${sk.maxLevel}</span></div>
+            <div class="gm-skill-desc">${sk.desc}</div>
+            ${eff ? `<div class="gm-skill-eff">${formatHeroEffect(eff)}</div>` : ""}
+            ${g.alive && canLearn ? `<button class="btn ghost sm" data-learn="${gi}" data-skill="${sk.id}">Изучить${lvl ? " (+1 ур.)" : ""} · 1 очко</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
 
       <div class="gm-section">История развития</div>
       ${(g.history || []).slice(-6).reverse().map(h => `
@@ -1804,6 +1836,18 @@ function generalModal(gi) {
     w.querySelectorAll("[data-equipbag]").forEach(b => b.onclick = () => {
       const res = equipFromBag(S, +b.dataset.equipbag, b.dataset.item);
       if (res.ok) { toast(`Экипировано: ${res.item.name}`); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-unequipart]").forEach(b => b.onclick = () => {
+      const res = unequipArtifact(S, +b.dataset.unequipart, b.dataset.slot);
+      if (res.ok) { toast("Артефакт снят"); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-equipart]").forEach(b => b.onclick = () => {
+      const res = equipArtifact(S, +b.dataset.equipart, null, b.dataset.art);
+      if (res.ok) { toast("Артефакт надет"); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-learn]").forEach(b => b.onclick = () => {
+      const res = learnSkill(S, +b.dataset.learn, b.dataset.skill);
+      if (res.ok) { toast("Навык изучен"); render(); } else toast(res.why);
     });
     w.querySelectorAll("[data-revive]").forEach(b => b.onclick = () => {
       const res = reviveGeneral(S, +b.dataset.revive);
