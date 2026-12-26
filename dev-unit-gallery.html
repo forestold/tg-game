@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Галерея юнитов — проверка различимости</title>
+<script src="js/data.js"></script>
+<script src="js/assets.js"></script>
+<style>
+  body { background:#0b0f1a; color:#e5e7eb; font-family:system-ui,sans-serif; margin:0; padding:20px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  .hint { color:#9ca3af; font-size:13px; margin-bottom:18px; }
+  .faction-block { margin-bottom:26px; }
+  .faction-title { font-size:16px; font-weight:700; margin:0 0 10px; padding:6px 10px; border-radius:8px; display:inline-block; }
+  .grid { display:grid; grid-template-columns:repeat(8,1fr); gap:10px; }
+  .cell { background:#111827; border:1px solid #1f2937; border-radius:10px; padding:8px; text-align:center; }
+  .cell svg { width:100%; height:auto; border-radius:8px; display:block; }
+  .uname { font-size:11px; font-weight:600; margin-top:6px; line-height:1.2; }
+  .ucls { font-size:10px; color:#9ca3af; margin-top:2px; }
+</style>
+</head>
+<body>
+  <h1>Галерея подразделений — 5 фракций × 8 юнитов = 40</h1>
+  <div class="hint">Каждый юнит должен отличаться: шлем, значок-нашивка, аура. Сравнивай строки фракции между собой и юниты внутри одной фракции.</div>
+  <div id="root"></div>
+  <script>
+    const root = document.getElementById("root");
+    for (const f of FACTIONS) {
+      const units = UNITS.filter(u => u.faction === f.id);
+      const block = document.createElement("div");
+      block.className = "faction-block";
+      block.innerHTML = `
+        <div class="faction-title" style="background:${f.color}22;color:${f.color};border:1px solid ${f.color}55">${f.name} · ${f.title}</div>
+        <div class="grid">
+          ${units.map(u => `
+            <div class="cell">
+              ${unitArtSVG(f.id, u.cls, u.id)}
+              <div class="uname">${u.name}</div>
+              <div class="ucls">${(UNIT_CLASSES[u.cls]||{}).icon||""} ${u.cls}</div>
+            </div>`).join("")}
+        </div>`;
+      root.appendChild(block);
+    }
+    // отчёт о различимости
+    const sigs = new Map();
+    let dupes = 0;
+    for (const u of UNITS) {
+      const svg = unitArtSVG(u.faction, u.cls, u.id);
+      // сигнатура = длина + наличие headgear/insignia
+      const sig = svg.length + "|" + (svg.includes("ellipse")?"H":"") + (svg.includes("polygon")||svg.includes("Z")?"P":"");
+      if (sigs.has(sig)) { dupes++; }
+      sigs.set(sig, u.id);
+    }
+    console.log("UNITS total:", UNITS.length, "unique-ish sigs:", sigs.size, "possible dupes:", dupes);
+  </script>
+</body>
+</html>

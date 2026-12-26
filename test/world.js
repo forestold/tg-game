@@ -150,6 +150,32 @@ check("E2E странствия: локация помечена зачищен�
 check("E2E странствия: локация исследована", e2e.discovered === true);
 check("E2E странствия: генерал получил опыт", e2e.xpGained === true);
 
+// 9b. E2E: кулдаун зачистки боевых локаций (стражи возрождаются через WILD_COOLDOWN)
+const cooldown = run(`(function () {
+  const s = newState("Тест", "kageri");
+  s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:0, alive:true,
+    params:{atk:30,def:30,cmdAtk:20,cmdDef:20,medicine:10,career:10,war:10}, equip:{}, history:[] });
+  const target = WORLD_LOCS.find(l => l.kind === "combat" && l.tier === 1);
+  s.discovered = s.discovered || [];
+  if (!s.discovered.includes(target.id)) s.discovered.push(target.id);
+  // Локация только что зачищена -> кулдаун активен
+  s.cleared = s.cleared || {};
+  s.cleared[target.id] = Date.now();
+  const send1 = startJourney(s, 0, target.id);
+  if (!send1.ok) return { step: "startJourney1", why: send1.why };
+  completeTimers(s, s.journey.endTime + 1);
+  const inCdDungeon = !!s.dungeon;
+  // Кулдаун истёк -> бой должен начаться
+  s.cleared[target.id] = Date.now() - WILD_COOLDOWN - 1000;
+  const send2 = startJourney(s, 0, target.id);
+  if (!send2.ok) return { step: "startJourney2", why: send2.why };
+  completeTimers(s, s.journey.endTime + 1);
+  return { step: "ok", inCdDungeon, afterCdDungeon: !!s.dungeon };
+})()`);
+check("E2E кулдаун: сразу после зачистки бой НЕ начинается", cooldown.step === "ok" && cooldown.inCdDungeon === false);
+check("E2E кулдаун: после WILD_COOLDOWN бой начинается", cooldown.step === "ok" && cooldown.afterCdDungeon === true);
+if (cooldown.step !== "ok") console.log("    E2E кулдаун упал на шаге:", cooldown.step, cooldown.why || "");
+
 // 10. E2E: отмена странствия
 const cancel = run(`(function () {
   const s = newState("Тест", "kageri");

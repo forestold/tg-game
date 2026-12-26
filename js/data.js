@@ -949,3 +949,4 @@ function worldLocById(id) { return WORLD_LOCS.find(l => l.id === id); }
 
 /* Скорость и время странствия генерала. */
 const JOURNEY_CFG = { msPerUnit: 550, minMs: 15000 };
+const WILD_COOLDOWN = 90 * 60000; // 90 минут: стражи зачищенной дикой земли возрождаются

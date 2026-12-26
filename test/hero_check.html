@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Рэн — проверка арта</title>
+<style>
+  body { background:#0d0b16; color:#e8e4f0; font-family:system-ui,sans-serif; margin:0; padding:20px; }
+  h1 { font-size:18px; }
+  .grid { display:flex; flex-wrap:wrap; gap:16px; }
+  .cell { background:#161225; border:1px solid #2a2440; border-radius:12px; padding:10px; width:210px; text-align:center; }
+  .cell svg { width:190px; height:209px; display:block; margin:0 auto; }
+  .lbl { font-size:13px; margin-top:6px; color:#9a93b5; }
+</style>
+</head>
+<body>
+<h1>ГЛАВНЫЙ ПЕРСОНАЖ — РЭН, СВЯЗУЮЩИЙ ПЯТИ (protagonistSVG)</h1>
+<div class="grid" id="grid"></div>
+<script src="../js/data.js"></script>
+<script src="../js/assets.js"></script>
+<script>
+  const variants = [
+    ["neutr", null],
+    ["kageri", "kageri"],
+    ["eizen", "eizen"],
+    ["arkvel", "arkvel"],
+    ["noktari", "noktari"],
+    ["hikaris", "hikaris"],
+  ];
+  const grid = document.getElementById("grid");
+  for (const [name, fid] of variants) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = protagonistSVG(fid) + `<div class="lbl">${name}</div>`;
+    grid.appendChild(cell);
+  }
+</script>
+</body>
+</html>

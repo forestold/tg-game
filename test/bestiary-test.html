@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Бестиарий — проверка</title>
+<style>body{background:#100c1a;color:#e8d9b0;font-family:Georgia,serif;margin:0;padding:0}</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../js/data.js"></script>
+<script src="../js/state.js"></script>
+<script src="../js/logic.js"></script>
+<script src="../js/assets.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+// Проверка рендера Бестиария в заполненном состоянии: подменяем S после инициализации ui.js.
+// Режим задаётся хэшем: #filled — все 6 убийств, #fresh — пусто.
+document.addEventListener("DOMContentLoaded", function () {
+  try {
+    var filled = location.hash === "#filled";
+    S = newState("Тест", "kageri");
+    if (filled) {
+      S.kills = { wolf: 1, spider: 1, golem: 1, drake: 1, wraith: 1, kraken: 1 };
+      S.monsterKills = 6;
+    }
+    screen = "bestiary";
+    render();
+    var cells = document.querySelectorAll(".bst-cell").length;
+    var hunted = document.querySelectorAll(".bst-cell.hunted").length;
+    var banner = !!document.querySelector(".bh-banner");
+    document.title = "OK cells=" + cells + " hunted=" + hunted + " banner=" + banner;
+  } catch (e) {
+    document.title = "ERR " + e.message;
+  }
+});
+</script>
+</body>
+</html>

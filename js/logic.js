@@ -1226,6 +1226,12 @@ function resolveJourney(s, now) {
   const loc = worldLocById(target.id);
   if (loc) {
     if (loc.kind === "combat") {
+      // Кулдаун зачистки: стражи возрождаются через WILD_COOLDOWN (как логова).
+      const last = (s.cleared || {})[loc.id] || 0;
+      if (last && Date.now() - last < WILD_COOLDOWN) {
+        addGeneralXp(s, 4);
+        return { text: `🕊️ ${gname}: стражи «${loc.name}» ещё не разошлись — земли будут свободны позже.` };
+      }
       const r = startDungeon(s, loc.id, j.gi);
       if (!r.ok) return { text: `${loc.icon} ${gname} добрался до «${loc.name}», но ${r.why}.` };
       if (s.dungeon) s.dungeon.fromJourney = true;

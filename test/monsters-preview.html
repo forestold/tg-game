@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Монстры — превью арта</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  body { background: #0d0b16; color: #e5e7eb; font-family: system-ui, sans-serif; padding: 22px; }
+  h1 { font-size: 17px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 660px; }
+  .cell { text-align: center; }
+  .cell svg { width: 160px; height: 160px; border-radius: 16px; border: 1px solid #2a2740; }
+  .cell .nm { font-size: 12px; margin-top: 7px; color: #9ca3af; }
+  .maprow { margin-top: 34px; }
+  #map svg { background: #14121f; border-radius: 14px; border: 1px solid #2a2740; }
+</style>
+</head>
+<body>
+<h1>🩸 Чудовища — портреты (monsterSVG)</h1>
+<div class="grid" id="grid"></div>
+<div class="maprow">
+  <h1>🗺️ Логова на карте (mapObjectSVG)</h1>
+  <div id="map"></div>
+</div>
+<script src="../js/data.js"></script>
+<script src="../js/assets.js"></script>
+<script>
+  const grid = document.getElementById("grid");
+  for (const m of MONSTERS) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = monsterSVG(m.id) + `<div class="nm">${m.icon} ${m.name} · ★${m.tier}</div>`;
+    grid.appendChild(cell);
+  }
+  const lairs = MONSTERS.map((m, i) => ({
+    id: "lair_test_" + m.id, type: "lair", monster: m.id, icon: m.icon,
+    name: "Логово: " + m.name, level: m.tier, color: m.color,
+    x: 70 + (i % 3) * 130, y: 80 + Math.floor(i / 3) * 125,
+    guard: m.guard, loot: m.loot,
+  }));
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 400 260");
+  svg.setAttribute("width", "400"); svg.setAttribute("height", "260");
+  svg.innerHTML = lairs.map(o => mapObjectSVG(o, false)).join("");
+  document.getElementById("map").appendChild(svg);
+</script>
+</body>
+</html>

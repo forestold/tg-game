@@ -294,7 +294,7 @@ function renderDungeons(host) {
         const o = objById(S, S.journey.toId);
         return `<div class="dng-journey">🐎 ${g ? g.name : "Генерал"} странствует к «${o ? o.name : "?"}» — прибытие через ${fmtTime(S.journey.endTime - Date.now())}</div>`;
       })() : ""}
-      <div class="dng-hint">🌑 Дикие земли на карте — подземелья, пещеры и святилища: отправляй туда генералов через вкладку «Карта». Они не восстанавливаются и дают уникальные реликвии.</div>
+      <div class="dng-hint">🌑 Дикие земли на карте — подземелья, пещеры и святилища: отправляй туда генералов через вкладку «Карта». Первая зачистка даёт уникальную реликвию, стражи возрождаются через 90 минут.</div>
     </div>
 
     ${S.generals.length === 0 ? `<div class="dng-empty">⚠️ Нет генералов. Найми их в Зале генералов (вкладка «Армия»).</div>` : ""}
@@ -1409,7 +1409,8 @@ function renderLocPanel(o, loc) {
   const discovered = (S.discovered || []).includes(o.id);
   const scouted = (S.scouted || []).includes(o.id);
   const last = (S.cleared || {})[o.id] || 0;
-  const cdLeft = loc.cd ? Math.max(0, loc.cd - (Date.now() - last)) : 0;
+  const cdBase = loc.kind === "combat" ? WILD_COOLDOWN : (loc.cd || 0);
+  const cdLeft = cdBase && last ? Math.max(0, cdBase - (Date.now() - last)) : 0;
   const mt = MAP_TYPES[loc.type] || {};
   const color = mt.color || "#7c3aed";
 
@@ -1428,7 +1429,8 @@ function renderLocPanel(o, loc) {
       <div class="ip-row"><span>Комнат</span><b>${known ? dgRooms(loc) : "???"}</b></div>
       <div class="ip-row"><span>Добыча</span><b>${known ? `💰${loc.reward.gold[0]}–${loc.reward.gold[1]} + ресурсы` : "???"}</b></div>
       <div style="margin:8px 2px;font-size:12px;color:#9ca3af;font-style:italic">${loc.desc}</div>
-      ${last ? `<div class="ip-row"><span>Статус</span><b>✅ Зачищена</b></div>` : ""}`;
+      ${last ? `<div class="ip-row"><span>Статус</span><b>✅ Зачищена</b></div>` : ""}
+      ${cdLeft > 0 ? `<div class="ip-row"><span>Стражи вернутся</span><b>⏳ ${fmtTime(cdLeft)}</b></div>` : ""}`;
   } else {
     const e = loc.effect || {};
     const parts = [];

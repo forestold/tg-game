@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Артефакты — проверка</title>
+<style>body{background:#100c1a;color:#e8d9b0;font-family:Georgia,serif;margin:0;padding:8px}</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../js/data.js"></script>
+<script src="../js/state.js"></script>
+<script src="../js/logic.js"></script>
+<script src="../js/assets.js"></script>
+<script src="../js/ui.js"></script>
+<script>
+// Проверка показа артефактов с редкостью: подменяем S, рендерим вкладку Событий.
+document.addEventListener("DOMContentLoaded", function () {
+  try {
+    S = newState("Тест", "kageri");
+    S.artifacts = { heart: 1, sword: 2, shield: 3 }; // legendary / rare / common
+    var host = document.getElementById("app");
+    renderEvents(host);
+    var items = host.querySelectorAll(".art-item").length;
+    var coloredB = host.querySelectorAll(".art-item b[style]").length;
+    var rarTags = host.querySelectorAll(".art-item span[style]").length;
+    var hasLegendary = host.innerHTML.indexOf("Легендарный") !== -1;
+    var hasRare = host.innerHTML.indexOf("Редкий") !== -1;
+    var hasCommon = host.innerHTML.indexOf("Обычный") !== -1;
+    document.title = "OK items=" + items + " coloredB=" + coloredB + " rarTags=" + rarTags +
+      " leg=" + hasLegendary + " rare=" + hasRare + " common=" + hasCommon;
+  } catch (e) {
+    document.title = "ERR " + e.message;
+  }
+});
+</script>
+</body>
+</html>
