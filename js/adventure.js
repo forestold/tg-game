@@ -31,6 +31,7 @@ const ADV_TERRAIN = {
   volcano:  { name: "Вулканы", icon: "🌋", color: "#7f1d1d", cost: 2 },
   mountain: { name: "Горы",    icon: "🗻", color: "#292524", cost: -1 },
   water:    { name: "Вода",    icon: "🌊", color: "#1e3a8a", cost: -1 },
+  river:    { name: "Река",    icon: "🌊", color: "#1d4ed8", cost: 1 },
 };
 
 /* Объекты карты: type → {icon, name}. weekly=true — обновляются раз в неделю. */
@@ -149,6 +150,38 @@ function genAdventure(s) {
   blob("mountain", 16 + Math.floor(rng() * 10));
   blob("water", 9 + Math.floor(rng() * 6));
 
+  // 3.5) Реки: 1–2 извилистые полосы от верхнего края вниз. Проходимы вброд (cost 1),
+  // связность не рвут; не пересекают города, озёра и горные хребты.
+  const nRivers = rng() < 0.5 ? 2 : 1;
+  for (let ri = 0; ri < nRivers; ri++) {
+    let rx = 2 + Math.floor(rng() * Math.max(1, w - 4));
+    let ry = 0;
+    let dx = 0, dy = 1;
+    let guard = 0;
+    while (ry < h && guard++ < 260) {
+      if (advTownAt({ towns }, rx, ry)) break;
+      const tile = tiles[ry][rx];
+      if (!tile || tile.t === "mountain" || tile.t === "river" || tile.t === "water") break;
+      tile.t = "river";
+      // иногда расширяем русло вбок
+      if (rng() < 0.28 && rx + 1 < w) {
+        const side = tiles[ry][rx + 1];
+        if (side && side.t !== "water" && side.t !== "mountain" && side.t !== "river" && !advTownAt({ towns }, rx + 1, ry)) side.t = "river";
+      }
+      // извилистость: поворот или разворот
+      const tr = rng();
+      if (tr < 0.26) {
+        if (dy !== 0) { dx = rng() < 0.5 ? -1 : 1; dy = 0; }
+        else { dx = 0; dy = rng() < 0.6 ? 1 : -1; }
+      } else if (tr < 0.36) {
+        if (dx !== 0) dx = -dx; else if (dy < 0) dy = 1;
+      }
+      const nx = rx + dx, ny = ry + dy;
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) break;
+      rx = nx; ry = ny;
+    }
+  }
+
   // 4) Связность: BFS от столицы; недостижимые города прорубаем L-путь
   const bfsReach = (sx, sy) => {
     const seen = new Set([sx + "," + sy]);
@@ -222,7 +255,7 @@ function genAdventure(s) {
   reach = bfsReach(towns[0].x, towns[0].y);
   const openSet = new Set();
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (reach.has(x + "," + y) && !advTownAt({ towns }, x, y)) openSet.add(x + "," + y);
+    if (reach.has(x + "," + y) && !advTownAt({ towns }, x, y) && tiles[y][x].t !== "river") openSet.add(x + "," + y);
   }
   const openList = [...openSet].map(k => { const [x, y] = k.split(",").map(Number); return { x, y }; });
   for (let i = openList.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [openList[i], openList[j]] = [openList[j], openList[i]]; }
@@ -359,7 +392,7 @@ function advTick(s) {
     for (let att = 0; att < 30; att++) {
       const x = Math.floor(Math.random() * a.w), y = Math.floor(Math.random() * a.h);
       const t = advTile(a, x, y);
-      if (!t || !advPassable(t.t) || advTownAt(a, x, y)) continue;
+      if (!t || !advPassable(t.t) || advTownAt(a, x, y) || t.t === "river") continue;
       if (Math.abs(x - a.heroX) + Math.abs(y - a.heroY) < 8) continue;
       if (a.wanderers.some(o => o.alive && o.x === x && o.y === y)) continue;
       w.x = x; w.y = y; w.alive = true; w.count = 2; reborn++;

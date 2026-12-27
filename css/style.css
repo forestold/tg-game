@@ -1543,52 +1543,25 @@ body::after {
 .wm-log-line.enemy { color: #f87171; }
 
 
-/* --- Карта приключений (adventure.js): постоянный мир 24x18, туман войны, города, шахты --- */
-.adv-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--gw, 24), 1fr);
-  gap: 1px;
-  background: #0c0a14;
+/* --- Карта приключений (adventure.js): постоянный мир 24x18, canvas-рендер --- */
+.adv-map-wrap {
+  margin: 0 auto 12px;
   border: 1px solid var(--panel2);
   border-radius: var(--radius);
-  padding: 4px;
-  margin: 0 auto 12px;
+  overflow: auto;
+  background: #0c0a14;
   touch-action: manipulation;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
-.adv-cell {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(7px, 2vw, 13px);
-  border-radius: 3px;
-  background: #1c2417;
+.adv-map-canvas {
+  display: block;
+  margin: 0 auto;
+  cursor: pointer;
   user-select: none;
-  position: relative;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.adv-cell.fog { background: #12101c; }
-.adv-cell.fog::after { content: "?"; color: #332d4a; font-size: 8px; }
-/* Местность — тёмные варианты ADV_TERRAIN */
-.adv-cell.road { background: #3f3c38; }
-.adv-cell.plains { background: #283a12; }
-.adv-cell.forest { background: #14301c; }
-.adv-cell.hills { background: #3d3a35; }
-.adv-cell.sand { background: #4a3a17; }
-.adv-cell.snow { background: #2a3644; }
-.adv-cell.swamp { background: #23330f; }
-.adv-cell.volcano { background: #3a1512; }
-.adv-cell.mountain { background: #211f1e; }
-.adv-cell.water { background: #14284a; }
-/* Содержимое клетки */
-.adv-cell.hero { background: #2a4a2a; box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.6); }
-.adv-cell.town { background: #3a3212; box-shadow: inset 0 0 6px rgba(250, 204, 21, 0.55); }
-.adv-cell.mine { background: #33281a; }
-.adv-cell.mineown { box-shadow: inset 0 0 6px rgba(74, 222, 128, 0.5); }
-.adv-cell.monster { background: #3a1a24; }
-.adv-cell.object { background: #241a3a; }
-.adv-cell.loc { background: #1e1a3a; box-shadow: inset 0 0 6px rgba(139, 92, 246, 0.45); }
-.adv-cell.reachable { cursor: pointer; outline: 1px solid rgba(250, 204, 21, 0.5); outline-offset: -1px; }
-.adv-cell.reachable:active { transform: scale(0.85); }
 /* Панель города */
 .adv-town { background: var(--panel); border: 1px solid var(--panel2); border-left: 3px solid var(--fc, #38bdf8); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
 .adv-town-head { font-size: 13px; font-weight: 700; margin-bottom: 8px; }

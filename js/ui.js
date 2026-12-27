@@ -1027,45 +1027,6 @@ function advWalkTo(x, y) {
 }
 
 // Одна клетка карты приключений.
-function advCellHtml(a, x, y) {
-  const t = a.tiles[y][x];
-  if (!t) return "";
-  if (!t.rev) return `<div class="adv-cell fog" data-advcell="1" data-ax="${x}" data-ay="${y}"></div>`;
-  const isHero = (x === a.heroX && y === a.heroY);
-  let cls = "adv-cell " + t.t;
-  let icon = "";
-  const town = advTownAt(a, x, y);
-  const mine = a.mines.find(m => m.x === x && m.y === y);
-  const obj = a.objects.find(o => o.x === x && o.y === y);
-  const w = a.wanderers.find(o => o.alive && o.x === x && o.y === y);
-  const lm = a.landmarks.find(l => l.x === x && l.y === y && !l.cleared);
-  if (isHero) { icon = "🧝"; cls += " hero"; }
-  else if (town) { icon = "🏰"; cls += " town"; }
-  else if (mine) {
-    cls += " mine";
-    if (mine.guard && mine.guard.alive) icon = "👿";
-    else if (mine.owner === "player") { icon = mine.stock > 0 ? "🪙" : "⛏️"; cls += " mineown"; }
-    else icon = mine.kind === "gold" ? "🪙" : "⛏️";
-  }
-  else if (w) {
-    const m = (typeof wildMonsterById === "function") ? wildMonsterById(w.monsterId) : null;
-    icon = m ? m.icon : "👹";
-    cls += " monster";
-  }
-  else if (obj && ADV_OBJECTS[obj.type] && (ADV_OBJECTS[obj.type].weekly ? obj.weekUsed !== a.week : !obj.used)) {
-    icon = ADV_OBJECTS[obj.type].icon;
-    cls += " object";
-  }
-  else if (lm) {
-    const loc = (typeof worldLocById === "function") ? worldLocById(lm.locId) : null;
-    icon = loc ? loc.icon : "❓";
-    cls += " loc";
-  }
-  const adj = Math.abs(x - a.heroX) + Math.abs(y - a.heroY) === 1;
-  if (adj && !isHero && ADV_TERRAIN[t.t].cost >= 0) cls += " reachable";
-  return `<div class="${cls}" data-advcell="1" data-ax="${x}" data-ay="${y}" title="${ADV_TERRAIN[t.t].name}${town ? " · " + town.name : ""}">${icon}</div>`;
-}
-
 // Панель города (пока герой стоит в городе): отдых, смена героя, найм войск.
 function advTownPanel(a) {
   const town = advTownAt(a, a.heroX, a.heroY);
@@ -1122,7 +1083,6 @@ function renderAdventure(host) {
   const wi = advWeekInfo(a);
 
   let cells = "";
-  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) cells += advCellHtml(a, x, y);
 
   host.innerHTML = `
     <div class="wm-head" style="--fc:${f.color}">
@@ -1137,15 +1097,20 @@ function renderAdventure(host) {
         <span class="wm-hud-item" title="Убито монстров">👹 ${a.kills || 0}</span>
         <button class="btn ghost sm" data-advexit="1">🏳️ Выйти</button>
       </div>
-      <div class="wm-sub">Постоянный мир: тапайте по клеткам — герой идёт сам. Шахты копят добычу еженедельно, города дают доход и нанимают войска, бродячие чудовища растут каждую неделю. Туман войны раскрывается по мере исследования.</div>
+      <div class="wm-sub">Постоянный мир: тапайте по карте — герой идёт сам. Шахты копят добычу еженедельно, города дают доход и нанимают войска, бродячие чудовища растут каждую неделю. Туман войны раскрывается по мере исследования.</div>
     </div>
-    <div class="adv-grid" style="--gw:${a.w}">${cells}</div>
+    <div class="adv-map-wrap"><canvas class="adv-map-canvas" id="advCanvas"></canvas></div>
     ${advTownPanel(a)}
     <div class="wm-log">${(a.log || []).slice(-8).map(l => `<div class="wm-log-line ${l.who}">${l.text}</div>`).join("")}</div>`;
 
-  host.querySelectorAll("[data-advcell]").forEach(el => {
-    el.onclick = () => {
-      const x = +el.dataset.ax, y = +el.dataset.ay;
+  const cv = host.querySelector(".adv-map-canvas");
+  if (cv) {
+    const wrap = cv.parentElement;
+    advMapDraw(cv, a, Math.max(240, wrap.clientWidth || 360));
+    cv.addEventListener("click", (ev) => {
+      const p = advMapTileXY(cv, a, ev);
+      if (!p) return;
+      const x = p.x, y = p.y;
       if (x === a.heroX && y === a.heroY) return;
       if (Math.abs(x - a.heroX) + Math.abs(y - a.heroY) === 1) {
         advStopWalk();
@@ -1158,8 +1123,20 @@ function renderAdventure(host) {
       } else {
         advWalkTo(x, y);
       }
-    };
-  });
+    });
+    // перерисовка при повороте/изменении размера окна
+    if (!window.__advResizeHook) {
+      window.__advResizeHook = true;
+      let rt = null;
+      window.addEventListener("resize", () => {
+        clearTimeout(rt);
+        rt = setTimeout(() => {
+          const cv2 = document.querySelector(".adv-map-canvas");
+          if (cv2 && advOpen && S.adventure) advMapDraw(cv2, S.adventure, Math.max(240, cv2.parentElement.clientWidth || 360));
+        }, 160);
+      });
+    }
+  }
   const restBtn = host.querySelector("[data-advrest]");
   if (restBtn) restBtn.onclick = () => { const r = advTownAction(S, "rest"); if (r.ok) { toast("💚 Герой отдохнул"); render(); } else toast(r.why); };
   host.querySelectorAll("[data-advswitch]").forEach(b => b.onclick = () => { const r = advTownAction(S, "switch", { gi: +b.dataset.advswitch }); if (r.ok) { toast("🎖️ Герой сменился"); render(); } else toast(r.why); });
