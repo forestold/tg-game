@@ -25,6 +25,9 @@ let dungeonPick = null;  // id подземелья, ждущего выбора
 let journeyPick = null;  // id локации дикой земли, ждущей выбора генерала
 let spatialPick = null;     // выбор генерала для пространственной карты
 let worldPick = null;       // выбор генерала для полноценной карты мира
+let advOpen = false;        // открыта ли постоянная карта приключений
+let advWalkTimer = null;    // интервал авто-прохождения пути
+let advHireN = 1;           // выбранное количество найма в городе (1/5/10)
 
 /* ---------- Утилиты ---------- */
 
@@ -281,6 +284,7 @@ function renderBestiary(host) {
 /* ---------- Подземелья генералов ---------- */
 
 function renderDungeons(host) {
+  if (advOpen && S.adventure) { renderAdventure(host); return; }
   if (S.dungeonMap) { renderSpatialMap(host); return; }
   if (S.worldMap) { renderWorldMap(host); return; }
   if (S.dungeon) { renderCombat(host); return; }
@@ -300,6 +304,7 @@ function renderDungeons(host) {
       })() : ""}
       <div class="dng-hint">🌑 Дикие земли на карте — подземелья, пещеры и святилища: отправляй туда генералов через вкладку «Карта». Первая зачистка даёт уникальную реликвию, стражи возрождаются через 90 минут.</div>
       <button class="dng-worldmap-btn" onclick="openWorldPicker()">🌍 Полноценная карта мира — чудовища, локации и сокровища</button>
+      <button class="dng-worldmap-btn" onclick="openAdventure()" style="margin-top:6px">${S.adventure ? "🗺️ Продолжить приключение — постоянный мир городов и шахт" : "🗺️ Карта приключений — постоянный мир: города, шахты, дороги"}</button>
     </div>
 
     ${S.generals.length === 0 ? `<div class="dng-empty">⚠️ Нет генералов. Найми их в Зале генералов (вкладка «Армия»).</div>` : ""}
@@ -981,6 +986,251 @@ function renderWorldResult(host) {
     </div>`;
 
   host.querySelector("[data-wmclose]").onclick = () => { worldClose(S); render(); };
+}
+
+/* ---------- Карта приключений (adventure.js) ---------- */
+
+// Открыть постоянную карту приключений (генерируется один раз, живёт в Save).
+function openAdventure() {
+  if (S.dungeon && !S.dungeon.over) return toast("Генерал в подземелье");
+  if (S.worldMap) return toast("Сначала завершите карту мира");
+  if (S.dungeonMap) return toast("Сначала завершите пространственную карту");
+  if (!S.adventure) {
+    const res = genAdventure(S);
+    if (!res.ok) return toast(res.why);
+    toast("🗺️ Карта приключений создана! Столица ждёт героя.");
+  }
+  advOpen = true;
+  render();
+}
+
+function advStopWalk() {
+  if (advWalkTimer) { clearInterval(advWalkTimer); advWalkTimer = null; }
+}
+
+// Авто-прохождение: герой идёт по пути шаг за шагом; стоп на бою, городе и нехватке энергии.
+function advWalkTo(x, y) {
+  const res = advPath(S, x, y);
+  if (!res.ok) return toast(res.why);
+  advStopWalk();
+  let i = 0;
+  advWalkTimer = setInterval(() => {
+    if (!S.adventure || !advOpen || i >= res.path.length) { advStopWalk(); render(); return; }
+    const p = res.path[i++];
+    const r = advStep(S, p.x, p.y);
+    if (!r.ok) { advStopWalk(); if (r.why) toast(r.why); render(); return; }
+    if (r.event === "combat") { advStopWalk(); toast(`⚔️ ${r.enemy.name}!`); render(); return; }
+    if (r.event === "town") { advStopWalk(); render(); return; }
+    if (r.text) toast(r.text);
+    render();
+  }, 240);
+}
+
+// Одна клетка карты приключений.
+function advCellHtml(a, x, y) {
+  const t = a.tiles[y][x];
+  if (!t) return "";
+  if (!t.rev) return `<div class="adv-cell fog" data-advcell="1" data-ax="${x}" data-ay="${y}"></div>`;
+  const isHero = (x === a.heroX && y === a.heroY);
+  let cls = "adv-cell " + t.t;
+  let icon = "";
+  const town = advTownAt(a, x, y);
+  const mine = a.mines.find(m => m.x === x && m.y === y);
+  const obj = a.objects.find(o => o.x === x && o.y === y);
+  const w = a.wanderers.find(o => o.alive && o.x === x && o.y === y);
+  const lm = a.landmarks.find(l => l.x === x && l.y === y && !l.cleared);
+  if (isHero) { icon = "🧝"; cls += " hero"; }
+  else if (town) { icon = "🏰"; cls += " town"; }
+  else if (mine) {
+    cls += " mine";
+    if (mine.guard && mine.guard.alive) icon = "👿";
+    else if (mine.owner === "player") { icon = mine.stock > 0 ? "🪙" : "⛏️"; cls += " mineown"; }
+    else icon = mine.kind === "gold" ? "🪙" : "⛏️";
+  }
+  else if (w) {
+    const m = (typeof wildMonsterById === "function") ? wildMonsterById(w.monsterId) : null;
+    icon = m ? m.icon : "👹";
+    cls += " monster";
+  }
+  else if (obj && ADV_OBJECTS[obj.type] && (ADV_OBJECTS[obj.type].weekly ? obj.weekUsed !== a.week : !obj.used)) {
+    icon = ADV_OBJECTS[obj.type].icon;
+    cls += " object";
+  }
+  else if (lm) {
+    const loc = (typeof worldLocById === "function") ? worldLocById(lm.locId) : null;
+    icon = loc ? loc.icon : "❓";
+    cls += " loc";
+  }
+  const adj = Math.abs(x - a.heroX) + Math.abs(y - a.heroY) === 1;
+  if (adj && !isHero && ADV_TERRAIN[t.t].cost >= 0) cls += " reachable";
+  return `<div class="${cls}" data-advcell="1" data-ax="${x}" data-ay="${y}" title="${ADV_TERRAIN[t.t].name}${town ? " · " + town.name : ""}">${icon}</div>`;
+}
+
+// Панель города (пока герой стоит в городе): отдых, смена героя, найм войск.
+function advTownPanel(a) {
+  const town = advTownAt(a, a.heroX, a.heroY);
+  if (!town) return "";
+  const wi = advWeekInfo(a);
+  const fac = town.faction === "free" ? null : factionById(town.faction);
+  const units = advTownUnits(a, town).map(uid => unitDef(uid)).filter(Boolean);
+  const mult = town.faction === "free" ? 1.25 : 1;
+  const r = rates(S);
+  const pop = armyPop(S);
+  const others = S.generals.map((g2, gi2) => ({ g: g2, gi: gi2 })).filter(x => x.g.alive && x.gi !== a.heroGi);
+  return `
+    <div class="adv-town" style="--fc:${fac ? fac.color : "#38bdf8"}">
+      <div class="adv-town-head">🏰 <b>${town.name}</b>${fac ? ` · ${fac.name}` : " · вольный город"} · 💰${town.income}/нед · 📅 неделя ${wi.week} (ещё ${wi.daysLeft} дн.)</div>
+      <div class="adv-town-row">
+        <button class="btn ghost sm" data-advrest="1">💚 Отдохнуть (полное HP)</button>
+        ${others.map(({ g, gi: gi2 }) => `<button class="btn ghost sm" data-advswitch="${gi2}">🎖️ ${g.name}</button>`).join("")}
+      </div>
+      <div class="adv-hire-title">⚔️ Найм войск${town.faction === "free" ? " (наёмники +25% к цене)" : ""} · 👥 Население ${pop}/${r.popCap}</div>
+      <div class="adv-hire-n">
+        ${[1, 5, 10].map(n => `<button class="adv-nbtn ${advHireN === n ? "on" : ""}" data-advn="${n}">×${n}</button>`).join("")}
+      </div>
+      <div class="adv-hire-list">
+        ${units.map(u => {
+          const cost = Object.entries(u.cost).map(([k, v]) => `${RES_ICON[k] || ""}${Math.ceil(v * mult) * advHireN}`).join(" ");
+          const can = canAfford(S, Object.fromEntries(Object.entries(u.cost).map(([k, v]) => [k, Math.ceil(v * mult) * advHireN]))) && pop + u.cap * advHireN <= r.popCap;
+          return `
+          <div class="adv-unit">
+            <span class="adv-unit-icon">${u.cls === "inf" ? "🪖" : u.cls === "cav" ? "🐎" : "🐉"}</span>
+            <div class="adv-unit-info"><b>${u.name}</b><span>⚔️${u.atk} 🛡️${u.def} · в армии: ${S.army[u.id] || 0}</span></div>
+            <span class="adv-unit-cost">${cost}</span>
+            <button class="btn primary sm" data-advhire="${u.id}" ${can ? "" : "disabled"}>Нанять</button>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+// Экран постоянной карты приключений.
+function renderAdventure(host) {
+  const a = S.adventure;
+  if (!a) { advOpen = false; return; }
+  if (a.combat) { renderAdventureCombat(host); return; }
+  let g = S.generals[a.heroGi];
+  if (!g || !g.alive) {
+    const next = (S.generals || []).findIndex(x => x.alive);
+    if (next < 0) { advOpen = false; advStopWalk(); toast("Нет живых генералов"); return; }
+    a.heroGi = next;
+    a.heroHp = generalCombatStats(S, S.generals[next]).maxHp;
+    g = S.generals[next];
+  }
+  const f = factionOf(S);
+  const cs = generalCombatStats(S, g);
+  const wi = advWeekInfo(a);
+
+  let cells = "";
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) cells += advCellHtml(a, x, y);
+
+  host.innerHTML = `
+    <div class="wm-head" style="--fc:${f.color}">
+      <div class="wm-title">🗺️ Карта приключений · ${g.name}</div>
+      <div class="wm-hud">
+        <span class="wm-hud-item" title="Энергия на шаги">⚡ ${S.energy || 0}</span>
+        <span class="wm-hud-item" title="HP героя">❤️ ${a.heroHp || 0}/${cs.maxHp}</span>
+        <span class="wm-hud-item" title="Золото">💰 ${S.res.gold || 0}</span>
+        <span class="wm-hud-item" title="Недельный цикл">📅 нед. ${wi.week} · ${wi.daysLeft} дн.</span>
+        <span class="wm-hud-item" title="Города">🏰 ${a.towns.filter(t => t.discovered).length}/${a.towns.length}</span>
+        <span class="wm-hud-item" title="Шахты игрока">⛏️ ${a.captured || 0}</span>
+        <span class="wm-hud-item" title="Убито монстров">👹 ${a.kills || 0}</span>
+        <button class="btn ghost sm" data-advexit="1">🏳️ Выйти</button>
+      </div>
+      <div class="wm-sub">Постоянный мир: тапайте по клеткам — герой идёт сам. Шахты копят добычу еженедельно, города дают доход и нанимают войска, бродячие чудовища растут каждую неделю. Туман войны раскрывается по мере исследования.</div>
+    </div>
+    <div class="adv-grid" style="--gw:${a.w}">${cells}</div>
+    ${advTownPanel(a)}
+    <div class="wm-log">${(a.log || []).slice(-8).map(l => `<div class="wm-log-line ${l.who}">${l.text}</div>`).join("")}</div>`;
+
+  host.querySelectorAll("[data-advcell]").forEach(el => {
+    el.onclick = () => {
+      const x = +el.dataset.ax, y = +el.dataset.ay;
+      if (x === a.heroX && y === a.heroY) return;
+      if (Math.abs(x - a.heroX) + Math.abs(y - a.heroY) === 1) {
+        advStopWalk();
+        const r = advStep(S, x, y);
+        if (!r.ok) return toast(r.why);
+        if (r.event === "combat") toast(`⚔️ ${r.enemy.name}!`);
+        else if (r.text) toast(r.text);
+        else if (r.event === "town") toast(`🏰 ${r.town.name} — отдых и найм`);
+        render();
+      } else {
+        advWalkTo(x, y);
+      }
+    };
+  });
+  const restBtn = host.querySelector("[data-advrest]");
+  if (restBtn) restBtn.onclick = () => { const r = advTownAction(S, "rest"); if (r.ok) { toast("💚 Герой отдохнул"); render(); } else toast(r.why); };
+  host.querySelectorAll("[data-advswitch]").forEach(b => b.onclick = () => { const r = advTownAction(S, "switch", { gi: +b.dataset.advswitch }); if (r.ok) { toast("🎖️ Герой сменился"); render(); } else toast(r.why); });
+  host.querySelectorAll("[data-advn]").forEach(b => b.onclick = () => { advHireN = +b.dataset.advn; render(); });
+  host.querySelectorAll("[data-advhire]").forEach(b => b.onclick = () => {
+    const r = advTownAction(S, "hire", { uid: b.dataset.advhire, n: advHireN });
+    if (r.ok) { toast(`⚔️ Нанято ×${r.n}`); render(); } else toast(r.why);
+  });
+  host.querySelector("[data-advexit]").onclick = () => { advStopWalk(); advOpen = false; render(); };
+}
+
+// Бой на карте приключений.
+function renderAdventureCombat(host) {
+  const a = S.adventure;
+  const combat = a.combat;
+  const g = S.generals[a.heroGi];
+  const f = factionOf(S);
+  const stats = combat.gen, enemy = combat.enemy;
+  const skills = (typeof DUNGEON_SKILLS !== "undefined") ? (DUNGEON_SKILLS[g.faction || S.faction] || []) : [];
+  const potions = S.potions || { hp: 0, mp: 0 };
+  const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
+  const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
+  const ehpPct = Math.max(0, Math.round(enemy.hp / enemy.maxHp * 100));
+
+  host.innerHTML = `
+    <div class="cb-top" style="--fc:${f.color}">
+      <button class="cb-flee" data-advflee="1">🏃 Отступить</button>
+      <div class="cb-room">🗺️ Карта приключений · Бой</div>
+    </div>
+    <div class="cb-arena">
+      <div class="cb-side cb-gen">
+        <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
+        <div class="cb-name">${g.name} · ур.${g.lvl}</div>
+        <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
+        <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
+      </div>
+      <div class="cb-vs">⚔️</div>
+      <div class="cb-side cb-enemy ${enemy.boss ? "boss" : ""}">
+        <div class="cb-portrait big">${enemy.icon}</div>
+        <div class="cb-name">${enemy.name}${enemy.boss ? " 👑" : ""}${enemy.count > 1 ? ` ×${enemy.count}` : ""}</div>
+        <div class="cb-bar"><div class="cb-ehp" style="width:${ehpPct}%"></div><span>❤️ ${enemy.hp}/${enemy.maxHp}</span></div>
+        <div class="cb-estats">⚔️ ${enemy.atk} · 🛡️ ${enemy.def}</div>
+      </div>
+    </div>
+    <div class="cb-actions">
+      <button class="btn primary" data-advca="attack">⚔️ Атака</button>
+      <button class="btn ghost" data-advca="defend">🛡️ Защита <small>+10🔷</small></button>
+      <button class="btn ghost" data-advpot="hp" ${(potions.hp || 0) > 0 ? "" : "disabled"}>🧪 HP ×${potions.hp || 0}</button>
+      <button class="btn ghost" data-advpot="mp" ${(potions.mp || 0) > 0 ? "" : "disabled"}>🔷 MP ×${potions.mp || 0}</button>
+    </div>
+    <div class="cb-skills">
+      ${skills.map(sk => `
+        <button class="cb-skill t-${sk.type}" data-advskill="${sk.id}" ${stats.mp >= sk.mp ? "" : "disabled"} title="${sk.desc}">
+          <span class="csk-icon">${sk.icon}</span>
+          <span class="csk-name">${sk.name}</span>
+          <span class="csk-mp">🔷${sk.mp}</span>
+        </button>`).join("")}
+    </div>
+    <div class="cb-log">
+      ${(combat.log || []).slice(-9).map(l => `<div class="cb-log-line ${l.who}">${l.text}</div>`).join("")}
+    </div>`;
+
+  host.querySelector("[data-advflee]").onclick = () => { const r = advCombatAction(S, "flee"); if (!r.ok) toast(r.why); advStopWalk(); render(); };
+  host.querySelectorAll("[data-advca]").forEach(b => b.onclick = () => {
+    const r = advCombatAction(S, b.dataset.advca);
+    if (!r.ok) toast(r.why);
+    else { if (r.event === "combatWin") toast("🏆 Победа!"); else if (r.event === "combatLose") toast("💀 Отступление в город…"); render(); }
+  });
+  host.querySelectorAll("[data-advskill]").forEach(b => b.onclick = () => { const r = advCombatAction(S, "skill", { skillId: b.dataset.advskill }); if (!r.ok) toast(r.why); else render(); });
+  host.querySelectorAll("[data-advpot]").forEach(b => b.onclick = () => { const r = advCombatAction(S, "potion", { potionId: b.dataset.advpot }); if (!r.ok) toast(r.why); else render(); });
 }
 
 /* ---------- Модалки ---------- */

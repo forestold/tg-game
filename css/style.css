@@ -1541,3 +1541,66 @@ body::after {
 .wm-log-line.sys { color: var(--gold); font-weight: 700; }
 .wm-log-line.gen { color: #86efac; }
 .wm-log-line.enemy { color: #f87171; }
+
+
+/* --- Карта приключений (adventure.js): постоянный мир 24x18, туман войны, города, шахты --- */
+.adv-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--gw, 24), 1fr);
+  gap: 1px;
+  background: #0c0a14;
+  border: 1px solid var(--panel2);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin: 0 auto 12px;
+  touch-action: manipulation;
+}
+.adv-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(7px, 2vw, 13px);
+  border-radius: 3px;
+  background: #1c2417;
+  user-select: none;
+  position: relative;
+}
+.adv-cell.fog { background: #12101c; }
+.adv-cell.fog::after { content: "?"; color: #332d4a; font-size: 8px; }
+/* Местность — тёмные варианты ADV_TERRAIN */
+.adv-cell.road { background: #3f3c38; }
+.adv-cell.plains { background: #283a12; }
+.adv-cell.forest { background: #14301c; }
+.adv-cell.hills { background: #3d3a35; }
+.adv-cell.sand { background: #4a3a17; }
+.adv-cell.snow { background: #2a3644; }
+.adv-cell.swamp { background: #23330f; }
+.adv-cell.volcano { background: #3a1512; }
+.adv-cell.mountain { background: #211f1e; }
+.adv-cell.water { background: #14284a; }
+/* Содержимое клетки */
+.adv-cell.hero { background: #2a4a2a; box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.6); }
+.adv-cell.town { background: #3a3212; box-shadow: inset 0 0 6px rgba(250, 204, 21, 0.55); }
+.adv-cell.mine { background: #33281a; }
+.adv-cell.mineown { box-shadow: inset 0 0 6px rgba(74, 222, 128, 0.5); }
+.adv-cell.monster { background: #3a1a24; }
+.adv-cell.object { background: #241a3a; }
+.adv-cell.loc { background: #1e1a3a; box-shadow: inset 0 0 6px rgba(139, 92, 246, 0.45); }
+.adv-cell.reachable { cursor: pointer; outline: 1px solid rgba(250, 204, 21, 0.5); outline-offset: -1px; }
+.adv-cell.reachable:active { transform: scale(0.85); }
+/* Панель города */
+.adv-town { background: var(--panel); border: 1px solid var(--panel2); border-left: 3px solid var(--fc, #38bdf8); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
+.adv-town-head { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.adv-town-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.adv-hire-title { font-size: 12px; color: var(--dim); margin-bottom: 6px; }
+.adv-hire-n { display: flex; gap: 4px; margin-bottom: 6px; }
+.adv-nbtn { background: var(--panel2); color: var(--dim); border: 1px solid transparent; border-radius: var(--radius-sm); padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.adv-nbtn.on { background: var(--fc, #38bdf8); color: #06121f; }
+.adv-hire-list { display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto; }
+.adv-unit { display: flex; align-items: center; gap: 8px; background: var(--panel2); border-radius: var(--radius-sm); padding: 5px 8px; }
+.adv-unit-icon { font-size: 16px; }
+.adv-unit-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.adv-unit-info b { font-size: 12px; }
+.adv-unit-info span { font-size: 11px; color: var(--dim); }
+.adv-unit-cost { font-size: 11px; color: var(--gold); white-space: nowrap; }

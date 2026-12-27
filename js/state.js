@@ -197,7 +197,8 @@ function newState(nickname, factionId) {
     equipBag: [],
     dungeon: null,
     dungeonMap: null,         // пространственная карта (Heroes-стиль): активное исследование
-    worldMap: null,           // полноценная карта мира: активное исследование (монстры, локации, выход)
+    worldMap: null,           // полноценная карта мира: активное исследование
+    adventure: null,          // постоянная карта приключений (Heroes-стиль): город/шахта/бой (монстры, локации, выход)
     dungeonStats: { runs: 0, wins: 0 },
     // великий мир: странствия генералов по диким землям
     journey: null,            // { generalId, toId, fromX, fromY, toX, toY, start, end }
@@ -249,6 +250,7 @@ function load() {
     s.dungeon = s.dungeon || null;
     s.dungeonMap = s.dungeonMap || null;
     s.worldMap = s.worldMap || null;
+    s.adventure = s.adventure || null;
     s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
     // великий мир: странствия генералов
     s.journey = s.journey || null;
@@ -281,6 +283,7 @@ function offlineProgress(s) {
   const hours = Math.max(0, (now - (s.lastTick || now)) / 3600000);
   applyProduction(s, Math.min(hours, 24)); // максимум 24 часа оффлайн-производства
   energyTick(s, now);
+  if (typeof advTick === "function") advTick(s); // недельный цикл карты приключений
   const done = completeTimers(s, now);
   s.lastTick = now;
   return { hours, done };

@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "dungeonmap.js", "worldmap.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "dungeonmap.js", "worldmap.js", "adventure.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -354,13 +354,21 @@ check("экспедиция стартовала", exp.ok === true);
     startWorldMap(s, 0);
     var m = s.worldMap, out = {};
     out.badDist = worldMove(s, m.heroX + 2, m.heroY).ok === false;
-    // ищем соседнюю пустую клетку
-    var tx = -1, ty = -1;
-    for (var dy = -1; dy <= 1 && tx < 0; dy++) for (var dx = -1; dx <= 1; dx++) {
-      var nx = m.heroX + dx, ny = m.heroY + dy;
-      if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
-      var c = wCellAt(m, nx, ny);
-      if (c && c.type === 'empty') { tx = nx; ty = ny; break; }
+    // ищем соседнюю пустую клетку; если старт окружён контентом — перегенерируем карту
+    var tx = -1, ty = -1, tries = 0;
+    while (tries++ < 30) {
+      tx = -1; ty = -1;
+      for (var dy = -1; dy <= 1 && tx < 0; dy++) for (var dx = -1; dx <= 1; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+        var nx = m.heroX + dx, ny = m.heroY + dy;
+        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue;
+        var c = wCellAt(m, nx, ny);
+        if (c && c.type === 'empty') { tx = nx; ty = ny; break; }
+      }
+      if (tx >= 0) break;
+      s.energy = 10000; s.worldMap = null;
+      startWorldMap(s, 0);
+      m = s.worldMap;
     }
     out.found = tx >= 0;
     var e0 = s.energy;
