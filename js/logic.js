@@ -95,6 +95,11 @@ function effectMult(s) {
       if (st.complete && ALBUM_BONUS[rar]) add(ALBUM_BONUS[rar]);
     }
   }
+  // Достижения: постоянные бонусы выполненных
+  if (typeof achievementsDone === "function") add(achievementsDone(s));
+  // Мировое событие: временные баффы/дебаффы
+  const wev = (typeof activeWorldEvent === "function") ? activeWorldEvent(s) : null;
+  if (wev && wev.effect) add(wev.effect);
   return m;
 }
 
@@ -895,7 +900,7 @@ function dungeonEquipPool(tier) {
 /* Создать экземпляр врага для комнаты (масштаб по комнате; босс в последней). */
 function dgRooms(dg) { return dg.rooms || (2 + Math.floor((dg.tier || 1) / 2)); }
 
-function makeEnemy(dg, room) {
+function makeEnemy(dg, room, floor) {
   const isBoss = room >= dgRooms(dg);
   let base;
   if (dg.kind === "combat") {
@@ -916,10 +921,11 @@ function makeEnemy(dg, room) {
     base = isBoss ? DUNGEON_BOSSES[dg.tier] : pool[Math.floor(Math.random() * pool.length)];
   }
   const scale = 1 + (room - 1) * 0.06;
+  const floorScale = 1 + ((floor || 1) - 1) * 0.22; // каждый этаж глубже — враги сильнее
   return {
     id: base.id, name: base.name, icon: base.icon, boss: !!base.boss, wild: dg.kind === "combat",
-    maxHp: Math.round(base.hp * scale), hp: Math.round(base.hp * scale),
-    atk: Math.round(base.atk * scale), def: Math.round(base.def * scale),
+    maxHp: Math.round(base.hp * scale * floorScale), hp: Math.round(base.hp * scale * floorScale),
+    atk: Math.round(base.atk * scale * floorScale), def: Math.round(base.def * scale * floorScale),
   };
 }
 
@@ -941,9 +947,9 @@ function startDungeon(s, dungeonId, gi) {
   s.lastEnergy = Date.now();
 
   const cs = generalCombatStats(s, g);
-  const firstEnemy = makeEnemy(dg, 1);
+  const firstEnemy = makeEnemy(dg, 1, 1);
   s.dungeon = {
-    dungeonId: dg.id, gi: gi, room: 1, totalRooms: dgRooms(dg), killed: [],
+    dungeonId: dg.id, gi: gi, room: 1, totalRooms: dgRooms(dg), killed: [], floor: 1, maxFloors: dg.floors || 1,
     enemy: firstEnemy,
     gen: {
       hp: cs.maxHp, maxHp: cs.maxHp, mp: cs.maxMp, maxMp: cs.maxMp,
@@ -981,14 +987,15 @@ function finishDungeonWin(s, d, log) {
   const dg = dungeonById(d.dungeonId);
   const g = s.generals[d.gi];
   const r = dg.reward;
+  const floorMul = 1 + ((d.floor || 1) - 1) * 0.35; // глубже — жирнее добыча
   const rewards = { gold: 0, res: {}, xp: 0, potions: {}, artifact: null, equip: null };
 
-  rewards.gold = r.gold[0] + Math.floor(Math.random() * (r.gold[1] - r.gold[0] + 1));
+  rewards.gold = Math.round((r.gold[0] + Math.floor(Math.random() * (r.gold[1] - r.gold[0] + 1))) * floorMul);
   s.res.gold = (s.res.gold || 0) + rewards.gold;
 
-  for (const [k, v] of Object.entries(r.res)) { s.res[k] = (s.res[k] || 0) + v; rewards.res[k] = v; }
+  for (const [k, v] of Object.entries(r.res)) { const amt = Math.round(v * floorMul); s.res[k] = (s.res[k] || 0) + amt; rewards.res[k] = amt; }
 
-  const xpAmt = Math.ceil(r.xp * (1 + (g.params.career || 0) * 0.1));
+  const xpAmt = Math.ceil(r.xp * (1 + (g.params.career || 0) * 0.1) * floorMul);
   g.xp += xpAmt;
   g.lvl = 1 + Math.floor(g.xp / 100);
   rewards.xp = xpAmt;
@@ -999,7 +1006,8 @@ function finishDungeonWin(s, d, log) {
     rewards.potions[pid] = n;
   }
 
-  if (Math.random() < r.artChance) {
+  const evArt = (typeof activeWorldEvent === "function" && activeWorldEvent(s)) ? (activeWorldEvent(s).artChance || 0) : 0;
+  if (Math.random() < r.artChance + evArt) {
     const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
@@ -1039,6 +1047,8 @@ function finishDungeonWin(s, d, log) {
   g.history = g.history || [];
   g.history.push({ text: dg.kind === "combat" ? `Зачищена локация: ${dg.name}` : `Пройдено подземелье: ${dg.name}`, ts: Date.now() });
 
+  d.canDescend = (d.floor || 1) < (d.maxFloors || 1);
+  s.depthRecord = Math.max(s.depthRecord || 0, d.floor || 1);
   d.over = true; d.result = "win"; d.rewards = rewards;
   log.push({ who: "sys", text: "🏆 Подземелье пройдено! Награды получены." });
   d.log = log;
@@ -1060,7 +1070,8 @@ function dungeonAction(s, action, payload) {
   if (action === "attack") {
     let atkMul = 1;
     for (const b of stats.buffs || []) if (b.type === "atk") atkMul += b.power;
-    const { dmg, crit } = rollDamage(stats.atk * atkMul, enemy.def);
+    const wMul = (typeof weatherDmgMul === "function") ? weatherDmgMul(s) : 1;
+    const { dmg, crit } = rollDamage(stats.atk * atkMul * wMul, enemy.def);
     enemy.hp = Math.max(0, enemy.hp - dmg);
     log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
   } else if (action === "defend") {
@@ -1104,7 +1115,8 @@ function dungeonAction(s, action, payload) {
     const magicMul = (g.spec === "magic" ? 1.25 : 1) * (1 + mSp.skillPower);
     if (sp.type === "damage") {
       const base = (stats.atk * 0.9 + (g.lvl || 1) * 5) * sp.power * magicMul;
-      const dmg = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
+      const wMul = (typeof weatherDmgMul === "function") ? weatherDmgMul(s) : 1;
+      const dmg = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2) * wMul));
       enemy.hp = Math.max(0, enemy.hp - dmg);
       log.push({ who: "gen", text: `${sp.icon} ${sp.name}: ${dmg} урона!` });
     } else if (sp.type === "heal") {
@@ -1175,7 +1187,7 @@ function dungeonAction(s, action, payload) {
     stats.mp = Math.min(stats.maxMp, stats.mp + Math.round(stats.maxMp * 0.20));
     stats.defending = false;
     stats.buffs = [];
-    d.enemy = makeEnemy(dg, d.room);
+    d.enemy = makeEnemy(dg, d.room, d.floor);
     log.push({ who: "sys", text: `Комната ${d.room}/${d.totalRooms}: ${d.enemy.icon} ${d.enemy.name} преграждает путь!` });
     d.log = log;
     return { ok: true, room: d.room };
@@ -1199,6 +1211,33 @@ function dungeonAction(s, action, payload) {
 
   d.log = log;
   return { ok: true };
+}
+
+/* Спуститься на следующий этаж: враги сильнее (+22% за этаж), награды жирнее (+35%).
+   Между этажами генерал восстанавливает 25% HP/MP (передышка). */
+function dungeonDescend(s) {
+  const d = s.dungeon;
+  if (!d || !d.canDescend) return { ok: false, why: "Спуститься можно только после победы на этаже" };
+  if ((d.floor || 1) >= (d.maxFloors || 1)) return { ok: false, why: "Это самый глубокий этаж" };
+  const dg = dungeonById(d.dungeonId);
+  const g = s.generals[d.gi];
+  d.floor = (d.floor || 1) + 1;
+  d.room = 1;
+  d.killed = [];
+  d.over = false;
+  d.result = null;
+  d.rewards = null;
+  d.canDescend = false;
+  d.enemyStun = 0;
+  if (g) {
+    d.gen.hp = Math.min(d.gen.maxHp, d.gen.hp + Math.round(d.gen.maxHp * 0.25));
+    d.gen.mp = Math.min(d.gen.maxMp, d.gen.mp + Math.round(d.gen.maxMp * 0.25));
+    d.gen.defending = false;
+    d.gen.buffs = [];
+  }
+  d.enemy = makeEnemy(dg, 1, d.floor);
+  d.log = (d.log || []).concat([{ who: "sys", text: `⬇️ Этаж ${d.floor}/${d.maxFloors}: ${d.enemy.icon} ${d.enemy.name} встречает в глубине! (+25% HP/маны за передышку)` }]);
+  return { ok: true, floor: d.floor };
 }
 
 /* Закрыть подземелье (вернуться на экран выбора). */
@@ -1450,4 +1489,179 @@ function moveHero(s, targetId) {
     ? `👑 Герой доложил из столицы и отдыхает.`
     : `🔭 Герой осмотрел «${t.name}» — земли открываются.`;
   return { ok: true, cost: c.cost, target: t, text };
+}
+
+
+/* ================= ПОГОДА И МИРОВЫЕ СОБЫТИЯ ================= */
+
+/* Погода обновляется раз в 2–6 часов; влияет на урон в подземельях. */
+function rollWeather(s) {
+  const now = Date.now();
+  if (s.weather && (s.weatherUntil || 0) > now) return s.weather;
+  const total = WEATHER.reduce((a, w) => a + w.weight, 0);
+  let r = Math.random() * total;
+  for (const w of WEATHER) { r -= w.weight; if (r <= 0) { s.weather = w.id; break; } }
+  s.weatherUntil = now + (2 + Math.random() * 4) * 3600000;
+  return s.weather;
+}
+
+function weatherDmgMul(s) {
+  const w = (typeof weatherById === "function") && weatherById(s.weather);
+  return w ? (w.dmgMul || 1) : 1;
+}
+
+/* Мировое событие: бросок не чаще часа, шанс 35%, длится 4–8 часов. */
+function rollWorldEvent(s) {
+  const now = Date.now();
+  if (s.worldEvent && (s.worldEvent.until || 0) > now) return s.worldEvent;
+  s.worldEvent = null;
+  if ((s.lastEventRoll || 0) > now - 3600000) return null;
+  s.lastEventRoll = now;
+  if (Math.random() >= 0.35) return null;
+  const total = WORLD_EVENTS.reduce((a, e) => a + e.weight, 0);
+  let r = Math.random() * total;
+  for (const e of WORLD_EVENTS) { r -= e.weight; if (r <= 0) { s.worldEvent = { id: e.id, until: now + e.dur }; return s.worldEvent; } }
+  return null;
+}
+
+function activeWorldEvent(s) {
+  if (!s.worldEvent || (s.worldEvent.until || 0) <= Date.now()) return null;
+  return WORLD_EVENTS.find(e => e.id === s.worldEvent.id) || null;
+}
+
+/* ================= РЕЙДЫ ВЛАДЫК ================= */
+
+function todayKey(d) { return (d || new Date()).toISOString().slice(0, 10); }
+
+/* Сила игрока: постройки + генералы + армия + артефакты + достижения + захваты. */
+function playerPower(s) {
+  let p = 0;
+  for (const lvl of Object.values(s.buildings || {})) p += (lvl || 0) * 10;
+  for (const g of s.generals || []) p += (g.lvl || 1) * 25 + (g.alive === false ? -10 : 0);
+  for (const n of Object.values(s.army || {})) p += (n || 0) * 3;
+  p += Object.keys(s.artifacts || {}).length * 5;
+  p += Object.keys(s.ach || {}).length * 10;
+  p += (s.captured || []).length * 20;
+  return Math.max(10, Math.round(p));
+}
+
+/* Цели недели: 6 владык, детерминированно от недели (mulberry32). */
+function raidTargets(s) {
+  const rnd = mulberry32(weekSeed() * 31 + 7);
+  const myP = playerPower(s);
+  const out = [];
+  for (let i = 0; i < RAID_CFG.count; i++) {
+    const power = Math.max(20, Math.round(myP * (0.5 + rnd() * 1.6)));
+    const wh = {
+      gold: Math.round((200 + power * 1.8) * (0.8 + rnd() * 0.5)),
+      wood: Math.round((150 + power * 1.2) * (0.8 + rnd() * 0.5)),
+      stone: Math.round((150 + power * 1.2) * (0.8 + rnd() * 0.5)),
+      iron: Math.round((120 + power * 1.0) * (0.8 + rnd() * 0.5)),
+      food: Math.round((120 + power * 1.0) * (0.8 + rnd() * 0.5)),
+    };
+    out.push({
+      id: "rl" + i,
+      name: RAID_NAMES[(weekSeed() + i) % RAID_NAMES.length],
+      icon: RAID_ICONS[(weekSeed() + i) % RAID_ICONS.length],
+      power, warehouse: wh, garrison: Math.round(power * 0.8),
+    });
+  }
+  return out;
+}
+
+function raidAttemptsLeft(s) {
+  const day = todayKey();
+  const used = (s.raidAttempts && s.raidAttempts.day === day) ? s.raidAttempts.used : 0;
+  return { left: Math.max(0, RAID_CFG.daily - used), used, max: RAID_CFG.daily };
+}
+
+/* Набег: шанс = 50% ± 90% от соотношения сил; победа = 20–55% склада владыки. */
+function raidLord(s, lordId) {
+  const now = Date.now();
+  const att = raidAttemptsLeft(s);
+  if (att.left <= 0) return { ok: false, why: "Набеги на сегодня кончились — вернитесь завтра" };
+  const t = raidTargets(s).find(x => x.id === lordId);
+  if (!t) return { ok: false, why: "Цель не найдена" };
+  const cd = (s.raided || {})[t.id];
+  if (cd && now - cd < RAID_CFG.cooldown) return { ok: false, why: "Этот владыка уже отбит — подождите 12 часов" };
+  s.raided = s.raided || {};
+  s.raided[t.id] = now;
+  s.raidAttempts = { day: todayKey(), used: att.used + 1 };
+  const myP = playerPower(s);
+  const chance = Math.max(0.05, Math.min(0.95, 0.5 + (myP - t.power) / Math.max(1, t.power) * 0.9));
+  const win = Math.random() < chance;
+  if (!win) return { ok: true, win: false, why: `${t.name} отражает набег и разбивает ваш отряд` };
+  const margin = Math.max(0.1, Math.min(1, chance + 0.15));
+  const loot = {};
+  const lootParts = [];
+  for (const [k, v] of Object.entries(t.warehouse)) {
+    const amt = Math.round(v * (0.2 + 0.35 * margin));
+    s.res[k] = (s.res[k] || 0) + amt;
+    loot[k] = amt;
+    lootParts.push(`${RES_ICON[k] || ""}${amt}`);
+  }
+  s.raidWins = (s.raidWins || 0) + 1;
+  return { ok: true, win: true, loot, lootText: lootParts.join(" ") };
+}
+
+/* Недельная таблица: 9 AI-владык + игрок, сортировка по силе. */
+function leaderboard(s) {
+  const myP = playerPower(s);
+  const rnd = mulberry32(weekSeed() * 17 + 3);
+  const lords = [];
+  for (let i = 0; i < 9; i++) {
+    lords.push({ id: "lb" + i, name: RAID_NAMES[(i + 3) % RAID_NAMES.length], power: Math.max(15, Math.round(myP * (0.4 + rnd() * 1.8))) });
+  }
+  lords.push({ id: "me", name: s.nickname || "Вы", power: myP, me: true });
+  lords.sort((a, b) => b.power - a.power);
+  return lords.slice(0, 10);
+}
+
+/* ================= ДОСТИЖЕНИЯ И СЕРИЯ ВХОДОВ ================= */
+
+function checkAchievements(s) {
+  s.ach = s.ach || {};
+  const fresh = [];
+  for (const a of ACHIEVEMENTS) {
+    if (s.ach[a.id]) continue;
+    let ok = false;
+    try { ok = !!a.check(s); } catch (e) { ok = false; }
+    if (ok) { s.ach[a.id] = Date.now(); fresh.push(a); }
+  }
+  return fresh;
+}
+
+/* Сумма бонусов выполненных достижений (для effectMult). */
+function achievementsDone(s) {
+  const out = {};
+  for (const id of Object.keys(s.ach || {})) {
+    const a = ACHIEVEMENTS.find(x => x.id === id);
+    if (a && a.bonus) for (const [k, v] of Object.entries(a.bonus)) out[k] = (out[k] || 0) + v;
+  }
+  return out;
+}
+
+/* Серия входов: день считается активным, если заходил сегодня или вчера. */
+function streakInfo(s) {
+  const st = s.streak || { count: 0, lastDay: "" };
+  const today = todayKey();
+  const yest = todayKey(new Date(Date.now() - 86400000));
+  const alive = st.lastDay === today || st.lastDay === yest;
+  const count = alive ? st.count : 0;
+  return { count, canClaim: st.lastDay !== today, next: STREAK_REWARDS[Math.min(count, STREAK_REWARDS.length - 1)] };
+}
+
+function claimStreak(s) {
+  const info = streakInfo(s);
+  if (!info.canClaim) return { ok: false, why: "Награда уже получена сегодня" };
+  s.streak = { count: info.count + 1, lastDay: todayKey() };
+  const rw = STREAK_REWARDS[Math.min(s.streak.count - 1, STREAK_REWARDS.length - 1)];
+  const parts = [];
+  if (rw.gold) { s.res.gold = (s.res.gold || 0) + rw.gold; parts.push(`💰${rw.gold}`); }
+  for (const [k, v] of Object.entries(rw)) {
+    if (k === "gold") continue;
+    s.res[k] = (s.res[k] || 0) + v;
+    parts.push(`${RES_ICON[k] || ""}${v}`);
+  }
+  return { ok: true, count: s.streak.count, text: parts.join(" ") };
 }

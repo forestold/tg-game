@@ -635,5 +635,152 @@ check("экспедиция стартовала", exp.ok === true);
   check("v3: захваты влияют на доход", out.rates);
 }
 
+// ===== v4: этажи подземелий / погода / события / рейды / достижения / серия =====
+{
+  const out = run(`(function(){
+    var s = newState("тестv4", "kageri");
+    s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+      params:{ atk:100, def:60, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 }, equip:{}, history:[] });
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    var res = {};
+
+    // --- Этажи подземелий ---
+    res.floors = dungeonById("dg_goblin").floors === 3 && dungeonById("dg_beacon").floors === 10;
+    // Фиксируем Math.random, чтобы e1/e3 выбирали одного и того же монстра
+    var origRandom2 = Math.random;
+    Math.random = () => 0.5;
+    var e1 = makeEnemy(dungeonById("dg_goblin"), 1, 1);
+    var e3 = makeEnemy(dungeonById("dg_goblin"), 1, 3);
+    res.floorScale = e3.maxHp > e1.maxHp && e3.atk > e1.atk;
+    Math.random = origRandom2;
+    var sd = startDungeon(s, "dg_goblin", 0);
+    res.start = sd.ok === true && s.dungeon.floor === 1 && s.dungeon.maxFloors === 3;
+    var guard = 0;
+    while (s.dungeon && !s.dungeon.over && guard++ < 60) {
+      s.dungeon.enemy.hp = 1;
+      s.dungeon.gen.hp = s.dungeon.gen.maxHp;
+      dungeonAction(s, "attack");
+    }
+    res.win = s.dungeon.over === true && s.dungeon.result === "win";
+    res.canDescend = s.dungeon.canDescend === true;
+    res.depth1 = s.depthRecord === 1;
+    var desc = dungeonDescend(s);
+    res.descend = desc.ok === true && s.dungeon.floor === 2 && s.dungeon.over === false && s.dungeon.canDescend === false;
+    // Сравниваем того же монстра на 1 и 2 этаже (детерминированно)
+    Math.random = () => 0.5;
+    var e2same = makeEnemy(dungeonById("dg_goblin"), 1, 2);
+    Math.random = origRandom2;
+    res.stronger = e2same.maxHp > e1.maxHp && e2same.atk > e1.atk;
+    guard = 0;
+    while (s.dungeon && !s.dungeon.over && guard++ < 60) {
+      s.dungeon.enemy.hp = 1;
+      s.dungeon.gen.hp = s.dungeon.gen.maxHp;
+      dungeonAction(s, "attack");
+    }
+    res.win2 = s.dungeon.result === "win" && s.depthRecord === 2;
+    dungeonDescend(s);
+    res.floor3 = s.dungeon.floor === 3;
+    guard = 0;
+    while (s.dungeon && !s.dungeon.over && guard++ < 60) {
+      s.dungeon.enemy.hp = 1;
+      s.dungeon.gen.hp = s.dungeon.gen.maxHp;
+      dungeonAction(s, "attack");
+    }
+    res.win3 = s.dungeon.result === "win" && s.dungeon.canDescend === false;
+    res.maxFloor = dungeonDescend(s).ok === false;
+
+    // --- Погода ---
+    var w = rollWeather(s);
+    res.weather = !!w && WEATHER.some(x => x.id === s.weather) && s.weatherUntil > Date.now();
+    res.weatherMul = typeof weatherDmgMul(s) === "number" && weatherDmgMul(s) > 0;
+    s.weather = "heat";
+    res.heatMul = weatherDmgMul(s) > 1;
+    s.weather = "storm";
+    res.stormMul = weatherDmgMul(s) < 1;
+
+    // --- Мировые события ---
+    s.worldEvent = { id: "caravan", until: Date.now() + 3600000 };
+    var wev = activeWorldEvent(s);
+    res.event = !!wev && wev.name === "Караван купцов";
+    var mWith = effectMult(s);
+    s.worldEvent = null;
+    var mWithout = effectMult(s);
+    res.eventEffect = mWith.prod > mWithout.prod;
+    res.eventExpired = activeWorldEvent({ worldEvent: { id: "caravan", until: Date.now() - 1000 } }) === null;
+
+    // --- Рейды ---
+    var tg = raidTargets(s);
+    res.targets = tg.length === RAID_CFG.count && tg.every(t => t.power > 0 && t.warehouse.gold > 0);
+    res.deterministic = JSON.stringify(raidTargets(s)) === JSON.stringify(tg);
+    res.attempts = raidAttemptsLeft(s).left === RAID_CFG.daily;
+    // Детерминированная победа: подменяем Math.random (шанс рейда всегда >= 0.05)
+    var origRandom = Math.random;
+    Math.random = () => 0.01;
+    var r1 = raidLord(s, tg[0].id);
+    res.raidFirst = r1.ok === true && r1.win === true;
+    res.raidUsed = raidAttemptsLeft(s).used === 1;
+    var cd = raidLord(s, tg[0].id);
+    res.raidCooldown = cd.ok === false;
+    var wins = 0;
+    for (var i = 1; i < tg.length && wins < 1; i++) {
+      var r = raidLord(s, tg[i].id);
+      if (r.ok && r.win) wins++;
+    }
+    Math.random = origRandom;
+    res.raidWin = wins >= 1;
+    res.raidLoot = (s.res.gold || 0) > 0;
+    var lb = leaderboard(s);
+    res.lb = lb.length === 10 && lb.some(e => e.me === true);
+    res.lbSorted = lb.every((e, i) => i === 0 || lb[i-1].power >= e.power);
+
+    // --- Достижения ---
+    s.ach = {};
+    s.buildings.townhall = 3; s.buildings.market = 2; s.buildings.mage_guild = 3; s.buildings.wall = 3;
+    var fresh = checkAchievements(s);
+    res.achTownhall = fresh.some(a => a.id === "townhall3") && fresh.some(a => a.id === "market2") && fresh.some(a => a.id === "guild3");
+    var mAch = effectMult(s);
+    s.ach = {};
+    var mNoAch = effectMult(s);
+    res.achInMult = mAch.gold > mNoAch.gold && mAch.skillPower > mNoAch.skillPower;
+    s.ach = { townhall3: Date.now() };
+    var fresh3 = checkAchievements(s);
+    res.achNoDup = !fresh3.some(a => a.id === "townhall3");
+
+    // --- Серия входов ---
+    s.streak = { count: 0, lastDay: "" };
+    var si = streakInfo(s);
+    res.streakCan = si.canClaim === true && si.count === 0;
+    var gold0 = s.res.gold || 0;
+    var cl = claimStreak(s);
+    res.streakClaim = cl.ok === true && cl.count === 1 && (s.res.gold || 0) >= gold0 + 200;
+    res.streakDup = claimStreak(s).ok === false;
+    s.streak = { count: 5, lastDay: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10) };
+    res.streakReset = streakInfo(s).count === 0;
+    s.streak = { count: 5, lastDay: new Date(Date.now() - 86400000).toISOString().slice(0, 10) };
+    res.streakAlive = streakInfo(s).count === 5;
+
+    return res;
+  })()`);
+  check("v4: у подземелий есть этажи", out.floors);
+  check("v4: враги сильнее на глубине", out.floorScale);
+  check("v4: старт с этажностью", out.start);
+  check("v4: победа на 1 этаже", out.win && out.canDescend);
+  check("v4: depthRecord обновлён", out.depth1 && out.win2);
+  check("v4: спуск на 2 этаж", out.descend && out.stronger);
+  check("v4: 3 этаж = максимальный", out.floor3 && out.win3 && out.maxFloor);
+  check("v4: погода выпадает", out.weather);
+  check("v4: множитель урона погоды", out.weatherMul && out.heatMul && out.stormMul);
+  check("v4: мировое событие активно", out.event);
+  check("v4: событие влияет на effectMult и истечает", out.eventEffect && out.eventExpired);
+  check("v4: 6 детерминированных целей", out.targets && out.deterministic);
+  check("v4: лимит набегов и кулдаун", out.attempts && out.raidFirst && out.raidUsed && out.raidCooldown);
+  check("v4: рейд принёс добычу", out.raidWin && out.raidLoot);
+  check("v4: таблица лидеров", out.lb && out.lbSorted);
+  check("v4: достижения выдаются", out.achTownhall);
+  check("v4: бонусы достижений в effectMult, без дублей", out.achInMult && out.achNoDup);
+  check("v4: серия входов и награда", out.streakCan && out.streakClaim && out.streakDup);
+  check("v4: сброс серии после пропуска", out.streakReset && out.streakAlive);
+}
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

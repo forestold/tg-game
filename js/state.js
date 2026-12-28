@@ -202,6 +202,16 @@ function newState(nickname, factionId) {
     worldMap: null,           // полноценная карта мира: активное исследование
     adventure: null,          // постоянная карта приключений (Heroes-стиль): город/шахта/бой (монстры, локации, выход)
     dungeonStats: { runs: 0, wins: 0 },
+    depthRecord: 0,             // рекорд глубины подземелий (этаж)
+    weather: null,              // текущая погода (id из WEATHER)
+    weatherUntil: 0,            // до какого времени
+    worldEvent: null,           // активное мировое событие {id, until}
+    lastEventRoll: 0,           // анти-спам броска событий
+    raidAttempts: { day: "", used: 0 },  // дневные лимиты рейдов
+    raided: {},                 // { lordId: timestamp последнего набега }
+    raidWins: 0,                // побед в рейдах
+    ach: {},                    // достижения: { id: timestamp }
+    streak: { count: 0, lastDay: "" },   // серия входов
     // великий мир: странствия генералов по диким землям
     journey: null,            // { generalId, toId, fromX, fromY, toX, toY, start, end }
     discovered: [],           // исследованные дикие земли (id локаций)

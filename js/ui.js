@@ -172,6 +172,7 @@ const TABS = [
   { id: "social", icon: "👥", name: "Социум" },
   { id: "bestiary", icon: "📖", name: "Бестиарий" },
   { id: "dungeons", icon: "🕳️", name: "Подземелья" },
+  { id: "raid", icon: "🔥", name: "Рейды" },
 ];
 
 function render() {
@@ -226,6 +227,7 @@ function render() {
   else if (screen === "social") renderSocial(host);
   else if (screen === "bestiary") renderBestiary(host);
   else if (screen === "dungeons") renderDungeons(host);
+  else if (screen === "raid") renderRaids(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
 
@@ -327,7 +329,7 @@ function renderDungeons(host) {
             <span class="dng-icon">${dg.icon}</span>
             <div class="dng-head-txt">
               <div class="dng-name">${dg.name}</div>
-              <div class="dng-tier">Тир ${dg.tier} · ${dg.rooms} комн. · ${"👑".repeat(1)}</div>
+              <div class="dng-tier">Тир ${dg.tier} · ${dg.rooms} комн. · ${dg.floors || 1} эт. · ${"👑".repeat(1)}</div>
             </div>
           </div>
           <div class="dng-desc">${dg.desc}</div>
@@ -471,7 +473,7 @@ function renderCombat(host) {
   host.innerHTML = `
     <div class="cb-top" style="--fc:${f.color}">
       <button class="cb-flee" data-flee="1">🏃 Отступить</button>
-      <div class="cb-room">${dg.icon} ${dg.name} · Комната ${d.room}/${d.totalRooms}</div>
+      <div class="cb-room">${dg.icon} ${dg.name} · Этаж ${d.floor || 1}/${d.maxFloors || 1} · Комната ${d.room}/${d.totalRooms}</div>
     </div>
 
     <div class="cb-arena">
@@ -595,11 +597,18 @@ function renderDungeonResult(host) {
       <div class="dr-sub">${dg.icon} ${dg.name}</div>
       ${rewardHtml}
       <div class="dr-actions">
+        ${d.canDescend && d.result === "win" ? `<button class="btn ghost" data-dndescend="1">⬇️ Глубже — этаж ${(d.floor || 1) + 1}/${d.maxFloors}</button>` : ""}
         <button class="btn primary" data-dnclose="1">Завершить</button>
       </div>
     </div>`;
 
   host.querySelector("[data-dnclose]").onclick = () => { dungeonClose(S); screen = "dungeons"; render(); };
+  const descBtn = host.querySelector("[data-dndescend]");
+  if (descBtn) descBtn.onclick = () => {
+    const res = dungeonDescend(S);
+    if (res.ok) { screen = "dungeons"; render(); }
+    else toast(res.why);
+  };
 }
 
 /* ---------- Пространственная карта (Heroes-стиль) ---------- */
@@ -1412,6 +1421,8 @@ function renderHome(host) {
       </div>
     </section>
 
+    ${weatherEventStrip()}
+    ${streakStrip()}
     <section class="panel advisor-strip" style="--fc:${f.color}">
       <div class="advisor-portrait">${protagonistSVG(S.faction)}</div>
       <div class="advisor-body">
@@ -2801,6 +2812,20 @@ function renderEvents(body) {
       <div class="ip-row"><span>Разведано объектов</span><b>${(S.scouted || []).length}</b></div>
       <div class="ip-row"><span>Тренировано войск</span><b>${Object.values(S.trainedTotal || {}).reduce((a, b) => a + b, 0)}</b></div>
       <div class="ip-row"><span>Способностей активировано</span><b>${S.abilitiesUsed || 0}</b></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">🏆 Достижения <span class="head-note">${Object.keys(S.ach || {}).length}/${ACHIEVEMENTS.length}</span></div>
+      <div class="qlist">
+        ${ACHIEVEMENTS.map(a => {
+          const done = !!(S.ach || {})[a.id];
+          return `<div class="qrow ${done ? "done" : ""}">
+            <span>${done ? "✅" : "⬜"} ${a.icon} <b>${a.name}</b> — ${a.desc}</span>
+            <span class="q-reward">${done ? `«${a.title}»` : "—"}</span>
+          </div>`;
+        }).join("")}
+      </div>
+      <p class="empty">Выполненные достижения дают титулы и постоянные бонусы (атака, добыча, скорость…).</p>
     </section>`;
 }
 
@@ -2879,6 +2904,11 @@ function tick() {
   const newQuests = checkQuests(S);
   for (const d of done) toast(d);
   for (const q of newQuests) toast(`📜 Квест выполнен: ${q.text}`);
+  // Погода и мировые события (дешёвые проверки, бросок внутри с анти-спамом)
+  if (typeof rollWeather === "function") rollWeather(S);
+  if (typeof rollWorldEvent === "function") rollWorldEvent(S);
+  const newAch = (typeof checkAchievements === "function") ? checkAchievements(S) : [];
+  for (const a of newAch) toast(`🏆 Достижение: ${a.icon} ${a.name}!`);
 
   // бой из странствия: автопереход на экран подземелий
   if (S.dungeon && !S.dungeon.over && S.dungeon.fromJourney && screen !== "dungeons" && !mapInteracting) {
@@ -2916,3 +2946,70 @@ function boot() {
 }
 
 document.addEventListener("DOMContentLoaded", boot);
+
+/* ---------- Погода, события, серия входов, рейды ---------- */
+
+/* Полоска погоды и активного мирового события на главной. */
+function weatherEventStrip() {
+  const now = Date.now();
+  const w = (typeof WEATHER !== "undefined") && WEATHER.find(x => x.id === S.weather);
+  const ev = (typeof activeWorldEvent === "function") ? activeWorldEvent(S) : null;
+  if (!w && !ev) return "";
+  const chips = [];
+  if (w) chips.push(`<span class="chip">${w.icon} ${w.name}${w.dmgMul !== 1 ? ` · урон ×${w.dmgMul.toFixed(2)}` : ""}</span>`);
+  if (ev) chips.push(`<span class="chip" style="${ev.bad ? "color:#f87171" : "color:#4ade80"}">${ev.icon} ${ev.name}: ${ev.desc} · ещё ${fmtTime(Math.max(0, ev.until - now))}</span>`);
+  return `<section class="panel" style="padding:8px 12px"><div class="hh-chips">${chips.join("")}</div></section>`;
+}
+
+/* Серия входов: кнопка ежедневной награды или счётчик серии. */
+function streakStrip() {
+  const st = (typeof streakInfo === "function") ? streakInfo(S) : { count: 0, canClaim: false };
+  if (st.canClaim) return `<section class="panel" style="padding:10px 12px"><button class="btn primary sm" onclick="claimStreakAndRender()">🎁 Ежедневная награда — серия ${st.count + 1} дн.!</button></section>`;
+  if (st.count > 0) return `<div class="hh-chips" style="margin-top:6px"><span class="chip">🔥 Серия входов: ${st.count} дн. — награда завтра</span></div>`;
+  return "";
+}
+
+function claimStreakAndRender() {
+  const res = claimStreak(S);
+  if (res.ok) toast(`🎁 Серия ${res.count} дн.: ${res.text}`);
+  else toast(res.why);
+  render();
+}
+
+/* Экран рейдов: 6 владык недели + недельная таблица лидеров. */
+function renderRaids(host) {
+  const now = Date.now();
+  const targets = raidTargets(S);
+  const att = raidAttemptsLeft(S);
+  const lb = leaderboard(S);
+  const myP = playerPower(S);
+  host.innerHTML = `
+    <section class="panel" style="--fc:${factionOf(S).color}">
+      <div class="panel-head">🔥 Рейды владык <span class="head-note">набегов сегодня: ${att.used}/${att.max}</span></div>
+      <p class="city-hint">Ваша сила: <b>${myP}</b>. Атакуйте соперников — победа приносит часть их склада. Цели обновляются раз в неделю, на один владыку — набег раз в 12 часов.</p>
+      <div class="bgrid">
+        ${targets.map(t => {
+          const cd = (S.raided || {})[t.id];
+          const onCd = cd && now - cd < RAID_CFG.cooldown;
+          const chance = Math.max(5, Math.min(95, Math.round(50 + (myP - t.power) / Math.max(1, t.power) * 90)));
+          const wh = Object.entries(t.warehouse).map(([k, v]) => `${RES_ICON[k] || ""}${v}`).join(" ");
+          return `<div class="bcard">
+            <div class="bc-top"><span class="bc-icon">${t.icon}</span><b>${t.name}</b><span class="bc-lvl">сила ${t.power}</span></div>
+            <div class="bc-desc">Склад: ${wh}</div>
+            <div class="bc-cost">Гарнизон: ${t.garrison} · шанс ≈ ${chance}%${onCd ? ` · отбит, снова через ${fmtTime(cd + RAID_CFG.cooldown - now)}` : ""}</div>
+            <button class="btn primary sm" data-raid="${t.id}" ${onCd || att.left <= 0 ? "disabled" : ""}>⚔️ Атаковать</button>
+          </div>`;
+        }).join("")}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">🏆 Сильнейшие владыки недели</div>
+      ${lb.map((e, i) => `<div class="qrow ${e.me ? "done" : ""}"><span>${i + 1}. ${e.me ? "⭐ " : ""}${e.name}${e.me ? " (вы)" : ""}</span><span class="q-reward">сила ${e.power}</span></div>`).join("")}
+    </section>`;
+  host.querySelectorAll("[data-raid]").forEach(b => b.onclick = () => {
+    const res = raidLord(S, b.dataset.raid);
+    if (!res.ok) { toast(res.why); return; }
+    toast(res.win ? `⚔️ Победа! Добыча: ${res.lootText}` : `💀 ${res.why}`);
+    render();
+  });
+}

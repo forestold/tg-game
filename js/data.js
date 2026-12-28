@@ -885,25 +885,25 @@ const DUNGEON_BOSSES = {
 const DUNGEONS = [
   {
     id: "dg_goblin", name: "Пещеры гоблинов", icon: "🕳️", tier: 1,
-    energy: 8, reqLvl: 1, rooms: 3,
+    energy: 8, reqLvl: 1, rooms: 3, floors: 3,
     desc: "Сырые тоннели под холмами. Гоблины копят там руду и похищают скот.",
     reward: { gold: [120, 200], res: { iron: 200, food: 150 }, xp: 50, potions: { hp: 1 }, artTier: 1, artChance: 0.15, equipChance: 0.25 },
   },
   {
     id: "dg_orc", name: "Ущелье орков", icon: "⛰️", tier: 2,
-    energy: 14, reqLvl: 3, rooms: 3,
+    energy: 14, reqLvl: 3, rooms: 3, floors: 5,
     desc: "Скальные ущелья, где орки куют оружие из костей павших врагов.",
     reward: { gold: [280, 420], res: { iron: 400, stone: 300 }, xp: 120, potions: { hp: 1, mp: 1 }, artTier: 2, artChance: 0.25, equipChance: 0.35 },
   },
   {
     id: "dg_wyvern", name: "Гнездо виверн", icon: "🐉", tier: 3,
-    energy: 22, reqLvl: 6, rooms: 4,
+    energy: 22, reqLvl: 6, rooms: 4, floors: 7,
     desc: "Гнёзда виверн в высотных пещерах. Воздух пропитан серой и страхом.",
     reward: { gold: [520, 760], res: { iron: 700, wood: 500 }, xp: 260, potions: { hp: 2 }, artTier: 3, artChance: 0.35, equipChance: 0.45 },
   },
   {
     id: "dg_beacon", name: "Маятник бездны", icon: "🔥", tier: 4,
-    energy: 32, reqLvl: 10, rooms: 4,
+    energy: 32, reqLvl: 10, rooms: 4, floors: 10,
     desc: "Разлом к бездне. Демоны охраняют древний маятник, качающий миры.",
     reward: { gold: [900, 1400], res: { iron: 1200, gold: 200 }, xp: 520, potions: { hp: 2, mp: 2 }, artTier: 4, artChance: 0.50, equipChance: 0.60 },
   },
@@ -1150,3 +1150,116 @@ function worldLocById(id) { return WORLD_LOCS.find(l => l.id === id); }
 /* Скорость и время странствия генерала. */
 const JOURNEY_CFG = { msPerUnit: 550, minMs: 15000 };
 const WILD_COOLDOWN = 90 * 60000; // 90 минут: стражи зачищенной дикой земли возрождаются
+
+/* ================= МИРОВЫЕ СОБЫТИЯ И ПОГОДА =================
+   Каждые несколько часов на мире может вспыхнуть событие (караван, фестиваль,
+   миграция драконов…) и смениться погода. События дают баффы/дебаффы экономике,
+   погода влияет на урон в подземельях. */
+
+const WORLD_EVENTS = [
+  { id: "caravan", name: "Караван купцов", icon: "🐫", desc: "+20% добыча ресурсов", effect: { prod: 0.2 }, dur: 6 * 3600000, weight: 30 },
+  { id: "festival", name: "Фестиваль урожая", icon: "🎆", desc: "+15% доход золота", effect: { gold: 0.15 }, dur: 4 * 3600000, weight: 25 },
+  { id: "dragon_migration", name: "Миграция драконов", icon: "🐉", desc: "+25% шанс артефактов в подземельях", artChance: 0.25, dur: 8 * 3600000, weight: 15 },
+  { id: "moon_festival", name: "Праздник луны", icon: "🌕", desc: "+30% опыт генералов", effect: { genXp: 0.3 }, dur: 6 * 3600000, weight: 12 },
+  { id: "storm_front", name: "Фронт бурь", icon: "⛈️", desc: "−10% атака войск", effect: { atk: -0.1 }, dur: 4 * 3600000, weight: 10, bad: true },
+  { id: "plague", name: "Эпизоотия", icon: "☠️", desc: "−10% добыча ресурсов", effect: { prod: -0.1 }, dur: 5 * 3600000, weight: 8, bad: true },
+];
+
+const WEATHER = [
+  { id: "clear", name: "Ясно", icon: "☀️", dmgMul: 1.0, weight: 40 },
+  { id: "rain", name: "Дождь", icon: "🌧️", dmgMul: 0.95, weight: 20 },
+  { id: "storm", name: "Буря", icon: "⛈️", dmgMul: 0.9, weight: 12 },
+  { id: "heat", name: "Жара", icon: "🔥", dmgMul: 1.08, weight: 10 },
+  { id: "fog", name: "Туман", icon: "🌫️", dmgMul: 0.95, weight: 12 },
+  { id: "wind", name: "Ветер", icon: "💨", dmgMul: 1.0, weight: 16 },
+];
+
+function weatherById(id) { return WEATHER.find(w => w.id === id) || null; }
+
+/* ================= РЕЙДЫ ВЛАДЫК (АСИНХРОННЫЙ PVP) =================
+   Соперники-владыки генерируются детерминированно на неделю вперёд.
+   Атака: твоя сила (постройки+генералы+армия+артефакты) против силы владыки.
+   Победа = % его склада. Набеги: 5 в день, кулдаун 12ч на владыку. */
+
+const RAID_CFG = { daily: 5, cooldown: 12 * 3600000, count: 6 };
+
+const RAID_NAMES = [
+  "Акаци Чёрный Ветер", "Сэйро Урагана", "Мирра Nightbloom", "Кайто Пепельный",
+  "Юна Тихий Шторм", "Дрен Каменный Щит", "Люмина Заря", "Тарг Грозный",
+  "Сора Лунный Серп", "Рендо Стальной", "Элиса Ветер Severs", "Гром Маркграф",
+];
+const RAID_ICONS = ["🏰", "⚔️", "🐉", "🌙", "🔥", "🌊", "🗼", "🦅", "🌸", "🛡️", "🌪️", "⚡"];
+
+function weekSeed() { return Math.floor(Date.now() / (7 * 86400000)); }
+
+/* Детерминированный ГПСЧ (mulberry32) — одни и те же владыки всю неделю. */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ================= ДОСТИЖЕНИЯ И ТИТУЛЫ =================
+   30+ достижений: каждое выполнено — титул и постоянный бонус в effectMult.
+   Плюс ежедневная серия входов (streak) с растущей наградой (кап 7 дней). */
+
+const ACHIEVEMENTS = [
+  // Строительство
+  { id: "build_any", name: "Первый камень", icon: "🧱", desc: "Иметь 5 построек любого уровня", check: s => Object.values(s.buildings || {}).filter(l => l > 0).length >= 5, bonus: { buildSpeed: 0.01 }, title: "Зодчий" },
+  { id: "build_10", name: "Разорение lands", icon: "🏗️", desc: "Иметь 10 построек любого уровня", check: s => Object.values(s.buildings || {}).filter(l => l > 0).length >= 10, bonus: { buildSpeed: 0.02 }, title: "Зодчий" },
+  { id: "build_20", name: "Град-крепость", icon: "🏯", desc: "Иметь 16 построек любого уровня", check: s => Object.values(s.buildings || {}).filter(l => l > 0).length >= 16, bonus: { buildSpeed: 0.04 }, title: "Градоначальник" },
+  { id: "townhall3", name: "Управление", icon: "🏛️", desc: "Ратуша 3 уровня", check: s => (s.buildings.townhall || 0) >= 3, bonus: { gold: 0.02 }, title: "Управитель" },
+  { id: "market2", name: "Купец", icon: "⚖️", desc: "Рынок 2 уровня", check: s => (s.buildings.market || 0) >= 2, bonus: { loot: 0.02 }, title: "Купец" },
+  { id: "guild3", name: "Магистр", icon: "🔮", desc: "Гильдия магов 3 уровня", check: s => (s.buildings.mage_guild || 0) >= 3, bonus: { skillPower: 0.03 }, title: "Магистр" },
+  { id: "wall3", name: "Бастион", icon: "🧱", desc: "Стена 3 уровня", check: s => (s.buildings.wall || 0) >= 3, bonus: { def: 0.02 }, title: "Бастион" },
+  // Армия
+  { id: "army_20", name: "Дружина", icon: "⚔️", desc: "Подготовь 20 воинов", check: s => Object.values(s.trainedTotal || {}).reduce((a, b) => a + b, 0) >= 20, bonus: { atk: 0.01 }, title: "Капитан" },
+  { id: "army_100", name: "Полк", icon: "🛡️", desc: "Подготовь 100 воинов", check: s => Object.values(s.trainedTotal || {}).reduce((a, b) => a + b, 0) >= 100, bonus: { atk: 0.02 }, title: "Полковник" },
+  { id: "army_500", name: "Легион", icon: "🏴", desc: "Подготовь 500 воинов", check: s => Object.values(s.trainedTotal || {}).reduce((a, b) => a + b, 0) >= 500, bonus: { atk: 0.04 }, title: "Маршал" },
+  { id: "power_800", name: "Стальная сила", icon: "💪", desc: "Сила армии (атк+защ) 800+", check: s => { const p = armyPower(s); return p.atk + p.def >= 800; }, bonus: { losses: -0.02 }, title: "Непобедимый" },
+  // Подземелья
+  { id: "dg_first", name: "Первый спуск", icon: "🕳️", desc: "Победи в подземелье", check: s => (s.dungeonStats || {}).wins >= 1, bonus: { loot: 0.01 }, title: "Искатель" },
+  { id: "dg_10", name: "Подземный исследователь", icon: "🔦", desc: "10 побед в подземельях", check: s => (s.dungeonStats || {}).wins >= 10, bonus: { loot: 0.02 }, title: "Искатель глубин" },
+  { id: "dg_50", name: "Повелитель глубин", icon: "🌋", desc: "50 побед в подземельях", check: s => (s.dungeonStats || {}).wins >= 50, bonus: { loot: 0.05 }, title: "Повелитель глубин" },
+  { id: "depth_5", name: "Глубже!", icon: "⬇️", desc: "Достигни 5 этажа подземелья", check: s => (s.depthRecord || 0) >= 5, bonus: { atk: 0.01 }, title: "Родокопатель" },
+  { id: "depth_8", name: "Бездна зовёт", icon: "🌀", desc: "Достигни 8 этажа подземелья", check: s => (s.depthRecord || 0) >= 8, bonus: { atk: 0.03 }, title: "Ходящая бездна" },
+  { id: "kills_100", name: "Охотник", icon: "🏹", desc: "Убей 100 чудовищ", check: s => (s.monsterKills || 0) + Object.values(s.kills || {}).reduce((a, b) => a + b, 0) >= 100, bonus: { loot: 0.02 }, title: "Охотник" },
+  // Артефакты
+  { id: "art_10", name: "Коллекционер", icon: "📦", desc: "10 артефактов", check: s => Object.keys(s.artifacts || {}).length >= 10, bonus: { luck: 0.02 }, title: "Коллекционер" },
+  { id: "art_30", name: "Собиратель реликвий", icon: "🏺", desc: "30 артефактов", check: s => Object.keys(s.artifacts || {}).length >= 30, bonus: { luck: 0.05 }, title: "Реликварий" },
+  { id: "art_legend", name: "Легенда", icon: "✨", desc: "Первый легендарный артефакт", check: s => Object.keys(s.artifacts || {}).some(id => { const a = ARTIFACTS.find(x => x.id === id); return a && a.rarity === "legendary"; }), bonus: { skillPower: 0.02 }, title: "Легенда" },
+  { id: "set_first", name: "Сборщик", icon: "🔨", desc: "Собери первый сет-артефакт", check: s => !!(s.artifacts || {}).statue_of_legion || !!(s.artifacts || {}).dragons_father_strength || !!(s.artifacts || {}).undead_kings_cloak, bonus: { loot: 0.02 }, title: "Сборщик" },
+  // Мир
+  { id: "cap_3", name: "Фронтир", icon: "🚩", desc: "Захвати 3 объекта", check: s => (s.captured || []).length >= 3, bonus: { prod: 0.02 }, title: "Завоеватель" },
+  { id: "cap_10", name: "Империя", icon: "🗺️", desc: "Захвати 10 объектов", check: s => (s.captured || []).length >= 10, bonus: { prod: 0.05 }, title: "Импратор" },
+  { id: "scout_5", name: "Стратег", icon: "🔭", desc: "Разведать 5 объектов", check: s => (s.scouted || []).length >= 5, bonus: { loot: 0.02 }, title: "Стратег" },
+  { id: "quest_all", name: "Советник доволен", icon: "📜", desc: "Выполни все квесты советника", check: s => QUESTS.every(q => s.quests[q.id]), bonus: { gold: 0.03 }, title: "Друг Рэна" },
+  { id: "research_5", name: "Учёный", icon: "📚", desc: "Изучи 5 технологий", check: s => (s.researchDone || []).length >= 5, bonus: { research: 0.05 }, title: "Учёный" },
+  { id: "research_10", name: "Архимаг науки", icon: "🔬", desc: "Изучи 10 технологий", check: s => (s.researchDone || []).length >= 10, bonus: { research: 0.12 }, title: "Архимаг" },
+  // Экономика
+  { id: "gold_10k", name: "Сокровищница", icon: "💰", desc: "Накопи 10 000 золота", check: s => (s.res.gold || 0) >= 10000, bonus: { gold: 0.02 }, title: "Сокровищник" },
+  { id: "res_5k", name: "Полные амбары", icon: "🏬", desc: "5000 любого ресурса", check: s => Object.values(s.res || {}).some(v => v >= 5000), bonus: { prod: 0.02 }, title: "Хозяин складов" },
+  { id: "rate_50", name: "Золотой поток", icon: "🌊", desc: "Доход 50+ золота в час", check: s => rates(s).gold >= 50, bonus: { gold: 0.04 }, title: "Золотое руно" },
+  // Рейды и серия
+  { id: "raid_first", name: "Первый набег", icon: "🔥", desc: "Победи в рейде владыки", check: s => (s.raidWins || 0) >= 1, bonus: { atk: 0.01 }, title: "Набегчик" },
+  { id: "raid_10", name: "Гроза владык", icon: "⚡", desc: "Победи в 10 рейдах", check: s => (s.raidWins || 0) >= 10, bonus: { atk: 0.04 }, title: "Гроза владык" },
+  { id: "streak_7", name: "Верность", icon: "🔥", desc: "Серия входов 7 дней", check: s => (s.streak || {}).count >= 7, bonus: { energyRegen: 0.05 }, title: "Постоянный гость" },
+  { id: "streak_30", name: "Железная воля", icon: "⛓️", desc: "Серия входов 30 дней", check: s => (s.streak || {}).count >= 30, bonus: { energyRegen: 0.12 }, title: "Железная воля" },
+  // Прочее
+  { id: "spec_any", name: "Путь избран", icon: "⭐", desc: "Выбери специализацию генералу", check: s => (s.generals || []).some(g => g.spec), bonus: { genXp: 0.05 }, title: "Избранный" },
+  { id: "spells_3", name: "Чародей", icon: "🪄", desc: "Выучи 3 заклинания", check: s => Object.keys(s.spells || {}).length >= 3, bonus: { skillPower: 0.03 }, title: "Чародей" },
+  { id: "bestiary_half", name: "Знаток тварей", icon: "📖", desc: "Заполни половину бестиария", check: s => Object.entries(s.kills || {}).filter(([id, n]) => n > 0 && monsterDef(id)).length >= Math.ceil(MONSTERS.length / 2), bonus: { loot: 0.03 }, title: "Бестиарий" },
+];
+
+const STREAK_REWARDS = [
+  { gold: 200 },
+  { gold: 400, wood: 300 },
+  { gold: 600, iron: 300 },
+  { gold: 800, food: 500 },
+  { gold: 1000, stone: 500 },
+  { gold: 1500, iron: 500, wood: 500 },
+  { gold: 2500, wood: 800, stone: 800, iron: 800, food: 800 },
+];
