@@ -1715,3 +1715,18 @@ body::after {
 .csk-icon .art-img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; }
 .v6-slot .art-img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
 .v6-slot.filled .vs-plus .art-img { display: none; }
+
+/* ===== Карта города: ратуша в центре, участки вокруг ===== */
+.town-wrap { display: flex; flex-direction: column; gap: 8px; }
+.town-map { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.town-hall { grid-area: 4 / 4 / 6 / 6; position: relative; border: 2px solid var(--gold, #ffd166); border-radius: 10px; overflow: hidden; background: var(--panel3, #1a1530); display: flex; align-items: flex-end; justify-content: center; box-shadow: 0 0 10px rgba(255, 209, 102, .35); }
+.town-hall img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2; }
+.town-hall-ico { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; z-index: 1; }
+.town-hall-name { position: relative; z-index: 3; width: 100%; text-align: center; font-size: 10px; padding: 2px 0; background: rgba(0, 0, 0, .65); color: var(--gold, #ffd166); }
+.plot { position: relative; aspect-ratio: 1; border: 1px solid #ffffff14; border-radius: 6px; background: #233d28 url('../assets/art/city/plot_grass.webp') center/cover; cursor: pointer; padding: 0; overflow: hidden; }
+.plot-ico { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; z-index: 1; }
+.plot-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2; }
+.plot-plus { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, .35); font-size: 15px; z-index: 1; }
+.plot.sel { outline: 2px solid var(--gold, #ffd166); z-index: 3; }
+.plot.built { box-shadow: 0 0 6px rgba(255, 209, 102, .3); }
+.town-caption { margin: 0; font-size: 12px; }

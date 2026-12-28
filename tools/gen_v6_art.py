@@ -35,6 +35,8 @@ CATEGORIES = {
     "exp": "expedition",
     "card": "cards",
     "city": "city",
+    "townhall": "townhall",
+    "plot": "city",
 }
 
 MODEL = "flux-anime"

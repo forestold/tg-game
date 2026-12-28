@@ -100,9 +100,25 @@ const CITY_STRUCTS = [
   { id: "garden", name: "Сад памяти", icon: "🌸", cost: { food: 250, wood: 150 }, bonus: { prod: 0.010 }, desc: "+1% производства" },
 ];
 
+/* Ратуша — центр города, занимает 2×2 в середине сетки 8×8 (индексы 27,28,35,36).
+   Вокруг неё — 60 участков застройки. */
+const TOWNHALL_CELLS = [27, 28, 35, 36];
+function isTownHallCell(idx) { return TOWNHALL_CELLS.indexOf(idx) >= 0; }
+
+/* Арт ратуши зависит от эпохи: age_tribal -> townhall_tribal и т.д. */
+function townHallArtId(s) {
+  const p = ageProgress(s);
+  return p.cur && p.cur.art ? p.cur.art.replace("age_", "townhall_") : "townhall_feudal";
+}
+
 function cityGrid(s) {
   if (!Array.isArray(s.cityGrid) || s.cityGrid.length !== CITY_GRID_SIZE) {
     s.cityGrid = new Array(CITY_GRID_SIZE).fill(null);
+  }
+  /* Миграция: ратуша всегда в центре — очищаем её клетки, если там что-то стояло. */
+  let moved = false;
+  for (const i of TOWNHALL_CELLS) {
+    if (s.cityGrid[i]) { s.cityGrid[i] = null; moved = true; }
   }
   return s.cityGrid;
 }
@@ -135,6 +151,7 @@ function buildCityStruct(s, idx, structId) {
   if (!st) return { ok: false, why: "Нет такой постройки" };
   const g = cityGrid(s);
   if (!Number.isInteger(idx) || idx < 0 || idx >= g.length) return { ok: false, why: "Пусто" };
+  if (isTownHallCell(idx)) return { ok: false, why: "Здесь стоит ратуша" };
   if (g[idx]) return { ok: false, why: "Ячейка занята" };
   if (!canAfford(s, st.cost)) return { ok: false, why: "Не хватает ресурсов", cost: st.cost };
   payCost(s, st.cost);

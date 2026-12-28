@@ -208,8 +208,84 @@ function renderAbyss(host) {
 
 let v6GridSel = -1; // выбранная ячейка сетки (-1 = нет)
 
-function renderCityGrid(host) {
+/* ================= ГОРОД: ВИЗУАЛЬНАЯ КАРТА =================
+   Ратуша в центре (2×2), вокруг — 60 участков застройки.
+   Клик по участку -> меню постройки; клик по построенной -> снос. */
+
+const CITY_STRUCT_ART = { wall_seg: "city_wall", tower: "city_tower", moat: "city_moat", gate: "city_gate", banner: "city_banner", garden: "city_garden" };
+
+function renderTownMap(host) {
   const grid = cityGrid(S);
+  const builtCount = grid.filter((c, i) => c && !isTownHallCell(i)).length;
+  const plotCount = CITY_GRID_SIZE - TOWNHALL_CELLS.length;
+  const era = ageProgress(S).cur;
+  const thUrl = artUrl(townHallArtId(S));
+
+  let html = `<div class="town-wrap">
+    <div class="town-map">
+      <div class="town-hall" title="Ратуша — сердце города">
+        ${thUrl ? `<img src="${thUrl}" alt="ратуша" loading="lazy" onerror="this.remove()">` : ""}
+        <span class="town-hall-ico">🏯</span>
+        <span class="town-hall-name">${era.icon} Ратуша</span>
+      </div>`;
+  for (let i = 0; i < CITY_GRID_SIZE; i++) {
+    if (isTownHallCell(i)) continue;
+    const st = cityStructById(grid[i]);
+    const artId = st ? CITY_STRUCT_ART[st.id] : null;
+    const aUrl = artId ? artUrl(artId) : null;
+    html += `<button class="plot ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
+      <span class="plot-ico">${st ? st.icon : ""}</span>
+      ${aUrl ? `<img class="plot-art" src="${aUrl}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+      ${st ? "" : `<span class="plot-plus">+</span>`}
+    </button>`;
+  }
+  html += `</div>
+    <p class="muted town-caption">🏰 Застроено ${builtCount}/${plotCount} участков · ратуша ${era.name}</p>`;
+
+  if (v6GridSel >= 0 && !isTownHallCell(v6GridSel)) {
+    const cur = grid[v6GridSel];
+    if (cur) {
+      const st = cityStructById(cur);
+      html += `<div class="v6-buildmenu">
+        <b>${st.icon} ${st.name}</b> <span class="muted">${st.desc}</span>
+        <div class="v6-row">
+          <button class="btn small danger" data-aremove="${v6GridSel}">Снести (½ возврата)</button>
+          <button class="btn small ghost" data-agrid="-1">Закрыть</button>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="v6-buildmenu"><b>Что построить на участке?</b><div class="v6-list">
+        ${CITY_STRUCTS.map(st => `
+          <div class="v6-card">
+            <div class="v6-card-head"><span class="v6-icon">${st.icon}</span><div><b>${st.name}</b><div class="muted">${st.desc}</div></div></div>
+            <button class="btn small" data-abuild="${st.id}" ${canAfford(S, st.cost) ? "" : "disabled"}>${v6CostLine(st.cost)}</button>
+          </div>`).join("")}
+        <button class="btn small ghost" data-agrid="-1">Отмена</button>
+      </div></div>`;
+    }
+  }
+  html += `</div>`;
+
+  host.innerHTML = html;
+  host.querySelectorAll("[data-agrid]").forEach(b => b.onclick = () => {
+    v6GridSel = parseInt(b.dataset.agrid, 10);
+    render();
+  });
+  host.querySelectorAll("[data-abuild]").forEach(b => b.onclick = () => {
+    const r = buildCityStruct(S, v6GridSel, b.dataset.abuild);
+    toast(r.ok ? "🏗️ Построено!" : (r.why || "Не хватает ресурсов"));
+    v6GridSel = -1;
+    render();
+  });
+  host.querySelectorAll("[data-aremove]").forEach(b => b.onclick = () => {
+    const r = removeCityStruct(S, parseInt(b.dataset.aremove, 10));
+    toast(r.ok ? "🧨 Снесено, половина ресурсов возвращена" : r.why);
+    v6GridSel = -1;
+    render();
+  });
+}
+
+function renderCityGrid(host) {
   const p = ageProgress(S);
   const bonus = cityGridBonus(S);
   const bonusTxt = Object.entries(bonus).map(([k, v]) => {
@@ -219,7 +295,7 @@ function renderCityGrid(host) {
 
   let html = `<section class="panel">
     <h2>${p.cur.icon} ${p.cur.name}</h2>
-    ${bonusTxt ? `<p class="muted">Бонус застройки: ${bonusTxt}</p>` : `<p class="muted">Застройте город — бонусы застройки работают всегда.</p>`}
+    ${bonusTxt ? `<p class="muted">Бонус застройки: ${bonusTxt}</p>` : `<p class="muted">Застройте город в вкладке «Город» — бонусы застройки работают всегда.</p>`}
     ${p.cur.art ? `<div class="v6-banner">${v6Art(p.cur.art, p.cur.icon)}</div>` : ""}
   </section>`;
 
@@ -256,40 +332,6 @@ function renderCityGrid(host) {
   }
   html += `</div></section>`;
 
-  // сетка города
-  html += `<section class="panel">
-    <h3>🏰 Застройка города (${grid.filter(Boolean).length}/${CITY_GRID_SIZE})</h3>
-    <div class="v6-grid">
-      ${grid.map((c, i) => {
-        const st = cityStructById(c);
-        return `<button class="v6-cell ${st ? "filled" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" title="${st ? st.name : "Пусто"}">${st ? st.icon : "+"}</button>`;
-      }).join("")}
-    </div>`;
-
-  if (v6GridSel >= 0) {
-    const cur = grid[v6GridSel];
-    if (cur) {
-      const st = cityStructById(cur);
-      html += `<div class="v6-buildmenu">
-        <b>${st.icon} ${st.name}</b> <span class="muted">${st.desc}</span>
-        <div class="v6-row">
-          <button class="btn small danger" data-aremove="${v6GridSel}">Снести (½ возврата)</button>
-          <button class="btn small ghost" data-agrid="-1">Закрыть</button>
-        </div>
-      </div>`;
-    } else {
-      html += `<div class="v6-buildmenu"><b>Что построить?</b><div class="v6-list">
-        ${CITY_STRUCTS.map(st => `
-          <div class="v6-card">
-            <div class="v6-card-head"><span class="v6-icon">${st.icon}</span><div><b>${st.name}</b><div class="muted">${st.desc}</div></div></div>
-            <button class="btn small" data-abuild="${st.id}" ${canAfford(S, st.cost) ? "" : "disabled"}>${v6CostLine(st.cost)}</button>
-          </div>`).join("")}
-        <button class="btn small ghost" data-agrid="-1">Отмена</button>
-      </div></div>`;
-    }
-  }
-  html += `</section>`;
-
   host.innerHTML = html;
   const adv = host.querySelector("[data-aadvance]");
   if (adv) adv.onclick = () => {
@@ -297,22 +339,6 @@ function renderCityGrid(host) {
     toast(r.ok ? `⏫ Новая эпоха: ${ageNameById(r.age)}!` : r.why);
     render();
   };
-  host.querySelectorAll("[data-agrid]").forEach(b => b.onclick = () => {
-    v6GridSel = parseInt(b.dataset.agrid, 10);
-    render();
-  });
-  host.querySelectorAll("[data-abuild]").forEach(b => b.onclick = () => {
-    const r = buildCityStruct(S, v6GridSel, b.dataset.abuild);
-    toast(r.ok ? "🏗️ Построено!" : (r.why || "Не хватает ресурсов"));
-    v6GridSel = -1;
-    render();
-  });
-  host.querySelectorAll("[data-aremove]").forEach(b => b.onclick = () => {
-    const r = removeCityStruct(S, parseInt(b.dataset.aremove, 10));
-    toast(r.ok ? "🧨 Снесено, половина ресурсов возвращена" : r.why);
-    v6GridSel = -1;
-    render();
-  });
 }
 
 /* ================= КОЛОДА КАРТ ================= */

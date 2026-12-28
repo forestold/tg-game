@@ -113,5 +113,50 @@
   "id": "city_tower",
   "prompt": "A defensive stone watchtower with archers on top, fantasy style, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
   "size": 512
+ },
+ {
+  "id": "townhall_tribal",
+  "prompt": "A grand tribal longhouse town hall of a fantasy village, totem poles, thatched roofs, campfire light, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "townhall_feudal",
+  "prompt": "A majestic feudal stone town hall with castle towers and hanging banners in a fantasy city square, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "townhall_magic",
+  "prompt": "A magical town hall with glowing blue runes, floating crystals and enchanted lanterns, fantasy city square, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "townhall_arcane",
+  "prompt": "An arcane crystal citadel town hall, ethereal purple energy, floating rings and starlight, fantasy city square, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "plot_grass",
+  "prompt": "A plot of soft anime grassland with wildflowers, slightly angled top-down view, game building tile, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_moat",
+  "prompt": "A calm blue castle moat with water sparkling around a stone wall segment, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_gate",
+  "prompt": "A grand fantasy city gate with wooden doors, stone arch and guard towers, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_banner",
+  "prompt": "A tall banner spire with colorful flags waving in the wind, fantasy city, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_garden",
+  "prompt": "A magical memory garden with cherry blossom trees and glowing flowers, peaceful fantasy, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
  }
 ]

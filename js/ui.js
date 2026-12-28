@@ -1561,7 +1561,7 @@ function renderCastle(host) {
   host.innerHTML = `
     <div class="subtabs">
       <button class="subtab ${castleTab === "city" ? "act" : ""}" data-ct="city">🏙️ Город</button>
-      <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Застройка</button>
+      <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Эпоха</button>
       <button class="subtab ${castleTab === "research" ? "act" : ""}" data-ct="research">📚 Наука</button>
     </div>
     <div id="castle-body"></div>`;
@@ -1583,10 +1583,8 @@ function renderCastleCity(body) {
   body.innerHTML = `
     <section class="panel city-panel">
       <div class="panel-head">🏯 ${f.capital} <span class="head-note">построек: ${built}/${total}</span></div>
-      <div class="city-wrap" style="--fc:${f.color}">
-        ${citySVG(S.faction, S)}
-      </div>
-      <p class="city-hint">Нажми на постройку, чтобы открыть её карточку и улучшить.</p>
+      <div id="town-map-host"></div>
+      <p class="city-hint">Ратуша — в центре города. Нажми на зелёный участок, чтобы построить, на постройку — чтобы снести. Ниже — хозяйственные постройки и гильдия магии.</p>
     </section>
 
     <section class="panel">
@@ -1657,6 +1655,10 @@ function renderCastleCity(body) {
     if (res.ok) { toast(`✨ ${res.spell.name} изучено!`); render(); }
     else toast(res.why);
   });
+
+  /* Визуальная карта города: ратуша в центре + участки застройки. */
+  const tmHost = body.querySelector("#town-map-host");
+  if (tmHost && typeof renderTownMap === "function") renderTownMap(tmHost);
 }
 
 function buildingModal(bid) {
