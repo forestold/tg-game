@@ -1,0 +1,138 @@
+[
+ {
+  "id": "pet_wolf",
+  "prompt": "A fierce wild wolf companion standing on a rocky outcrop at night, silver-blue fur, glowing eyes, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_falcon",
+  "prompt": "A majestic peregrine falcon perched on a gauntleted arm, sharp golden eyes, wind-swept feathers, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_boar",
+  "prompt": "A huge wild boar with tusks and armored bristles, snorting steam in cold air, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_owl",
+  "prompt": "A wise long-eared owl with glowing violet eyes, perched on an ancient branch, magical aura, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_cat",
+  "prompt": "A sleek black cat with luminous green eyes and a curling shadow tail, mysterious pose, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_horse",
+  "prompt": "A powerful war horse in banded armor, muscular, mane flowing, battle-worn tack, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_lion",
+  "prompt": "A regal golden lion with a massive mane, proud stance on a cliff, sunset rim light, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_drake",
+  "prompt": "A young drake with leathery wings and ember breath, coiled ready to strike, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_unicorn",
+  "prompt": "A radiant unicorn with a spiraling pearl horn, flowing mane of light, enchanted clearing, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "pet_dragon",
+  "prompt": "A young dragon with crystalline scales and glowing runes, majestic and fierce, treasure glimmer, key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gd_vanguard",
+  "prompt": "A steel vanguard guild banner, crossed swords and a red battle standard, battle-worn, heroic emblem illustration, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gd_harvest",
+  "prompt": "A golden harvest guild emblem, wheat sheaf and coins, abundance, warm golden light, emblem illustration, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gd_arcane",
+  "prompt": "An arcane circle guild sigil, floating runes and a violet crystal orb, mysterious magic, emblem illustration, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gd_merchants",
+  "prompt": "A merchants guild insignia, golden scale and a caravan route map, wealth and trade, emblem illustration, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gd_wardens",
+  "prompt": "A stone wardens emblem, a cracked but unbroken tower shield, stoic defense, emblem illustration, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_ruby",
+  "prompt": "A glowing red ruby gemstone, faceted cut, inner fire light, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_sapphire",
+  "prompt": "A glowing blue sapphire gemstone, faceted cut, icy inner light, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_emerald",
+  "prompt": "A glowing green emerald gemstone, faceted cut, nature inner light, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_amethyst",
+  "prompt": "A glowing purple amethyst gemstone, faceted cut, arcane inner light, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_topaz",
+  "prompt": "A glowing yellow topaz gemstone, faceted cut, golden inner light, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "gem_diamond",
+  "prompt": "A radiant white diamond gemstone, brilliant cut, prismatic light rays, jewelry icon, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp01",
+  "prompt": "A goblin chieftain rallying his horde at the burning gates of a small fortress at dawn, epic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp02",
+  "prompt": "A giant alpha wolf leading a starving wolf pack through a snow-covered village at night, hungry eyes, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp03",
+  "prompt": "A goblin shaman raising undead in a dark enchanted forest, green necromantic fog, dying trees, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp04",
+  "prompt": "A cult priest chanting at a blood altar in a mountain cave, dark pulsing magic, ominous ritual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp05",
+  "prompt": "A goblin war horde besieging a stone bastion, battering rams and siege towers, epic battle, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp06",
+  "prompt": "A colossal deep-sea guardian rising from a lake, trident and barnacled armor, underwater kingdom, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp07",
+  "prompt": "An ash elemental awakening among ancient glowing crystals in a cavern, fiery dust storm, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp08",
+  "prompt": "An eldritch mind flayer horror emerging from abyssal whispers, tentacles and glowing eyes, madness, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp09",
+  "prompt": "A tyrant dragon ruling ash lands from a volcanic throne, molten lava rivers, oppressive power, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp10",
+  "prompt": "A lich king on a throne of bones, army of the undead behind him, green soul fire, necropolis, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp11",
+  "prompt": "A fallen titan crashing from the sky, corrupted by dark magic, shattered clouds, colossal scale, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "cmp12",
+  "prompt": "The Lord of Darkness, a colossal armored demon king burning a kingdom behind him, apocalyptic sky, final boss key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ },
+ {
+  "id": "seas_banner",
+  "prompt": "A monthly season banner, waxing moon over a fantasy kingdom, starlight and seasonal magic, panoramic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo"
+ }
+]

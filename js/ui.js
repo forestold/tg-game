@@ -1486,6 +1486,7 @@ function renderHome(host) {
 
     <section class="panel season-panel" data-season="1">
       <div class="panel-head">🌗 ${(() => { const si = ensureSeason(S); return `${si.name} · осталось ${si.daysLeft} дн.`; })()}</div>
+      ${artImg("seas_banner", "", "art-season")}
       <p class="empty">Сезонный титул: <b>«${(() => { const si = ensureSeason(S); return si.title; })()}»</b>. По итогам сезона вы получите награду по силе${S.season && S.season.claimed ? " — <b>уже получена</b> ✅" : "."}</p>
       ${S.season && !S.season.claimed ? `<button class="btn primary sm" data-seasonclaim="1">🎁 Забрать награду сезона</button>` : ""}
       ${S.seasonTitles && S.seasonTitles.length ? `<p class="empty">🏅 Титулы сезонов: ${S.seasonTitles.join(", ")}</p>` : ""}
@@ -2553,7 +2554,7 @@ function gemInventoryHtml(gi, slot) {
     const sock = (S.sockets || {})[gi + ":" + slot];
     const canUp = sock && sock.gemId === gemId && sock.lvl < GEM_MAX_LVL;
     return `<button class="btn ghost sm" data-socket="${gi}" data-slot="${slot}" data-gem="${gemId}">
-      ${gem.icon} ${gem.name} ×${n} · ${GEM_STAT_NAME[gem.stat]} +${gem.val}${canUp ? ` (↑ ур.${sock.lvl + 1})` : ""}
+      ${artImg(gem.id, `<span class="gem-emoji-fb">${gem.icon}</span>`, "art-gem-sm")} ${gem.name} ×${n} · ${GEM_STAT_NAME[gem.stat]} +${gem.val}${canUp ? ` (↑ ур.${sock.lvl + 1})` : ""}
     </button>`;
   });
 }
@@ -2638,7 +2639,7 @@ function generalModal(gi) {
           const gem = sock ? gemDef(sock.gemId) : null;
           if (!equipped) return "";
           return `<div class="gm-slot">
-            <div class="gm-slot-head">${sl.icon} ${sl.name}: ${gem ? `<b style="color:${RARITY_COLOR[gem.rarity]}">${gem.icon} ${gem.name} ур.${sock.lvl}</b>` : "без вставки"}</div>
+            <div class="gm-slot-head">${sl.icon} ${sl.name}: ${gem ? `<b style="color:${RARITY_COLOR[gem.rarity]}">${artImg(gem.id, `<span class="gem-emoji-fb">${gem.icon}</span>`, "art-gem-sm")} ${gem.name} ур.${sock.lvl}</b>` : "без вставки"}</div>
             ${g.alive ? gemInventoryHtml(gi, sl.slot).map(btn => btn).join("") : ""}
           </div>`;
         }).join("") || `<p class="empty">Сначала экипируйте снаряжение — в него вковываются самоцветы.</p>`}
@@ -2849,7 +2850,7 @@ function renderGuild(body) {
         <p class="empty">Гильдии дают постоянные бонусы и еженедельного босса с наградами.</p>
         <div class="guild-grid">
           ${GUILDS.map(x => `<button class="guild-card" data-join="${x.id}">
-            <div class="guild-icon">${x.icon}</div>
+            <div class="guild-icon">${artImg(x.id, `<span class="guild-emoji-fb">${x.icon}</span>`, "art-guild")}</div>
             <b>${x.name}</b>
             <span class="guild-desc">${x.desc}</span>
             <span class="guild-bonus">${Object.entries(x.bonus).map(([k, v]) => `${EFFECT_NAME[k] || k} +${Math.round(v * 100)}%`).join(" · ")}</span>
@@ -2869,6 +2870,7 @@ function renderGuild(body) {
   body.innerHTML = `
     <section class="panel" style="--fc:${gd.color}">
       <div class="panel-head">${gd.icon} ${gd.name} · ур. ${g.level}</div>
+      ${artImg(gd.id, "", "art-guild-banner")}
       <div class="gm-xp"><span>Опыт гильдии: ${g.xp}/${xpNeed}</span>
         <div class="prog sm"><div class="prog-fill" style="width:${Math.min(100, Math.round(g.xp / xpNeed * 100))}%"></div></div></div>
       <p class="empty">Бонус гильдии (растёт с уровнем): ${Object.entries(bonus || {}).map(([k, v]) => `${EFFECT_NAME[k] || k} +${(v * 100).toFixed(1)}%`).join(" · ")}</p>
@@ -2956,7 +2958,7 @@ function renderPets(body) {
           if (!p) return "";
           const active = S.activePet === id;
           return `<div class="pet-card r-${p.rarity} ${active ? "active" : ""}" data-pet="${p.id}">
-            <div class="pet-icon">${p.icon}</div>
+            <div class="pet-icon">${artImg(p.id, `<span class="pet-emoji-fb">${p.icon}</span>`, "art-pet")}</div>
             <b>${p.name}</b>
             <span class="pet-rarity">${RARITY_NAME[p.rarity]}</span>
             <span class="pet-bonus">${Object.entries(p.bonus).map(([k, v]) => `${EFFECT_NAME[k] || k} +${v >= 1 ? v : Math.round(v * 100) + "%"}`).join(" · ")}</span>
@@ -2995,7 +2997,8 @@ function renderCampaign(host) {
           const locked = i > st.next;
           const lvlOk = playerLevel(S) >= m.reqLvl;
           return `<div class="qrow ${done ? "done" : locked ? "locked" : ""}">
-            <span>${done ? "✅" : locked ? "🔒" : "⚔️"} ${m.icon} <b>${m.name}</b> <small>${m.lore}</small></span>
+            <span class="qrow-art">${artImg(m.id, `<span class="qrow-emoji">${done ? "✅" : locked ? "🔒" : "⚔️"}</span>`, "art-cmp-sm")}</span>
+            <span class="qrow-txt"><b>${m.name}</b> <small>${m.lore}</small></span>
             <span class="q-reward">${done ? "пройдено" : locked ? `ур. ${m.reqLvl}` : `<button class="btn ghost sm" data-cmp="${i}" ${lvlOk ? "" : "disabled"}>Начать</button>`}</span>
           </div>`;
         }).join("")}
@@ -3022,6 +3025,7 @@ function renderCampaignFight(host, f) {
   host.innerHTML = `
     <div class="subhead"><b>${m.icon} ${m.name}</b><span class="head-note">бой ${f.turn || 1}</span></div>
     <section class="panel">
+      ${artImg(m.id, `<div class="camp-banner-fb">${m.boss.icon} ${m.boss.name}</div>`, "art-camp-banner")}
       <div class="camp-fight">
         <div class="camp-side">
           <div class="camp-name">${g ? g.name : "—"}</div>

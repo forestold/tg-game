@@ -1,16 +1,16 @@
-/* art-manifest.js — карта генеративного арта (57 id) → пути к файлам.
+/* art-manifest.js — карта генеративного арта (91 id) → пути к файлам.
    Картинки кладутся в assets/art/<category>/<id>.webp (см. assets/art/README.md).
    Если файла нет — onerror возвращает векторный SVG-арт из assets.js, игра не ломается.
    Генератор: design/art_prompts.json (GigaChat-промпты). */
 
-const ART_CATEGORIES = {"cap": "capitals", "port": "portraits", "gen": "generals", "ren": "hero", "mon": "creatures", "dg": "dungeons", "city": "cities", "map": "screens", "cover": "screens", "onb": "screens", "ev": "screens"};
+const ART_CATEGORIES = {"cap": "capitals", "port": "portraits", "gen": "generals", "ren": "hero", "mon": "creatures", "dg": "dungeons", "city": "cities", "map": "screens", "cover": "screens", "onb": "screens", "ev": "screens", "pet": "pets", "gd": "guilds", "gem": "gems", "cmp": "campaign", "seas": "screens"};
 
 // Все 57 id арта — единый источник правды для слотов.
-const ART_IDS = ["cap_kageri", "cap_eizen", "cap_arkvel", "cap_noktari", "cap_hikaris", "port_kageri_m", "port_kageri_f", "port_eizen_m", "port_eizen_f", "port_arkvel_m", "port_arkvel_f", "port_noktari_m", "port_noktari_f", "port_hikaris_m", "port_hikaris_f", "gen_kageri_1", "gen_kageri_2", "gen_kageri_3", "gen_eizen_1", "gen_eizen_2", "gen_eizen_3", "gen_arkvel_1", "gen_arkvel_2", "gen_arkvel_3", "gen_noktari_1", "gen_noktari_2", "gen_noktari_3", "gen_hikaris_1", "gen_hikaris_2", "gen_hikaris_3", "ren_neutral", "ren_kageri", "ren_eizen", "ren_arkvel", "ren_noktari", "ren_hikaris", "mon_wolf", "mon_spider", "mon_golem", "mon_drake", "mon_wraith", "mon_kraken", "dg_goblin", "dg_orc", "dg_wyvern", "dg_beacon", "city_kageri", "city_eizen", "city_arkvel", "city_noktari", "city_hikaris", "map_world", "cover_main", "onb_1", "onb_2", "ev_victory", "ev_defeat"];
+const ART_IDS = ["cap_kageri", "cap_eizen", "cap_arkvel", "cap_noktari", "cap_hikaris", "port_kageri_m", "port_kageri_f", "port_eizen_m", "port_eizen_f", "port_arkvel_m", "port_arkvel_f", "port_noktari_m", "port_noktari_f", "port_hikaris_m", "port_hikaris_f", "gen_kageri_1", "gen_kageri_2", "gen_kageri_3", "gen_eizen_1", "gen_eizen_2", "gen_eizen_3", "gen_arkvel_1", "gen_arkvel_2", "gen_arkvel_3", "gen_noktari_1", "gen_noktari_2", "gen_noktari_3", "gen_hikaris_1", "gen_hikaris_2", "gen_hikaris_3", "ren_neutral", "ren_kageri", "ren_eizen", "ren_arkvel", "ren_noktari", "ren_hikaris", "mon_wolf", "mon_spider", "mon_golem", "mon_drake", "mon_wraith", "mon_kraken", "dg_goblin", "dg_orc", "dg_wyvern", "dg_beacon", "city_kageri", "city_eizen", "city_arkvel", "city_noktari", "city_hikaris", "map_world", "cover_main", "onb_1", "onb_2", "ev_victory", "ev_defeat", "pet_wolf", "pet_falcon", "pet_boar", "pet_owl", "pet_cat", "pet_horse", "pet_lion", "pet_drake", "pet_unicorn", "pet_dragon", "gd_vanguard", "gd_harvest", "gd_arcane", "gd_merchants", "gd_wardens", "gem_ruby", "gem_sapphire", "gem_emerald", "gem_amethyst", "gem_topaz", "gem_diamond", "cmp01", "cmp02", "cmp03", "cmp04", "cmp05", "cmp06", "cmp07", "cmp08", "cmp09", "cmp10", "cmp11", "cmp12", "seas_banner"];
 
 const ART = {};
 for (const _id of ART_IDS) {
-  const _cat = ART_CATEGORIES[_id.split('_')[0]];
+  const _cat = ART_CATEGORIES[_id.split('_')[0]] || ART_CATEGORIES[_id.slice(0, 3)];
   ART[_id] = { id: _id, category: _cat, path: 'assets/art/' + _cat + '/' + _id + '.webp' };
 }
 
