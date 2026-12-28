@@ -106,6 +106,9 @@ function effectMult(s) {
   // Мировое событие: временные баффы/дебаффы
   const wev = (typeof activeWorldEvent === "function") ? activeWorldEvent(s) : null;
   if (wev && wev.effect) add(wev.effect);
+  // V6: бонус эпохи и застройки города
+  if (typeof ageBonus === "function") { const ab = ageBonus(s); if (ab) add({ prod: ab, gold: ab, loot: ab }); }
+  if (typeof cityGridBonus === "function") add(cityGridBonus(s));
   return m;
 }
 
@@ -224,8 +227,9 @@ function playerPower(s) {
 
 function applyLosses(s, rate) {
   let lost = 0;
+  const lossMul = 1 - (typeof classLosses === "function" ? classLosses(s) : 0);
   for (const uid of Object.keys(s.army)) {
-    const l = Math.floor(s.army[uid] * rate);
+    const l = Math.floor(s.army[uid] * rate * lossMul);
     s.army[uid] -= l;
     lost += l;
     if (s.army[uid] <= 0) delete s.army[uid];
@@ -249,6 +253,7 @@ function maxLevelFor(s, id) {
 function canBuild(s, id) {
   const b = bDef(id, s.faction);
   if (!b) return { ok: false, why: "Неизвестное здание" };
+  if (b.age && (s.age || 1) < b.age) return { ok: false, why: "Требуется эпоха: " + ageNameById(b.age) };
   if (s.build) return { ok: false, why: "Уже строится" };
   const lvl = bLevel(s, id);
   if (lvl >= b.max) return { ok: false, why: "Максимальный уровень" };
@@ -385,6 +390,7 @@ function buyRes(s, resId) {
 function learnSpell(s, spellId) {
   const sp = (typeof spellById === "function") && spellById(spellId);
   if (!sp) return { ok: false, why: "Заклинание не найдено" };
+  if (sp.age && (s.age || 1) < sp.age) return { ok: false, why: "Требуется эпоха: " + ageNameById(sp.age) };
   const lvl = bLevel(s, "mage_guild");
   if (lvl < sp.lvl) return { ok: false, why: `Нужна Гильдия магов ${sp.lvl} ур.` };
   s.spells = s.spells || {};
@@ -463,7 +469,8 @@ function startExpedition(s, expId) {
   const army = s.army;
   s.army = {};
   const speed = effectMult(s).speed;
-  const time = Math.ceil(exp.time * (1 - clamp(speed, 0, 0.3)));
+  const expSpd = (typeof classExpSpeed === "function" ? classExpSpeed(s) : 0);
+  const time = Math.ceil(exp.time * (1 - clamp(speed, 0, 0.3)) * (1 - expSpd));
   s.expeditions.push({
     id: "exp" + Date.now(), army,
     startTime: Date.now(), end: Date.now() + time,
@@ -526,7 +533,9 @@ function trainGeneral(s) {
   s.generals.push({
     name: g.name, title: g.title, rarity: g.rarity, faction: f.id,
     lvl: 1, xp: 0, alive: true, params: { ...g.params },
-    equip: {}, history: [{ text: "Вступил в строй", ts: Date.now() }],
+    equip: {},
+    cls: (typeof HERO_CLASSES !== "undefined" && HERO_CLASSES.length) ? HERO_CLASSES[Math.floor(Math.random() * HERO_CLASSES.length)].id : null,
+    history: [{ text: "Вступил в строй", ts: Date.now() }],
   });
   s.activeGeneral = s.generals.length - 1;
   return { ok: true };
@@ -571,8 +580,10 @@ function marchArmyPower(s, army, gi) {
   for (const [uid, n] of Object.entries(army)) {
     const u = unitDef(uid);
     if (!u || !n) continue;
-    atk += u.atk * n;
-    def += u.def * n;
+    let mul = 1;
+    if (typeof deckCardMul === "function") mul += deckCardMul(s, uid);
+    atk += u.atk * n * mul;
+    def += u.def * n * mul;
   }
   // генерал марша вместо активного
   const g = gi != null ? s.generals[gi] : activeGeneral(s);
@@ -580,6 +591,7 @@ function marchArmyPower(s, army, gi) {
     atk *= (1 + g.params.cmdAtk * 0.005 + g.params.atk * 0.01);
     def *= (1 + g.params.cmdDef * 0.005 + g.params.def * 0.01);
   }
+  if (typeof classArmyAtk === "function") atk *= (1 + classArmyAtk(s));
   atk *= (1 + s.upgrades.atk * 0.05) * (1 + m.atk);
   def *= (1 + s.upgrades.def * 0.05) * (1 + m.def);
   return { atk: Math.round(atk), def: Math.round(def) };
@@ -594,7 +606,7 @@ function marchArmySpeed(s, army) {
     total += n;
   }
   if (total > 0) spd = spd / (total + 1);
-  return clamp(spd * 0.1 + 0.8, 0.8, 3);
+  return clamp(spd * 0.1 + 0.8, 0.8, 3) * (1 + (typeof classMarchSpeed === "function" ? classMarchSpeed(s) : 0));
 }
 
 function marchTimeMs(s, from, to, army, gi) {
@@ -876,6 +888,11 @@ function completeTimers(s, now = Date.now()) {
     if (res && res.text) done.push(res.text);
   }
 
+  // V6: морские рейсы
+  if (typeof v6Tick === "function") {
+    for (const t of (v6Tick(s, now) || [])) done.push(t);
+  }
+
   return done;
 }
 
@@ -895,8 +912,8 @@ function generalCombatStats(s, g) {
   return { maxHp, maxMp, atk, def };
 }
 
-function rollDamage(atk, def) {
-  const crit = Math.random() < 0.15;
+function rollDamage(atk, def, critAdd) {
+  const crit = Math.random() < 0.15 + (critAdd || 0);
   let dmg = Math.max(1, Math.round(atk * (0.9 + Math.random() * 0.2) - def * 0.6));
   if (crit) dmg = Math.round(dmg * 1.6);
   return { dmg, crit };
@@ -1019,7 +1036,7 @@ function finishDungeonWin(s, d, log) {
   }
 
   const evArt = (typeof activeWorldEvent === "function" && activeWorldEvent(s)) ? (activeWorldEvent(s).artChance || 0) : 0;
-  if (Math.random() < r.artChance + evArt) {
+  if (Math.random() < r.artChance + evArt + (typeof classArtChance === "function" ? classArtChance(s) : 0)) {
     const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
@@ -1059,6 +1076,12 @@ function finishDungeonWin(s, d, log) {
   if (petDrop) rewards.pet = petDrop;
   const gemDrop = rollGemDrop(s, dg.tier || 1);
   if (gemDrop) rewards.gem = gemDrop;
+  // V6: осколки карт за прохождение подземелья
+  if (typeof grantCardShards === "function") {
+    const cs = 1 + Math.floor((d.floor || 1) / 3);
+    grantCardShards(s, cs);
+    rewards.cardShards = cs;
+  }
   bumpCounter(s, "dgWins", 1);
   bumpCounter(s, "kills", (d.killed || []).length || 1);
 
@@ -1091,7 +1114,7 @@ function dungeonAction(s, action, payload) {
     let atkMul = 1;
     for (const b of stats.buffs || []) if (b.type === "atk") atkMul += b.power;
     const wMul = (typeof weatherDmgMul === "function") ? weatherDmgMul(s) : 1;
-    const { dmg, crit } = rollDamage(stats.atk * atkMul * wMul, enemy.def);
+    const { dmg, crit } = rollDamage(stats.atk * atkMul * wMul, enemy.def, typeof classCrit === "function" ? classCrit(s) : 0);
     enemy.hp = Math.max(0, enemy.hp - dmg);
     log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
   } else if (action === "defend") {
@@ -1123,8 +1146,9 @@ function dungeonAction(s, action, payload) {
     s.potions = s.potions || { hp: 0, mp: 0 };
     if ((s.potions[pd.id] || 0) <= 0) return { ok: false, why: "Нет зелий" };
     s.potions[pd.id]--;
-    if (pd.heal) { stats.hp = Math.min(stats.maxHp, stats.hp + pd.heal); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.heal} HP` }); }
-    if (pd.mana) { stats.mp = Math.min(stats.maxMp, stats.mp + pd.mana); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.mana} маны` }); }
+    const pwr = 1 + (typeof classPotionPower === "function" ? classPotionPower(s) : 0);
+    if (pd.heal) { const h = Math.round(pd.heal * pwr); stats.hp = Math.min(stats.maxHp, stats.hp + h); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${h} HP` }); }
+    if (pd.mana) { const mv = Math.round(pd.mana * pwr); stats.mp = Math.min(stats.maxMp, stats.mp + mv); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${mv} маны` }); }
   } else if (action === "castSpell") {
     const sp = (typeof spellById === "function") && spellById(payload.spellId);
     if (!sp) return { ok: false, why: "Заклинание не найдено" };
@@ -1186,6 +1210,57 @@ function dungeonAction(s, action, payload) {
     } else if (act.type === "stun") {
       d.enemyStun = (d.enemyStun || 0) + 1;
       log.push({ who: "gen", text: `${a.icon} ${a.name}: ${enemy.name} теряет следующий ход!` });
+    }
+  } else if (action === "classAbility") {
+    // V6: классовая способность (1 раз на бой, сила растёт с уровнем генерала)
+    const cls = (typeof activeClass === "function") ? activeClass(s) : null;
+    if (!cls) return { ok: false, why: "У генерала нет класса" };
+    if (d.classUsed) return { ok: false, why: "Классовая способность уже использована в этом бою" };
+    d.classUsed = true;
+    const cpw = (typeof classPowerMul === "function") ? classPowerMul(g) : 1;
+    const cMagic = 1 + effectMult(s).skillPower;
+    const hit = (mult) => {
+      const dmg = Math.max(1, Math.round(stats.atk * mult * cpw * cMagic * (0.9 + Math.random() * 0.2) - enemy.def * 0.3));
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      return dmg;
+    };
+    if (cls.id === "necro") {
+      const dmg = hit(2.2);
+      const heal = Math.round(stats.maxHp * 0.10);
+      stats.hp = Math.min(stats.maxHp, stats.hp + heal);
+      log.push({ who: "gen", text: `${cls.icon} ${cls.name}: мёртвые восстают! ${dmg} урона, +${heal} HP` });
+    } else if (cls.id === "tamer") {
+      const dmg = hit(2.0);
+      stats.buffs = (stats.buffs || []).filter(b => b.id !== "cls_tamer");
+      stats.buffs.push({ id: "cls_tamer", type: "def", power: 0.3, turns: 1, icon: "🐺" });
+      log.push({ who: "gen", text: `${cls.icon} Рывок стаи! ${dmg} урона, волки прикрывают (+30% защиты 1 ход)` });
+    } else if (cls.id === "chrono") {
+      d.enemyStun = (d.enemyStun || 0) + 1;
+      log.push({ who: "gen", text: `${cls.icon} Стоп-время! ${enemy.name} теряет следующий ход` });
+    } else if (cls.id === "summoner") {
+      const dmg = hit(2.6);
+      log.push({ who: "gen", text: `${cls.icon} Шторм стихий бушует! ${dmg} урона` });
+    } else if (cls.id === "warlord") {
+      stats.buffs = (stats.buffs || []).filter(b => b.id !== "cls_warlord");
+      stats.buffs.push({ id: "cls_warlord", type: "atk", power: 0.5, turns: 3, icon: "📯" });
+      log.push({ who: "gen", text: `${cls.icon} Боевой клич! +50% атаки на 3 хода` });
+    } else if (cls.id === "guardian") {
+      stats.buffs = (stats.buffs || []).filter(b => b.id !== "cls_guardian");
+      stats.buffs.push({ id: "cls_guardian", type: "def", power: 0.8, turns: 2, icon: "🛡️" });
+      log.push({ who: "gen", text: `${cls.icon} Несокрушимая стена! +80% защиты на 2 хода` });
+    } else if (cls.id === "alchemist") {
+      const roll = Math.floor(Math.random() * 3);
+      if (roll === 0) { const heal = Math.round(stats.maxHp * 0.4); stats.hp = Math.min(stats.maxHp, stats.hp + heal); log.push({ who: "gen", text: `${cls.icon} Эликсир жизни! +${heal} HP` }); }
+      else if (roll === 1) { stats.mp = Math.min(stats.maxMp, stats.mp + 60); log.push({ who: "gen", text: `${cls.icon} Эликсир маны! +60 🔷` }); }
+      else { const dmg = hit(1.5); log.push({ who: "gen", text: `${cls.icon} Взрывное зелье! ${dmg} урона` }); }
+    } else if (cls.id === "shadow") {
+      const dmg = Math.max(1, Math.round((stats.atk * 2.5 * cpw * cMagic - enemy.def * 0.3) * 1.6));
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      const heal = Math.round(stats.maxHp * 0.15);
+      stats.hp = Math.min(stats.maxHp, stats.hp + heal);
+      log.push({ who: "gen", text: `${cls.icon} Удар из тьмы! 💥${dmg} урона, +${heal} HP` });
+    } else {
+      return { ok: false, why: "Неизвестный класс" };
     }
   } else if (action === "flee") {
     d.over = true; d.result = "flee";
@@ -1563,6 +1638,7 @@ function playerPower(s) {
   p += Object.keys(s.artifacts || {}).length * 5;
   p += Object.keys(s.ach || {}).length * 10;
   p += (s.captured || []).length * 20;
+  if (typeof cityDefense === "function") p += Math.round(cityDefense(s) * 200);
   return Math.max(10, Math.round(p));
 }
 

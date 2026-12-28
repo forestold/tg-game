@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "dungeonmap.js", "worldmap.js", "adventure.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -971,6 +971,154 @@ check("v5: кампания: старт, поражение, победа", out5
 check("v5: кампания: прогресс и блокировка повтора", out5.cmpDone && out5.cmpLocked && out5.cmpProgress);
 check("v5: сезон: инфо и награда", out5.season && out5.seasonEnsure && out5.seasonClaim && out5.seasonDup);
 check("v5: сезон: титулы и смена сезона", out5.seasonTitle && out5.seasonRollover && out5.seasonOldTitle);
+
+
+// ===== V6: эпохи, застройка, флот, классы, колода, Бездна =====
+check("v6: данные эпох/классов/флота/города/Бездны", run(`(function(){
+  return AGES.length===4 && HERO_CLASSES.length===8 && FLEET_SHIPS.length===3 && SEA_VOYAGES.length===4
+    && CITY_STRUCTS.length===6 && ABYSS_MAX_FLOOR===20 && ABYSS_META.length===4 && ABYSS_DRAFTS.length>=6
+    && ['shipyard','aqueduct','bastion','arcane_spire','mana_well','citadel_arcane','oblivion_gate'].every(function(id){return !!bDef(id,'kageri');})
+    && SPELLS.filter(function(sp){return sp.age;}).length===6;
+})()`) === true);
+check("v6: эпоха блокирует здания и переход", run(`(function(){
+  var s = newState('В6','kageri');
+  return canBuild(s,'shipyard').ok === false && advanceAge(s).ok === false;
+})()`) === true);
+check("v6: переход в эпоху по требованиям", run(`(function(){
+  var s = newState('В6','kageri');
+  for (var id in s.buildings) s.buildings[id] = 6;
+  s.res.wood=99999;s.res.stone=99999;s.res.iron=99999;s.res.food=99999;s.res.gold=99999;
+  var r = advanceAge(s);
+  return r.ok === true && s.age === 2 && canBuild(s,'shipyard').ok === true;
+})()`) === true);
+check("v6: бонус эпохи в effectMult", run(`(function(){
+  var s = newState('В6','kageri');
+  var m0 = effectMult(s).prod;
+  s.age = 2;
+  var m1 = effectMult(s).prod;
+  return Math.abs((m1 - m0) - 0.05) < 1e-9;
+})()`) === true);
+check("v6: заклинание по эпохе", run(`(function(){
+  var s = newState('В6','kageri');
+  s.buildings.mage_guild = 3;
+  s.res.gold = 99999;
+  var r1 = learnSpell(s,'sp_holy_light');
+  s.age = 2;
+  var r2 = learnSpell(s,'sp_holy_light');
+  return r1.ok === false && /эпоха/i.test(r1.why || '') && r2.ok === true;
+})()`) === true);
+check("v6: застройка города", run(`(function(){
+  var s = newState('В6','kageri');
+  s.res.stone=9999; s.res.food=9999; s.res.wood=9999; s.res.iron=9999; s.res.gold=9999;
+  var m0 = effectMult(s).def;
+  var b = buildCityStruct(s, 0, 'wall_seg');
+  var g0 = s.cityGrid[0];
+  var m1 = effectMult(s).def;
+  var r = removeCityStruct(s, 0);
+  return b.ok === true && g0 === 'wall_seg' && Math.abs((m1-m0)-0.012) < 1e-9 && r.ok === true && s.cityGrid[0] === null;
+})()`) === true);
+check("v6: флот — постройка и рейс", run(`(function(){
+  var s = newState('В6','kageri');
+  s.res.wood=99999;s.res.food=99999;s.res.gold=99999;s.res.iron=99999;s.res.stone=99999;
+  var noYard = buildShip(s,'sloop');
+  s.buildings.shipyard = 1;
+  var built = buildShip(s,'sloop');
+  var voy = startVoyage(s,'sloop','v_pearl');
+  var busy = startVoyage(s,'sloop','v_coral');
+  s.voyages[0].end = Date.now() - 1000;
+  var goldBefore = s.res.gold;
+  var orig = Math.random; Math.random = function(){ return 0.99; };
+  var notes;
+  try { notes = v6Tick(s, Date.now()); } finally { Math.random = orig; }
+  return noYard.ok===false && built.ok && s.ships.sloop===1 && voy.ok && busy.ok===false
+    && s.voyages.length===0 && notes.length===1 && s.res.gold>goldBefore;
+})()`) === true);
+check("v6: колода карт", run(`(function(){
+  var s = newState('В6','kageri');
+  var orig = Math.random; Math.random = function(){ return 0.5; };
+  var granted;
+  try { granted = grantCardShards(s, 10); } finally { Math.random = orig; }
+  var total = Object.values(shardsOf(s)).reduce(function(a,b){return a+b;},0);
+  s.cardShards['kageri_u1'] = 100;
+  var up1 = cardLevelUp(s,'kageri_u1');
+  var up2 = cardLevelUp(s,'kageri_u1');
+  var need = cardShardNeed('kageri_u1', 2);
+  var d1 = deckSet(s,0,'kageri_u1');
+  var d2 = deckSet(s,1,'kageri_u1');
+  var dup = deckOf(s).filter(function(x){return x==='kageri_u1';}).length;
+  var mul = deckCardMul(s,'kageri_u1');
+  return granted===10 && total===10 && up1.ok && up1.lvl===1 && up2.ok && up2.lvl===2
+    && need===12 && d1.ok && d2.ok && dup===1 && Math.abs(mul-0.04)<1e-9;
+})()`) === true);
+check("v6: колода усиливает поход", run(`(function(){
+  var s = newState('В6','kageri');
+  s.cards = { kageri_u1: 5 };
+  var army = { kageri_u1: 10 };
+  var p0 = marchArmyPower(s, army, null).atk;
+  deckSet(s, 0, 'kageri_u1');
+  var p1 = marchArmyPower(s, army, null).atk;
+  return p1 > p0;
+})()`) === true);
+check("v6: классы генералов и пассивы", run(`(function(){
+  var s = newState('В6','kageri');
+  s.buildings.hq = 1; s.res.food=9999; s.res.gold=9999;
+  var r = trainGeneral(s);
+  var g = s.generals[0];
+  var valid = g && HERO_CLASSES.some(function(c){return c.id===g.cls;});
+  g.cls = 'shadow';
+  var crit = classCrit(s);
+  g.cls = 'necro';
+  var crit2 = classCrit(s);
+  g.cls = 'tamer';
+  var march = classMarchSpeed(s);
+  return r.ok && valid && Math.abs(crit-0.05)<1e-9 && crit2===0 && Math.abs(march-0.05)<1e-9;
+})()`) === true);
+check("v6: Бездна — спуск и этажи", run(`(function(){
+  var s = newState('В6','kageri');
+  var st = startAbyssRun(s);
+  var run = s.abyss.run;
+  if (!st.ok || !run || run.floor !== 1) return false;
+  var iterations = 0;
+  while (s.abyss.run && iterations++ < 80) {
+    if (s.abyss.run.pendingDraft) {
+      if (!abyssPickDraft(s, 0).ok) return false;
+    } else {
+      var res = abyssStrike(s);
+      if (!res.ok) return false;
+      if (res.result === 'dead' || res.result === 'victory') break;
+    }
+  }
+  var ab = s.abyss;
+  return ab.best >= 0 && ab.shards >= 0 && (ab.run === null || iterations < 80);
+})()`) === true);
+check("v6: Бездна — мета-улучшения", run(`(function(){
+  var s = newState('В6','kageri');
+  s.abyss = { best:0, wins:0, shards:100, meta:{hp:0,atk:0,def:0,luck:0} };
+  var c1 = abyssUpgradeCost(s,'hp');
+  var r = abyssBuyUpgrade(s,'hp');
+  var c2 = abyssUpgradeCost(s,'hp');
+  var st = abyssHeroStats(s);
+  return r.ok && c1===12 && c2===20 && st.maxHp===138 && s.abyss.shards===88;
+})()`) === true);
+check("v6: миграция старого сейва", run(`(function(){
+  var s = newState('В6','kageri');
+  delete s.age; delete s.ships; delete s.voyages; delete s.cards; delete s.deck; delete s.cardShards; delete s.abyss;
+  var r = ensureV6(s);
+  return r.age===1 && Array.isArray(r.deck) && r.deck.length===7 && r.abyss && r.abyss.meta && r.abyss.shards===0;
+})()`) === true);
+check("v6: completeTimers разрешает рейс", run(`(function(){
+  var s = newState('В6','kageri');
+  var orig = Math.random; Math.random = function(){ return 0.99; };
+  try {
+    s.buildings.shipyard = 1;
+    s.res.wood=9999;s.res.food=9999;s.res.gold=9999;
+    buildShip(s,'sloop');
+    startVoyage(s,'sloop','v_pearl');
+    s.voyages[0].end = Date.now() - 1000;
+    var done = completeTimers(s, Date.now());
+    return done.some(function(t){ return t.indexOf('⚓') >= 0; }) && s.voyages.length===0;
+  } finally { Math.random = orig; }
+})()`) === true);
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

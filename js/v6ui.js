@@ -1,0 +1,409 @@
+/* v6ui.js — экраны V6: Флот, Бездна, Застройка города (эпоха + сетка), Колода карт.
+   Грузится после ui.js. Использует S (глобальное состояние), toast(), render(). */
+
+/* ================= ОБЩЕЕ ================= */
+
+function v6Art(id, fallbackHtml, cls) {
+  if (typeof artImg === "function" && typeof ART !== "undefined" && ART[id]) return artImg(id, fallbackHtml, cls);
+  return fallbackHtml;
+}
+
+function v6CostLine(cost) {
+  if (!cost) return "";
+  return Object.entries(cost).map(([r, v]) => `${RES_ICON[r] || ""}${v}`).join(" ");
+}
+
+function v6ResBar(cur, max) {
+  const p = Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
+  return `<div class="v6-bar"><i style="width:${p}%"></i><span>${cur}/${max} HP</span></div>`;
+}
+
+/* ================= ФЛОТ ================= */
+
+function renderFleet(host) {
+  const ships = shipsOf(S);
+  const vs = voyagesOf(S);
+  const yard = shipyardLevel(S);
+  const now = Date.now();
+
+  let html = `
+    <section class="panel">
+      <h2>⚓ Флот и морские рейсы</h2>
+      <p class="muted">Верфь ур. ${yard}${yard < 2 ? " — постройте Верфь в городе (эпоха Фьев), чтобы строить корабли" : ""}. Корапли плавают автоматически и приносят добычу, осколки карт и шанс на артефакты.</p>
+      <div class="v6-banner">${v6Art("cont_map", "🗺️")}</div>
+    </section>`;
+
+  // верфи и корабли
+  html += `<section class="panel"><h3>🛠️ Корпуса</h3><div class="v6-list">`;
+  for (const sh of FLEET_SHIPS) {
+    const owned = ships[sh.id] || 0;
+    const locked = yard < sh.req;
+    html += `
+      <div class="v6-card ${locked ? "locked" : ""}">
+        <div class="v6-card-head">
+          <span class="v6-icon v6-ship-art">${v6Art("ship_" + sh.id, sh.icon)}</span>
+          <div>
+            <b>${sh.name}</b> ${owned ? `<span class="chip act">×${owned}</span>` : ""}
+            <div class="muted">Атака флота ${sh.combat} · груз ${sh.cargo}</div>
+          </div>
+        </div>
+        ${locked
+          ? `<div class="bc-cost">🔒 Нужна верфь ур. ${sh.req}</div>`
+          : `<div class="bc-cost">${v6CostLine(sh.cost)}</div>
+             <button class="btn small" data-fb="${sh.id}" ${canAfford(S, sh.cost) ? "" : "disabled"}>Построить</button>`}
+      </div>`;
+  }
+  html += `</div></section>`;
+
+  // рейсы
+  html += `<section class="panel"><h3>🗺️ Маршруты</h3><div class="v6-list">`;
+  for (const v of SEA_VOYAGES) {
+    const busy = vs.some(x => x.voyageId === v.id);
+    const lootTxt = Object.keys(v.loot).map(r => RES_ICON[r]).join("");
+    html += `
+      <div class="v6-card ${busy ? "locked" : ""}">
+        <div class="v6-card-head">
+          <span class="v6-icon">${v.icon}</span>
+          <div>
+            <b>${v.name}</b>
+            <div class="muted">⏱ ${Math.round(v.time / 60000)} мин · ⚠️ опасность ${Math.round(v.danger * 100)}% · 🛡 защита ${v.defense}</div>
+            <div class="muted">Добыча: ${lootTxt} · 🎴 ${v.shards} оск.${v.art ? ` · 🎁 артефакт ${Math.round(v.art * 100)}%` : ""}</div>
+          </div>
+        </div>
+        ${busy ? `<div class="bc-cost">Корабль уже в плавании</div>` : ""}
+        <div class="v6-row">
+          ${FLEET_SHIPS.filter(sh => (ships[sh.id] || 0) > 0 && !vs.some(x => x.shipId === sh.id)).map(sh =>
+            `<button class="btn small primary" data-fv="${v.id}|${sh.id}">⛵ ${sh.name}</button>`).join("") || `<span class="muted">Нет свободных кораблей</span>`}
+        </div>
+      </div>`;
+  }
+  html += `</div></section>`;
+
+  // активные рейсы
+  if (vs.length) {
+    html += `<section class="panel"><h3>🧭 В плавании</h3><div class="v6-list">`;
+    for (const v of vs) {
+      const sh = shipDef(v.shipId), vo = voyageDef(v.voyageId);
+      const p = Math.max(0, Math.min(100, Math.round(((now - v.start) / (v.end - v.start)) * 100)));
+      html += `
+        <div class="v6-card">
+          <div class="v6-card-head"><span class="v6-icon">${vo ? vo.icon : "⛵"}</span><div><b>${sh ? sh.name : "?"} → ${vo ? vo.name : "?"}</b></div></div>
+          <div class="v6-bar"><i style="width:${p}%"></i><span>${p}%</span></div>
+        </div>`;
+    }
+    html += `</div></section>`;
+  }
+
+  host.innerHTML = html;
+  host.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => {
+    const res = buildShip(S, b.dataset.fb);
+    toast(res.ok ? "⚓ Корабль построен!" : res.why);
+    render();
+  });
+  host.querySelectorAll("[data-fv]").forEach(b => b.onclick = () => {
+    const [vid, sid] = b.dataset.fv.split("|");
+    const res = startVoyage(S, sid, vid);
+    toast(res.ok ? "🧭 Корабль вышел в море!" : res.why);
+    render();
+  });
+}
+
+/* ================= БЕЗДНА ================= */
+
+function renderAbyss(host) {
+  const ab = abyssOf(S);
+  const run = ab.run;
+
+  let html = `<section class="panel"><h2>🌀 Бездна — 20 этажей</h2>
+    <p class="muted">Герой спускается один: сила зависит от постоянных улучшений. Чётные этажи дарят выбор бонусов. Смерть забирает половину добычи, отступление сохраняет всё.</p>
+    <div class="v6-row">
+      <span class="chip">🏆 Рекорд: этаж ${ab.best}</span>
+      <span class="chip">✅ Пройдено: ${ab.wins}</span>
+      <span class="chip">🎴 Осколки: ${ab.shards}</span>
+    </div></section>`;
+
+  if (run) {
+    const st = abyssHeroStats(S);
+    const e = run.enemy;
+    html += `<section class="panel abyss-run">
+      <h3>⬇️ Этаж ${run.floor} / ${ABYSS_MAX_FLOOR}</h3>
+      <div class="v6-banner">${v6Art(run.enemy && run.enemy.boss ? "exp_boss" : (run.pendingDraft ? "exp_relief" : "exp_gate"), "")}</div>
+      ${v6ResBar(run.hp, run.maxHp)}
+      <div class="v6-enemy">
+        <span class="v6-icon big">${e.icon}</span>
+        <div>
+          <b>${e.name}</b>${e.boss ? " 👑" : ""}
+          <div class="v6-bar enemy"><i style="width:${Math.max(0, Math.round((e.hp / e.maxHp) * 100))}%"></i><span>${e.hp}/${e.maxHp}</span></div>
+          <div class="muted">⚔️ ${e.atk} · 🛡 ${e.def}</div>
+        </div>
+      </div>
+      ${run.relics.length ? `<div class="muted">Дары: ${run.relics.map(id => (ABYSS_DRAFTS.find(x => x.id === id) || {}).icon || "?").join(" ")}</div>` : ""}
+      <div class="v6-log">${(run.log || []).slice(-5).map(l => `<div>${l.text || l}</div>`).join("")}</div>
+      ${run.pendingDraft ? `
+        <div class="v6-draft">
+          <b>🎁 Дар Бездны — выбери один:</b>
+          <div class="v6-list">
+            ${run.pendingDraft.map((d, i) => `
+              <div class="v6-card draft-card ${d.type}">
+                <div class="v6-card-head"><span class="v6-icon">${d.icon}</span><div><b>${d.name}</b><div class="muted">${d.desc}</div></div></div>
+                <button class="btn small primary" data-adraft="${i}">Выбрать</button>
+              </div>`).join("")}
+          </div>
+        </div>` : `
+        <div class="v6-row">
+          <button class="btn primary" data-astrike="1">⚔️ Штурм этажа</button>
+          <button class="btn ghost" data-aretreat="1">🏳️ Отступить (${run.earned} 🎴)</button>
+        </div>`}
+    </section>`;
+  } else {
+    // мета-улучшения
+    html += `<section class="panel"><h3>🔮 Сила Бездны (постоянные улучшения)</h3>
+      <div class="v6-banner">${v6Art("exp_gate", "🕳️")}</div><div class="v6-list">`;
+    for (const m of ABYSS_META) {
+      const lvl = ab.meta[m.id] || 0;
+      const cost = abyssUpgradeCost(S, m.id);
+      html += `
+        <div class="v6-card">
+          <div class="v6-card-head"><span class="v6-icon">${m.icon}</span><div><b>${m.name} ур. ${lvl}</b><div class="muted">${m.desc} за уровень</div></div></div>
+          <button class="btn small" data-aup="${m.id}" ${ab.shards >= cost ? "" : "disabled"}>Улучшить · ${cost} 🎴</button>
+        </div>`;
+    }
+    html += `</div>
+      <div class="v6-row"><button class="btn primary big" data-astart="1">🕳️ Начать спуск</button></div>
+      <p class="muted">Стартовые статы: ❤️ ${abyssHeroStats(S).maxHp} · ⚔️ ${abyssHeroStats(S).atk} · 🛡 ${abyssHeroStats(S).def}</p>
+    </section>`;
+  }
+
+  host.innerHTML = html;
+  const a = host.querySelector("[data-astart]");
+  if (a) a.onclick = () => { const r = startAbyssRun(S); if (!r.ok) toast(r.why); render(); };
+  host.querySelectorAll("[data-astrike]").forEach(b => b.onclick = () => {
+    const r = abyssStrike(S);
+    if (!r.ok) { toast(r.why); return; }
+    if (r.result === "dead") toast(`💀 Погас во тьме… Этажей пройдено: ${r.cleared}. Уцелело ${r.kept} 🎴`);
+    else if (r.result === "victory") toast(`🏆 БЕЗДНА ПРОЙДЕНА! +${r.earned} 🎴`);
+    else if (r.result === "draft") toast(`⚔️ Этаж ${r.floor} зачищен! +${r.gained} 🎴. Дар Бездны ждёт…`);
+    else toast(`⚔️ Этаж ${r.floor - 1} зачищен! +${r.gained} 🎴`);
+    render();
+  });
+  host.querySelectorAll("[data-adraft]").forEach(b => b.onclick = () => {
+    const r = abyssPickDraft(S, parseInt(b.dataset.adraft, 10));
+    if (!r.ok) toast(r.why); else toast(`${r.draft.icon} ${r.draft.name}`);
+    render();
+  });
+  const ret = host.querySelector("[data-aretreat]");
+  if (ret) ret.onclick = () => {
+    const r = abyssRetreat(S);
+    if (!r.ok) toast(r.why); else toast(`🏳️ Отступление: сохранено ${r.kept} 🎴`);
+    render();
+  };
+  host.querySelectorAll("[data-aup]").forEach(b => b.onclick = () => {
+    const r = abyssBuyUpgrade(S, b.dataset.aup);
+    toast(r.ok ? "🔮 Улучшено!" : r.why);
+    render();
+  });
+}
+
+/* ================= ЗАСТРОЙКА ГОРОДА + ЭПОХИ ================= */
+
+let v6GridSel = -1; // выбранная ячейка сетки (-1 = нет)
+
+function renderCityGrid(host) {
+  const grid = cityGrid(S);
+  const p = ageProgress(S);
+  const bonus = cityGridBonus(S);
+  const bonusTxt = Object.entries(bonus).map(([k, v]) => {
+    const names = { atk: "атака", def: "защита", gold: "золото", loot: "добыча", prod: "произв." };
+    return `+${Math.round(v * 100)}% ${names[k] || k}`;
+  }).join(" · ");
+
+  let html = `<section class="panel">
+    <h2>${p.cur.icon} ${p.cur.name}</h2>
+    ${bonusTxt ? `<p class="muted">Бонус застройки: ${bonusTxt}</p>` : `<p class="muted">Застройте город — бонусы застройки работают всегда.</p>`}
+    ${p.cur.art ? `<div class="v6-banner">${v6Art(p.cur.art, p.cur.icon)}</div>` : ""}
+  </section>`;
+
+  // эпоха
+  if (p.max) {
+    html += `<section class="panel"><h3>🌌 Высшая эпоха достигнута!</h3></section>`;
+  } else {
+    html += `<section class="panel">
+      <h3>⏫ Следующая эпоха: ${p.next.icon} ${p.next.name}</h3>
+      ${p.next.art ? `<div class="v6-banner">${v6Art(p.next.art, p.next.icon)}</div>` : ""}
+      <p class="muted">${p.next.desc}</p>
+      <div class="v6-row">
+        <span class="chip ${p.lvlOk ? "ok" : ""}">👑 Уровень ${p.lvl}/${p.next.req.lvl}</span>
+        <span class="chip ${p.bsumOk ? "ok" : ""}">🏗️ Здания ${p.bsum}/${p.next.req.bsum}</span>
+      </div>
+      <div class="bc-cost">${v6CostLine(p.cost)}</div>
+      <button class="btn primary" data-aadvance="1" ${p.can ? "" : "disabled"}>⏫ Сменить эпоху</button>
+    </section>`;
+  }
+
+  // здания эпох
+  const ageB = BUILDINGS.filter(b => b.age);
+  html += `<section class="panel"><h3>🏛️ Здания эпох</h3><div class="bgrid">`;
+  for (const b of ageB) {
+    const lvl = bLevel(S, b.id);
+    const locked = (S.age || 1) < b.age;
+    html += `
+      <div class="bcard ${locked ? "locked" : ""}">
+        <div class="bc-icon">${b.icon}</div>
+        <b>${b.name}</b>
+        <div class="muted">${b.age ? ageNameById(b.age) : ""} · ур. ${lvl}/${b.max}</div>
+        ${locked ? `<div class="bc-cost">🔒 Эпоха ${b.age}</div>` : `<button class="btn small" data-bb="${b.id}">Прокачать</button>`}
+      </div>`;
+  }
+  html += `</div></section>`;
+
+  // сетка города
+  html += `<section class="panel">
+    <h3>🏰 Застройка города (${grid.filter(Boolean).length}/${CITY_GRID_SIZE})</h3>
+    <div class="v6-grid">
+      ${grid.map((c, i) => {
+        const st = cityStructById(c);
+        return `<button class="v6-cell ${st ? "filled" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" title="${st ? st.name : "Пусто"}">${st ? st.icon : "+"}</button>`;
+      }).join("")}
+    </div>`;
+
+  if (v6GridSel >= 0) {
+    const cur = grid[v6GridSel];
+    if (cur) {
+      const st = cityStructById(cur);
+      html += `<div class="v6-buildmenu">
+        <b>${st.icon} ${st.name}</b> <span class="muted">${st.desc}</span>
+        <div class="v6-row">
+          <button class="btn small danger" data-aremove="${v6GridSel}">Снести (½ возврата)</button>
+          <button class="btn small ghost" data-agrid="-1">Закрыть</button>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="v6-buildmenu"><b>Что построить?</b><div class="v6-list">
+        ${CITY_STRUCTS.map(st => `
+          <div class="v6-card">
+            <div class="v6-card-head"><span class="v6-icon">${st.icon}</span><div><b>${st.name}</b><div class="muted">${st.desc}</div></div></div>
+            <button class="btn small" data-abuild="${st.id}" ${canAfford(S, st.cost) ? "" : "disabled"}>${v6CostLine(st.cost)}</button>
+          </div>`).join("")}
+        <button class="btn small ghost" data-agrid="-1">Отмена</button>
+      </div></div>`;
+    }
+  }
+  html += `</section>`;
+
+  host.innerHTML = html;
+  const adv = host.querySelector("[data-aadvance]");
+  if (adv) adv.onclick = () => {
+    const r = advanceAge(S);
+    toast(r.ok ? `⏫ Новая эпоха: ${ageNameById(r.age)}!` : r.why);
+    render();
+  };
+  host.querySelectorAll("[data-agrid]").forEach(b => b.onclick = () => {
+    v6GridSel = parseInt(b.dataset.agrid, 10);
+    render();
+  });
+  host.querySelectorAll("[data-abuild]").forEach(b => b.onclick = () => {
+    const r = buildCityStruct(S, v6GridSel, b.dataset.abuild);
+    toast(r.ok ? "🏗️ Построено!" : (r.why || "Не хватает ресурсов"));
+    v6GridSel = -1;
+    render();
+  });
+  host.querySelectorAll("[data-aremove]").forEach(b => b.onclick = () => {
+    const r = removeCityStruct(S, parseInt(b.dataset.aremove, 10));
+    toast(r.ok ? "🧨 Снесено, половина ресурсов возвращена" : r.why);
+    v6GridSel = -1;
+    render();
+  });
+}
+
+/* ================= КОЛОДА КАРТ ================= */
+
+function renderCards(host) {
+  const cards = cardsOf(S);
+  const sh = shardsOf(S);
+  const deck = deckOf(S);
+  const owned = UNITS.filter(u => (cards[u.id] || 0) > 0);
+  const totalShards = Object.values(sh).reduce((a, b) => a + b, 0);
+
+  let html = `<section class="panel">
+    <h2>🎴 Боевая колода</h2>
+    <p class="muted">Соберите 7 карт войск из осколков. Карты в колоде усиливают соответствующие юниты в походах (+2% за уровень карты). Осколки падают в подземельях, морских рейсах и Бездне.</p>
+    <div class="v6-row"><span class="chip">🎴 Осколков: ${totalShards}</span><span class="chip">📚 Карт: ${owned.length}</span></div>
+  </section>`;
+
+  // слоты колоды
+  html += `<section class="panel"><h3>🃏 Слоты колоды</h3><div class="v6-deck">`;
+  for (let i = 0; i < 7; i++) {
+    const uid = deck[i];
+    const u = uid ? unitDef(uid) : null;
+    html += `<button class="v6-slot ${u ? "filled r-" + unitRarity(u) : ""}" data-aslot="${i}">
+      ${u ? `<span class="vs-icon">${u.icon || "⚔️"}</span><span class="vs-lvl">ур.${cards[uid]}</span>` : `<span class="vs-plus">${v6Art("card_back", "+")}</span>`}
+    </button>`;
+  }
+  html += `</div><p class="muted">Нажмите на слот, чтобы выбрать карту. Повторная карта в двух слотах невозможна.</p></section>`;
+
+  // коллекция
+  html += `<section class="panel"><h3>📚 Коллекция</h3>`;
+  if (!owned.length) {
+    html += `<p class="muted">Карт пока нет. Проходите подземелья и морские рейсы — осколки выпадают сами.</p>`;
+  } else {
+    html += `<div class="v6-banner">${v6Art("card_pack", "🎴")}</div><div class="v6-list">`;
+    for (const u of owned) {
+      const lvl = cards[u.id] || 0;
+      const have = sh[u.id] || 0;
+      const need = cardShardNeed(u.id, lvl);
+      const maxed = lvl >= CARD_MAX_LVL;
+      html += `
+        <div class="v6-card r-${unitRarity(u)}">
+          <div class="v6-card-head">
+            <span class="v6-icon">${u.icon || "⚔️"}</span>
+            <div><b>${u.name}</b> <span class="chip rar-${unitRarity(u)}">${CARD_RARITY_NAME[unitRarity(u)]}</span>
+              <div class="muted">Уровень ${lvl}/${CARD_MAX_LVL}${maxed ? " · максимум" : ` · ${have}/${need} 🎴`}</div>
+              ${deck.includes(u.id) ? `<div class="muted">✅ В колоде</div>` : ""}
+            </div>
+          </div>
+          ${maxed ? "" : `<button class="btn small" data-avlvl="${u.id}" ${have >= need ? "" : "disabled"}>⬆️ Улучшить</button>`}
+        </div>`;
+    }
+    html += `</div>`;
+  }
+  html += `</section>`;
+
+  host.innerHTML = html;
+  host.querySelectorAll("[data-aslot]").forEach(b => b.onclick = () => {
+    const slot = parseInt(b.dataset.aslot, 10);
+    v6SlotPick = slot;
+    render();
+  });
+  host.querySelectorAll("[data-avlvl]").forEach(b => b.onclick = () => {
+    const r = cardLevelUp(S, b.dataset.avlvl);
+    toast(r.ok ? `⬆️ Карта ${unitDef(b.dataset.avlvl).name}: уровень ${r.lvl}!` : r.why);
+    render();
+  });
+
+  // пикер слота
+  if (v6SlotPick >= 0 && v6SlotPick <= 6) {
+    const owned2 = UNITS.filter(u => (cards[u.id] || 0) > 0);
+    const picker = document.createElement("div");
+    picker.className = "v6-picker";
+    picker.innerHTML = `
+      <div class="v6-picker-box">
+        <b>Слот ${v6SlotPick + 1}: выберите карту</b>
+        <div class="v6-list">
+          <button class="btn small ghost" data-apick="">✖ Очистить слот</button>
+          ${owned2.map(u => `<button class="btn small ${deck[v6SlotPick] === u.id ? "primary" : ""}" data-apick="${u.id}">${u.icon || "⚔️"} ${u.name} · ур.${cards[u.id]}${deck.includes(u.id) && deck[v6SlotPick] !== u.id ? " (занята)" : ""}</button>`).join("")}
+        </div>
+        <button class="btn small ghost" data-apick="-1">Закрыть</button>
+      </div>`;
+    host.appendChild(picker);
+    picker.querySelectorAll("[data-apick]").forEach(b => b.onclick = () => {
+      const val = b.dataset.apick;
+      if (val === "-1") { v6SlotPick = -1; render(); return; }
+      const r = deckSet(S, v6SlotPick, val || null);
+      toast(r.ok ? "🃏 Колода обновлена" : r.why);
+      v6SlotPick = -1;
+      render();
+    });
+  }
+}
+
+let v6SlotPick = -1;

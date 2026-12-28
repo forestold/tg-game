@@ -173,6 +173,8 @@ const TABS = [
   { id: "bestiary", icon: "📖", name: "Бестиарий" },
   { id: "dungeons", icon: "🕳️", name: "Подземелья" },
   { id: "raid", icon: "🔥", name: "Рейды" },
+  { id: "fleet", icon: "⚓", name: "Флот" },
+  { id: "abyss", icon: "🌀", name: "Бездна" },
 ];
 
 function render() {
@@ -231,6 +233,8 @@ function render() {
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
   else if (screen === "campaign") renderCampaign(host);
+  else if (screen === "fleet" && typeof renderFleet === "function") renderFleet(host);
+  else if (screen === "abyss" && typeof renderAbyss === "function") renderAbyss(host);
 
   $$(".tabbar button").forEach(b => b.onclick = () => { screen = b.dataset.s; prevScreen = null; render(); });
   $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
@@ -449,6 +453,13 @@ function journeyPickerModal() {
   return w;
 }
 
+function classArtHtml(cls) {
+  if (!cls) return "";
+  const id = cls.id === "necro" ? "cls_necromancer" : "cls_" + cls.id;
+  if (typeof ART !== "undefined" && typeof artImg === "function" && ART[id]) return artImg(id, cls.icon, "class-portrait");
+  return cls.icon;
+}
+
 function renderCombat(host) {
   const d = S.dungeon;
   if (d.over) { renderDungeonResult(host); return; }
@@ -503,6 +514,15 @@ function renderCombat(host) {
       <button class="btn ghost" data-cbpot="mp" ${(potions.mp || 0) > 0 ? "" : "disabled"}>🔷 MP ×${potions.mp || 0}</button>
     </div>
 
+    ${(() => { const cls = (typeof activeClass === "function") ? activeClass(S) : null; return cls ? `
+    <div class="cb-skills">
+      <button class="cb-skill t-class" data-cbclass="1" ${d.classUsed ? "disabled" : ""} title="${cls.ability.desc}">
+        <span class="csk-icon">${classArtHtml(cls)}</span>
+        <span class="csk-name">${cls.ability.name}</span>
+        <span class="csk-mp">${d.classUsed ? "✗" : "✨"}</span>
+      </button>
+    </div>` : ""; })()}
+
     <div class="cb-skills">
       ${skills.map(sk => `
         <button class="cb-skill t-${sk.type}" data-cbskill="${sk.id}" ${stats.mp >= sk.mp ? "" : "disabled"} title="${sk.desc}">
@@ -540,6 +560,10 @@ function renderCombat(host) {
   if (fleeBtn) fleeBtn.onclick = () => { dungeonAction(S, "flee"); render(); };
   host.querySelectorAll("[data-cba]").forEach(b => b.onclick = () => {
     const res = dungeonAction(S, b.dataset.cba);
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-cbclass]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, "classAbility");
     if (!res.ok) toast(res.why); else render();
   });
   host.querySelectorAll("[data-cbskill]").forEach(b => b.onclick = () => {
@@ -1537,6 +1561,7 @@ function renderCastle(host) {
   host.innerHTML = `
     <div class="subtabs">
       <button class="subtab ${castleTab === "city" ? "act" : ""}" data-ct="city">🏙️ Город</button>
+      <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Эпоха</button>
       <button class="subtab ${castleTab === "research" ? "act" : ""}" data-ct="research">📚 Наука</button>
     </div>
     <div id="castle-body"></div>`;
@@ -1545,6 +1570,7 @@ function renderCastle(host) {
 
   const body = $("#castle-body");
   if (castleTab === "city") renderCastleCity(body);
+  else if (castleTab === "grid" && typeof renderCityGrid === "function") renderCityGrid(body);
   else renderResearch(body);
 }
 
@@ -1588,7 +1614,7 @@ function renderCastleCity(body) {
       <div class="bgrid">
         ${SPELLS.map(sp => {
           const learned = (S.spells || {})[sp.id];
-          const lvlOk = guildLvl >= sp.lvl;
+          const lvlOk = guildLvl >= sp.lvl && (!sp.age || (S.age || 1) >= sp.age);
           const cost = spellLearnCost(sp);
           const afford = canAfford(S, cost);
           return `<div class="bcard ${learned ? "built" : ""}">
@@ -1597,7 +1623,7 @@ function renderCastleCity(body) {
             ${learned ? `<div class="bc-cost ok">✨ Изучено</div>`
               : lvlOk ? `<div class="bc-cost">${resLine(cost)}</div>
                 <button class="btn sm ${afford ? "primary" : "ghost dis"}" data-learnspell="${sp.id}" ${afford ? "" : "disabled"}>Изучить</button>`
-              : `<div class="bc-cost">🔒 Нужна гильдия ур. ${sp.lvl}</div>`}
+              : `<div class="bc-cost">🔒 ${sp.age && (S.age || 1) < sp.age ? "Нужна эпоха " + sp.age : "Нужна гильдия ур. " + sp.lvl}</div>`}
           </div>`;
         }).join("")}
       </div>` : `<p class="empty">🔮 Построй Гильдию магии — герои выучат заклинания, и они появятся в боях подземелий (кнопки 🔷 в бою).</p>`}
@@ -1747,6 +1773,7 @@ const ARMY_TABS = [
   { id: "spec", name: "Спец." },
   { id: "garrison", name: "Гарнизон" },
   { id: "marches", name: "В походе" },
+  { id: "cards", name: "🎴 Колода" },
 ];
 const SPEC_CLS = ["beast", "scout", "elite", "cart"];
 
@@ -1762,6 +1789,7 @@ function renderArmy(host) {
     if (id === "all") return myUnits.length;
     if (id === "garrison") return Object.keys(S.garrison || {}).length;
     if (id === "marches") return marches.length;
+    if (id === "cards") return Object.keys(S.cards || {}).length;
     if (id === "spec") return myUnits.filter(u => SPEC_CLS.includes(u.cls)).length;
     return myUnits.filter(u => u.cls === id).length;
   };
@@ -1810,6 +1838,7 @@ function renderArmy(host) {
   const body = $("#army-body");
   if (armyTab === "garrison") renderGarrison(body);
   else if (armyTab === "marches") renderMarches(body);
+  else if (armyTab === "cards" && typeof renderCards === "function") renderCards(body);
   else renderUnitList(body);
 
   host.querySelectorAll("[data-up]").forEach(btn => {
@@ -2516,6 +2545,7 @@ function renderGenerals(host) {
               <div class="gc-title">${g.title}</div>
               <div class="gc-lvl">Уровень ${g.lvl} · ${g.xp} оп${g.alive ? "" : " · 💀 ПАЛ"}</div>
               <div class="prog sm"><div class="prog-fill" style="width:${g.xp % 100}%"></div></div>
+              ${(() => { const c = (typeof classOf === "function") ? classOf(S, g) : null; return c ? `<div class="gc-ability">${c.icon} ${c.name} · ${c.ability.name}</div>` : ""; })()}
               ${ab ? `<div class="gc-ability">${ab.icon} ${ab.name}</div>` : ""}
               <div class="gc-equip">${EQUIP_SLOTS.map(sl => g.equip[sl.slot] ? (EQUIP_ITEMS.find(x => x.id === g.equip[sl.slot]) || {}).icon || "•" : "▫").join(" ")}</div>
             </div>

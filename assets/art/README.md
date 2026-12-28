@@ -18,3 +18,13 @@
 Формат: **.webp** (если пришлёте .png/.jpg — конвертируются автоматически).
 Полный список id и путей: `js/art-manifest.js` (`ART`).
 Если картинки нет — игра показывает векторный SVG-арт (assets.js), ничего не ломается.
+
+## V6 (эпохи, флот, классы, Бездна, колода)
+- `ages/`      — age_tribal, age_feudal, age_magic, age_arcane (баннеры эпох, 1024)
+- `fleet/`     — ship_sloop, ship_galleon, ship_mystic (корабли), cont_map (карта)
+- `classes/`   — cls_necromancer, cls_tamer, cls_chrono, cls_summoner, cls_warlord, cls_guardian, cls_alchemist, cls_shadow (портреты классов)
+- `expedition/`— exp_gate, exp_boss, exp_relief (баннеры Бездны)
+- `cards/`     — card_back, card_pack (рубка/упаковка карт)
+- `city/`      — city_wall, city_tower (застройка города)
+
+Промпты: design/art_prompts_v6.json · Генератор: tools/gen_v6_art.py

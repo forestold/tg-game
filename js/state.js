@@ -277,6 +277,8 @@ function load() {
       g.equip = g.equip || {};
       g.history = g.history || [{ text: "Вступил в строй", ts: Date.now() }];
     }
+    // V6: эпоха, классы героев, флот, колода, Бездна
+    if (typeof ensureV6 === "function") ensureV6(s);
     s.world = (s.world && s.world.length) ? s.world : genWorld();
     s.energy = s.energy == null ? ENERGY_MAX : s.energy;
     s.abilitiesUsed = s.abilitiesUsed || 0;

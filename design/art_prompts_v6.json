@@ -1,0 +1,117 @@
+[
+ {
+  "id": "age_tribal",
+  "prompt": "A primitive tribal settlement on a fantasy frontier, wooden huts, totem poles, bonfire at dusk, panoramic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "age_feudal",
+  "prompt": "A medieval stone castle town with walls, towers and banners, bustling market square, panoramic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "age_magic",
+  "prompt": "A magic city with floating crystals, glowing runes and arcane spires, night lights, panoramic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "age_arcane",
+  "prompt": "A transcendent arcane citadel above the clouds, cosmic energy, golden divine light, panoramic key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "ship_sloop",
+  "prompt": "A wooden trading sloop with red sails on a calm sea, cargo crates on deck, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "ship_galleon",
+  "prompt": "A war galleon with a ram prow and ballistae, dark battle flags, stormy sea, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "ship_mystic",
+  "prompt": "A mystical catamaran with glowing runes and a crystal mast, magical mist on water, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cont_map",
+  "prompt": "A fantasy continent seen from above, coastlines, mountains, seas and unexplored lands, parchment map style, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "cls_necromancer",
+  "prompt": "A necromancer hero in dark robes with a bone staff, green soul fire, faint skeletons behind, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_tamer",
+  "prompt": "A beast tamer hero with a loyal wolf companion, leather armor, wild forest, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_chrono",
+  "prompt": "A chronomancer hero with an hourglass staff, time distortion rings, starlight, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_summoner",
+  "prompt": "A summoner hero with a floating elemental familiar and rune circle, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_warlord",
+  "prompt": "A warlord hero in heavy plate armor with a greatsword and battle banner, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_guardian",
+  "prompt": "A guardian hero with a tower shield and holy aura, fortress silhouette behind, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_alchemist",
+  "prompt": "An alchemist hero with bubbling flasks and a transmutation circle, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "cls_shadow",
+  "prompt": "A shadow blade hero with dual daggers and a smoke cloak, purple glow, portrait, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "exp_gate",
+  "prompt": "A dark expedition gate descending into an abyss, floating stone stairs, ominous glow, key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "exp_boss",
+  "prompt": "A colossal corrupted guardian boss of the abyss, chains and dark energy, key visual, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 1024
+ },
+ {
+  "id": "exp_relief",
+  "prompt": "An expedition camp relief scene, campfire, tents, weary heroes near a dungeon entrance, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "card_back",
+  "prompt": "An ornate fantasy trading card back, dark gold filigree frame, symmetrical pattern, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "card_pack",
+  "prompt": "A glowing card pack bursting with flying unit cards, sparkle effects, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_wall",
+  "prompt": "A fantasy castle wall segment with a gatehouse, weathered stones and banners, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ },
+ {
+  "id": "city_tower",
+  "prompt": "A defensive stone watchtower with archers on top, fantasy style, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+  "size": 512
+ }
+]
