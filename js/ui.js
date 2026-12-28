@@ -28,6 +28,13 @@ let worldPick = null;       // выбор генерала для полноце
 let advOpen = false;        // открыта ли постоянная карта приключений
 let advWalkTimer = null;    // интервал авто-прохождения пути
 let advHireN = 1;           // выбранное количество найма в городе (1/5/10)
+/* Камера и анимация канваса (advmap.js v3) */
+let advCamX = 0, advCamY = 0;            // камера в тайлах (float)
+let advHeroAnim = { moving: false, dir: 1 };
+let advRafId = null;
+let advFallbackId = null;   // fallback-риндер для скрытой вкладки (rAF троттлится)
+let advCvEl = null;
+let advViewOpts = null;
 
 /* ---------- Утилиты ---------- */
 
@@ -1006,6 +1013,82 @@ function openAdventure() {
 
 function advStopWalk() {
   if (advWalkTimer) { clearInterval(advWalkTimer); advWalkTimer = null; }
+  advHeroAnim.moving = false;
+}
+
+/* Подгонка канваса под ширину обёртки: ~12 тайлов по горизонтали, 10 по вертикали. */
+function advFitCanvas(cv, a, heroColor) {
+  const wrap = cv.parentElement;
+  const wpx = Math.max(240, Math.floor(wrap.clientWidth || 360));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cssTs = Math.min(wpx / 12, 52);
+  const viewW = Math.max(8, Math.floor(wpx / cssTs));
+  const viewH = 10;
+  const cssW = viewW * cssTs, cssH = viewH * cssTs;
+  cv.width = Math.round(cssW * dpr);
+  cv.height = Math.round(cssH * dpr);
+  cv.style.width = cssW + "px";
+  cv.style.height = cssH + "px";
+  advViewOpts = { ts: cv.width / viewW, viewW, viewH, heroColor, _wpx: wpx };
+}
+
+/* Цель камеры: герой в центре, с зажимом по краям карты. */
+function advCamTarget(a) {
+  const o = advViewOpts;
+  if (!o || !a) return null;
+  return {
+    tx: Math.max(0, Math.min(a.w - o.viewW, a.heroX + 0.5 - o.viewW / 2)),
+    ty: Math.max(0, Math.min(a.h - o.viewH, a.heroY + 0.5 - o.viewH / 2)),
+  };
+}
+function advCamSnap(a) {
+  const t = advCamTarget(a);
+  if (t) { advCamX = t.tx; advCamY = t.ty; }
+}
+
+/* Кадр: ресайз при необходимости, камера за героем, отрисовка. */
+function advDrawFrame(cv, a) {
+  const wrap = cv.parentElement;
+  if (wrap && advViewOpts && Math.floor(wrap.clientWidth || 360) !== advViewOpts._wpx) {
+    advFitCanvas(cv, a, advViewOpts.heroColor); // поворот/ресайз окна
+  }
+  const o = advViewOpts;
+  if (!o) return;
+  const t = advCamTarget(a);
+  if (t) {
+    if (Math.abs(t.tx - advCamX) > 6 || Math.abs(t.ty - advCamY) > 6) { advCamX = t.tx; advCamY = t.ty; } // телепорт — мгновенно
+    else if (document.hidden) { advCamX = t.tx; advCamY = t.ty; } // в скрытой вкладке без плавности
+    else { advCamX += (t.tx - advCamX) * 0.16; advCamY += (t.ty - advCamY) * 0.16; }
+  }
+  advMapDraw(cv, a, {
+    ts: o.ts, camX: advCamX, camY: advCamY, viewW: o.viewW, viewH: o.viewH,
+    time: performance.now(),
+    hero: { x: a.heroX, y: a.heroY, moving: advHeroAnim.moving, dir: advHeroAnim.dir, color: o.heroColor },
+  });
+}
+
+/* Цикл requestAnimationFrame + fallback: в скрытой вкладке rAF троттлится,
+   поэтому раз в секунду дорисовываем через setInterval (Telegram-мини-апп может уйти в фон). */
+function advStartLoop() {
+  if (advRafId == null) {
+    const step = () => {
+      advRafId = null;
+      const cv = advCvEl, a = S.adventure;
+      if (!advOpen || !a || a.combat || !cv || !cv.isConnected) return; // экран ушёл — стоп
+      advDrawFrame(cv, a);
+      advRafId = requestAnimationFrame(step);
+    };
+    advRafId = requestAnimationFrame(step);
+  }
+  if (advFallbackId == null) {
+    advFallbackId = setInterval(() => {
+      const cv = advCvEl, a = S.adventure;
+      const alive = advOpen && a && !a.combat && cv && cv.isConnected;
+      if (!alive) return;
+      if (document.hidden) advDrawFrame(cv, a);       // фон: рисуем раз в секунду
+      else if (advRafId == null) advStartLoop();      // вкладку вернули — перезапустить rAF
+    }, 1000);
+  }
 }
 
 // Авто-прохождение: герой идёт по пути шаг за шагом; стоп на бою, городе и нехватке энергии.
@@ -1014,9 +1097,13 @@ function advWalkTo(x, y) {
   if (!res.ok) return toast(res.why);
   advStopWalk();
   let i = 0;
+  advHeroAnim.moving = true;
   advWalkTimer = setInterval(() => {
     if (!S.adventure || !advOpen || i >= res.path.length) { advStopWalk(); render(); return; }
     const p = res.path[i++];
+    const cur = S.adventure;
+    if (p.x > cur.heroX) advHeroAnim.dir = 1;
+    else if (p.x < cur.heroX) advHeroAnim.dir = -1;
     const r = advStep(S, p.x, p.y);
     if (!r.ok) { advStopWalk(); if (r.why) toast(r.why); render(); return; }
     if (r.event === "combat") { advStopWalk(); toast(`⚔️ ${r.enemy.name}!`); render(); return; }
@@ -1105,15 +1192,18 @@ function renderAdventure(host) {
 
   const cv = host.querySelector(".adv-map-canvas");
   if (cv) {
-    const wrap = cv.parentElement;
-    advMapDraw(cv, a, Math.max(240, wrap.clientWidth || 360));
+    advCvEl = cv;
+    advFitCanvas(cv, a, f.color);
+    advCamSnap(a);
     cv.addEventListener("click", (ev) => {
-      const p = advMapTileXY(cv, a, ev);
+      // advViewOpts не несёт камеру — передаём текущие advCamX/advCamY явно
+      const p = advMapTileXY(cv, a, ev, Object.assign({}, advViewOpts, { camX: advCamX, camY: advCamY }));
       if (!p) return;
       const x = p.x, y = p.y;
       if (x === a.heroX && y === a.heroY) return;
       if (Math.abs(x - a.heroX) + Math.abs(y - a.heroY) === 1) {
         advStopWalk();
+        advHeroAnim.dir = x > a.heroX ? 1 : x < a.heroX ? -1 : advHeroAnim.dir;
         const r = advStep(S, x, y);
         if (!r.ok) return toast(r.why);
         if (r.event === "combat") toast(`⚔️ ${r.enemy.name}!`);
@@ -1124,18 +1214,7 @@ function renderAdventure(host) {
         advWalkTo(x, y);
       }
     });
-    // перерисовка при повороте/изменении размера окна
-    if (!window.__advResizeHook) {
-      window.__advResizeHook = true;
-      let rt = null;
-      window.addEventListener("resize", () => {
-        clearTimeout(rt);
-        rt = setTimeout(() => {
-          const cv2 = document.querySelector(".adv-map-canvas");
-          if (cv2 && advOpen && S.adventure) advMapDraw(cv2, S.adventure, Math.max(240, cv2.parentElement.clientWidth || 360));
-        }, 160);
-      });
-    }
+    advStartLoop();
   }
   const restBtn = host.querySelector("[data-advrest]");
   if (restBtn) restBtn.onclick = () => { const r = advTownAction(S, "rest"); if (r.ok) { toast("💚 Герой отдохнул"); render(); } else toast(r.why); };
