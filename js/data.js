@@ -305,6 +305,7 @@ const BUILDINGS = [
   { id: "cannon", name: "Орудийная башня", icon: "💣", cat: "mil", max: 10, cost: { stone: 350, iron: 250 }, effect: { def: 0.05, atk: 0.03 }, desc: "+5% защита, +3% атака за уровень" },
   { id: "watchtower", name: "Башня дозора", icon: "🗼", cat: "spec", max: 10, cost: { wood: 200, stone: 200 }, effect: { loot: 0.05, def: 0.03 }, desc: "+5% добыча, +3% защита за уровень" },
   { id: "market", name: "Рынок", icon: "⚖️", cat: "spec", max: 5, cost: { wood: 200, stone: 200 }, desc: "Открывает торговлю ресурсов на золото" },
+  { id: "mage_guild", name: "Гильдия магов", icon: "🔮", cat: "spec", max: 5, cost: { wood: 300, stone: 400, gold: 100 }, effect: { skillPower: 0.04 }, desc: "Учит героя заклинаниям. +4% к силе умений за уровень" },
   { id: "hq", name: "Зал генералов", icon: "🎖️", cat: "spec", max: 5, cost: { wood: 300, stone: 300, iron: 200, gold: 50 }, desc: "Открывает наём генералов" },
   { id: "vault", name: "Тайник", icon: "🕳️", cat: "spec", max: 10, cost: { stone: 250, iron: 150 }, effect: { protect: 0.12 }, desc: "+12% защита ресурсов от грабежа за уровень" },
 ];
@@ -346,10 +347,10 @@ const ARTIFACTS = [
   { id: "shield", name: "\u0414\u0440\u0435\u0432\u043d\u0438\u0439 \u0449\u0438\u0442", icon: "\ud83d\udee1\ufe0f", slot: "left", rarity: "common", effect: {def: 0.05}, desc: "+5% \u0437\u0430\u0449\u0438\u0442\u044b" },
   { id: "amulet", name: "\u0410\u043c\u0443\u043b\u0435\u0442 \u0443\u0440\u043e\u0436\u0430\u044f", icon: "\ud83e\uddff", slot: "neck", rarity: "common", effect: {prod: 0.05}, desc: "+5% \u0434\u043e\u0431\u044b\u0447\u0438 \u0432\u0441\u0435\u0433\u043e" },
   { id: "ring", name: "\u041a\u043e\u043b\u044c\u0446\u043e \u0438\u0441\u043a\u0430\u0442\u0435\u043b\u044f", icon: "\ud83d\udc8d", slot: "ring", rarity: "uncommon", effect: {atk: 0.06}, desc: "+6% \u0430\u0442\u0430\u043a\u0438" },
-  { id: "orb", name: "\u0421\u0444\u0435\u0440\u0430 \u0445\u0440\u0430\u043d\u0438\u0442\u0435\u043b\u044f", icon: "\ud83d\udd2e", slot: "misc", rarity: "uncommon", effect: {def: 0.06}, desc: "+6% \u0437\u0430\u0449\u0438\u0442\u044b" },
+  { id: "orb", name: "Сфера хранителя", icon: "🔮", slot: "misc", rarity: "uncommon", effect: {def: 0.06}, desc: "+6% защиты. Активно: +40 маны", active: { type: "mp", power: 40, uses: 2 } },
   { id: "sword", name: "\u041c\u0435\u0447 \u0437\u0430\u0432\u043e\u0435\u0432\u0430\u0442\u0435\u043b\u044f", icon: "\u2694\ufe0f", slot: "right", rarity: "rare", effect: {atk: 0.08}, desc: "+8% \u0430\u0442\u0430\u043a\u0438" },
-  { id: "chalice", name: "\u0427\u0430\u0448\u0430 \u0438\u0437\u043e\u0431\u0438\u043b\u0438\u044f", icon: "\ud83c\udfc6", slot: "misc", rarity: "rare", effect: {loot: 0.08}, desc: "+8% \u0434\u043e\u0431\u044b\u0447\u0438 \u0432 \u0431\u043e\u044e" },
-  { id: "tome", name: "\u0422\u043e\u043c \u0430\u0440\u0445\u0438\u043c\u0430\u0433\u0430", icon: "\ud83d\udcd5", slot: "misc", rarity: "rare", effect: {atk: 0.05, def: 0.05}, desc: "+5% \u0430\u0442\u0430\u043a\u0438 \u0438 \u0437\u0430\u0449\u0438\u0442\u044b" },
+  { id: "chalice", name: "Чаша изобилия", icon: "🏆", slot: "misc", rarity: "rare", effect: {loot: 0.08}, desc: "+8% добычи в бою. Активно: +35% HP", active: { type: "heal", power: 0.35, uses: 1 } },
+  { id: "tome", name: "Том архимага", icon: "📕", slot: "misc", rarity: "rare", effect: {atk: 0.05, def: 0.05}, desc: "+5% атаки и защиты. Активно: +25 маны", active: { type: "mp", power: 25, uses: 2 } },
   { id: "crown", name: "\u041a\u043e\u0440\u043e\u043d\u0430 \u043a\u043e\u0440\u043e\u043b\u0435\u0439", icon: "\ud83d\udc51", slot: "head", rarity: "epic", effect: {atk: 0.1, def: 0.1, prod: 0.1}, desc: "+10% \u043a\u043e \u0432\u0441\u0435\u043c\u0443" },
   { id: "relic", name: "\u0420\u0435\u043b\u0438\u043a\u0432\u0438\u044f \u043f\u0430\u0432\u0448\u0438\u0445", icon: "\u26b1\ufe0f", slot: "misc", rarity: "epic", effect: {atk: 0.12, def: 0.08}, desc: "+12% \u0430\u0442\u0430\u043a\u0438, +8% \u0437\u0430\u0449\u0438\u0442\u044b" },
   { id: "heart", name: "\u0421\u0435\u0440\u0434\u0446\u0435 \u0434\u0440\u0430\u043a\u043e\u043d\u0430", icon: "\ud83d\udc32", slot: "misc", rarity: "legendary", effect: {atk: 0.15, def: 0.12, loot: 0.1}, desc: "+15% \u0430\u0442\u0430\u043a\u0438, +12% \u0437\u0430\u0449\u0438\u0442\u044b, +10% \u0434\u043e\u0431\u044b\u0447\u0438" },
@@ -399,7 +400,7 @@ const ARTIFACTS = [
   { id: "surcoat_of_counterpoise", name: "Одежда «противовеса»", icon: "⚖️", slot: "shoulders", rarity: "rare", effect: {def: 0.05, losses: -0.02}, desc: "+5% защита, −2% потери. Сопротивление +10" },
   { id: "cape_of_velocity", name: "Накидка скорости", icon: "🏃", slot: "shoulders", rarity: "rare", effect: {speed: 0.08}, desc: "+8% скорость. Боевая скорость +2" },
   { id: "ambassadors_sash", name: "Лента посла", icon: "🎗️", slot: "shoulders", rarity: "rare", effect: {losses: -0.05}, desc: "−5% потери. Дипломатия +5" },
-  { id: "angel_wings", name: "Ангельские крылья", icon: "👼", slot: "shoulders", rarity: "epic", effect: {speed: 0.12}, desc: "+12% скорость. Полёт по карте" },
+  { id: "angel_wings", name: "Ангельские крылья", icon: "👼", slot: "shoulders", rarity: "epic", effect: {speed: 0.12}, desc: "+12% скорость. Активно: побег из подземелья с половиной добычи", active: { type: "escape", uses: 1 } },
   { id: "cloak_undead_king", name: "Плащ короля нежити", icon: "🧟", slot: "shoulders", rarity: "legendary", effect: {losses: -0.15, energyRegen: 0.04}, desc: "−15% потери, +4% восст. энергии. Сборное: амулет гробовщика + капюшон вампира + сапоги мертвеца. 30% павших встают скелетами" },
   { id: "centaurs_axe", name: "Топор кентавров", icon: "🪓", slot: "right", rarity: "common", effect: {atk: 0.02}, desc: "+2% атака. Атака +2" },
   { id: "blackshard_dead_knight", name: "Меч мёртвого рыцаря", icon: "🗡️", slot: "right", rarity: "uncommon", effect: {atk: 0.03}, desc: "+3% атака. Атака +3" },
@@ -476,9 +477,9 @@ const ARTIFACTS = [
   { id: "orb_of_vulnerability", name: "Сфера уязвимости", icon: "💥", slot: "misc", rarity: "epic", effect: {atk: 0.06}, desc: "+6% атака. Снимает иммунитеты всех юнитов" },
   { id: "sphere_of_permanence", name: "Сфера постоянства", icon: "♾️", slot: "misc", rarity: "rare", effect: {losses: -0.06, def: 0.03}, desc: "−6% потери, +3% защита. Иммунитет к «Рассеиванию»" },
   { id: "shackles_of_war", name: "Оковы войны", icon: "⛓️", slot: "misc", rarity: "rare", effect: {atk: 0.03, losses: -0.02}, desc: "+3% атака, −2% потери. Никто не сбежит из боя" },
-  { id: "hourglass_evil_hour", name: "Песочные часы недоброго часа", icon: "⏳", slot: "misc", rarity: "common", effect: {luck: -0.03}, desc: "−3% удача. Как в HoMM3: подавляет всплески удачи" },
+  { id: "hourglass_evil_hour", name: "Песочные часы недоброго часа", icon: "⏳", slot: "misc", rarity: "common", effect: {luck: -0.03}, desc: "−3% удача. Активно: враг теряет ход", active: { type: "stun", uses: 1 } },
   { id: "spirit_of_oppression", name: "Дух подавленности", icon: "😞", slot: "misc", rarity: "common", effect: {morale: -0.03}, desc: "−3% мораль. Как в HoMM3: подавляет всплески морали" },
-  { id: "vial_of_lifeblood", name: "Виал жизненной силы", icon: "🧪", slot: "misc", rarity: "rare", effect: {losses: -0.08}, desc: "−8% потери. Здоровье войск +2" },
+  { id: "vial_of_lifeblood", name: "Виал жизненной силы", icon: "🧪", slot: "misc", rarity: "rare", effect: {losses: -0.08}, desc: "−8% потери. Активно: +50% HP", active: { type: "heal", power: 0.5, uses: 1 } },
   { id: "vial_of_dragon_blood", name: "Виал с кровью дракона", icon: "🩸", slot: "misc", rarity: "epic", effect: {atk: 0.05, def: 0.05}, desc: "+5% атака, +5% защита. Драконы героя получают Атака +5, Защита +5" },
   { id: "tome_of_fire_magic", name: "Том магии огня", icon: "📕", slot: "misc", rarity: "epic", effect: {skillPower: 0.15, energyRegen: 0.05}, desc: "+15% сила умений, +5% восст. энергии. Все заклинания школы огня" },
   { id: "tome_of_air_magic", name: "Том магии воздуха", icon: "📘", slot: "misc", rarity: "epic", effect: {skillPower: 0.15, energyRegen: 0.05}, desc: "+15% сила умений, +5% восст. энергии. Все заклинания школы воздуха" },
@@ -496,6 +497,75 @@ const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary"];
 const RARITY_WEIGHT = { common: 100, uncommon: 55, rare: 26, epic: 11, legendary: 4 };
 const RARITY_NAME = { common: "Обычный", uncommon: "Необычный", rare: "Редкий", epic: "Эпический", legendary: "Легендарный" };
 const RARITY_COLOR = { common: "#9ca3af", uncommon: "#4ade80", rare: "#38bdf8", epic: "#a78bfa", legendary: "#fbbf24" };
+
+/* ================= СБОРНЫЕ АРТЕФАКТЫ (СЕТЫ, КАК В HoMM3) =================
+   Собери все компоненты сета — и легендарный артефакт соберётся сам.
+   Компоненты расходуются при сборке. */
+const ARTIFACT_SETS = [
+  { id: "set_legion", name: "Статуя Легиона", icon: "🗽", reward: "statue_of_legion",
+    components: ["legs_of_legion", "loins_of_legion", "torso_of_legion", "arms_of_legion", "head_of_legion"],
+    desc: "5 частей Легиона: ноги, поясница, торс, руки, голова" },
+  { id: "set_dragon", name: "Сила Отца драконов", icon: "🐲", reward: "power_dragon_father",
+    components: ["dragon_scale_shield", "dragon_scale_armor", "crown_dragontooth", "necklace_of_dragonteeth", "dragon_wing_tabard", "dragonbone_greaves", "vial_of_dragon_blood", "red_dragon_flame_tongue"],
+    desc: "8 драконьих реликвий: чешуя, зубы, крылья, кровь, пламя" },
+  { id: "set_undead", name: "Плащ короля нежити", icon: "🧟", reward: "cloak_undead_king",
+    components: ["vampire_cowl", "rib_cage", "dead_mans_boots", "skull_helmet", "amulet_undertaker", "shield_yawning_dead"],
+    desc: "6 реликвий павших: капюшон, ребра, сапоги, череп, амулет, щит" },
+  { id: "set_admiral", name: "Шляпа адмирала", icon: "🎖️", reward: "admirals_hat",
+    components: ["sea_captains_hat", "necklace_of_ocean_guidance", "ring_wayfarer", "speculum", "bird_of_perception", "boots_of_levitation"],
+    desc: "6 реликвий мореплавания: шлем, ожерелье, кольцо, телескоп, птица, ботинки" },
+  { id: "set_titan", name: "Гром титана", icon: "🌩️", reward: "titans_thunder",
+    components: ["titans_cuirass", "titans_gladius", "thunder_helmet", "orb_of_firmament", "boots_of_speed"],
+    desc: "5 реликвий титанов: кираса, гладиус, каска грома, небесная сфера, скорость" },
+  { id: "set_endless", name: "Рог изобилия", icon: "🏺", reward: "cornucopia",
+    components: ["endless_purse_of_gold", "endless_bag_of_gold", "endless_sack_of_gold", "inexhaustible_cart_lumber", "inexhaustible_cart_ore", "everpouring_vial_mercury"],
+    desc: "6 «неисчерпаемых» сокровищ: кошелёк, сумка, мешок, телега, вагонетка, виал" },
+  { id: "set_life", name: "Эликсир жизни", icon: "🍶", reward: "elixir_of_life",
+    components: ["vial_of_lifeblood", "chalice", "heart", "pendant_life", "sandals_saint", "clover_of_fortune"],
+    desc: "6 реликвий жизни: жизненная сила, чаша, сердце, амулет, сандалии, клевер" },
+  { id: "set_well", name: "Волшебный родник", icon: "⛲", reward: "wizards_well",
+    components: ["tome_of_fire_magic", "tome_of_air_magic", "tome_of_water_magic", "tome_of_earth_magic", "collar_of_conjuring", "ring_of_conjuring"],
+    desc: "4 тома стихий + ошейник и кольцо заклинания" },
+  { id: "set_magus", name: "Кольцо мага", icon: "🔮", reward: "ring_magus",
+    components: ["crown_supreme_magi", "orb", "mystic_orb_of_mana", "talisman_of_mana", "charm_of_mana", "ring"],
+    desc: "6 манa-артефактов: корона, сферы, талисман, амулет, кольцо" },
+];
+function setById(id) { return ARTIFACT_SETS.find(x => x.id === id); }
+/* Проверка: все ли компоненты сета есть в коллекции (>=1 каждого). */
+function canComposeSet(s, setId) {
+  const set = setById(setId);
+  if (!set) return false;
+  const have = s.artifacts || {};
+  return set.components.every(c => (have[c] || 0) >= 1);
+}
+
+/* ================= ЗАКЛИНАНИЯ (ГИЛЬДИЯ МАГОВ) =================
+   Изучаются в Гильдии магов за золото; тратят ману в подземельях.
+   lvl — требуемый уровень гильдии. */
+const SPELLS = [
+  { id: "fireball", name: "Огненный шар", icon: "🔥", lvl: 1, mp: 6, type: "damage", power: 1.6, desc: "Огненный урон: 160% силы" },
+  { id: "heal", name: "Исцеление", icon: "✨", lvl: 1, mp: 5, type: "heal", power: 0.25, desc: "Вернуть 25% макс. HP" },
+  { id: "blessing", name: "Благословение", icon: "⚔️", lvl: 2, mp: 4, type: "buff_atk", power: 0.3, dur: 3, desc: "+30% атака на 3 хода" },
+  { id: "stoneskin", name: "Каменная кожа", icon: "🛡️", lvl: 2, mp: 4, type: "buff_def", power: 0.3, dur: 3, desc: "+30% защита на 3 хода" },
+  { id: "icebolt", name: "Ледяная стрела", icon: "❄️", lvl: 3, mp: 9, type: "damage", power: 2.2, desc: "Ледяной урон: 220% силы" },
+  { id: "lightning", name: "Молния", icon: "⚡", lvl: 3, mp: 12, type: "damage", power: 2.6, desc: "Грозовой урон: 260% силы" },
+];
+function spellById(id) { return SPELLS.find(x => x.id === id); }
+function spellLearnCost(sp) { return { gold: sp.lvl * 150 }; }
+
+/* ================= АЛЬБОМ АРТЕФАКТОВ =================
+   Полная коллекция редкости даёт постоянный бонус. */
+const ALBUM_BONUS = {
+  common: { loot: 0.02 },
+  uncommon: { energyRegen: 0.05 },
+  rare: { gold: 0.03 },
+  epic: { atk: 0.04, def: 0.02 },
+  legendary: { skillPower: 0.05 },
+};
+const ALBUM_BONUS_TEXT = {
+  common: "+2% добыча", uncommon: "+5% восст. энергии", rare: "+3% доход золота",
+  epic: "+4% атака, +2% защита", legendary: "+5% сила умений",
+};
 
 function rarityRank(r) { return RARITY_ORDER.indexOf(r); }
 
@@ -703,7 +773,7 @@ const CITY_LAYOUT = [
   { id: "farm", ring: 2 }, { id: "lumber", ring: 2 }, { id: "quarry", ring: 2 }, { id: "ironmine", ring: 2 },
   { id: "quarters", ring: 2 }, { id: "warehouse", ring: 2 },
   { id: "townhall", ring: 3 }, { id: "treasury", ring: 3 }, { id: "academy", ring: 3 }, { id: "university", ring: 3 },
-  { id: "watchtower", ring: 3 }, { id: "market", ring: 3 }, { id: "hq", ring: 3 }, { id: "vault", ring: 3 },
+  { id: "watchtower", ring: 3 }, { id: "market", ring: 3 }, { id: "hq", ring: 3 }, { id: "vault", ring: 3 }, { id: "mage_guild", ring: 3 },
 ];
 
 /* ================= ФИЛЬТРЫ КАРТЫ И ТИТУЛЫ ================= */

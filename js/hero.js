@@ -180,6 +180,9 @@ function heroTotalBonus(g) {
   const out = {};
   const keys = new Set([...Object.keys(eq), ...Object.keys(sk)]);
   for (const k of keys) out[k] = (eq[k] || 0) + (sk[k] || 0);
+  // Специализация (10+ уровень): Путь Силы или Путь Магии
+  const spec = g && SPEC_BONUSES && SPEC_BONUSES[g.spec];
+  if (spec) for (const [k, v] of Object.entries(spec)) out[k] = (out[k] || 0) + v;
   return out;
 }
 
@@ -195,4 +198,72 @@ function formatHeroEffect(eff) {
     .filter(([, v]) => v)
     .map(([k, v]) => `${v > 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}% ${EFFECT_LABEL[k] || k}`)
     .join(", ");
+}
+
+/* ================= КОЛЛЕКЦИЯ И АЛЬБОМ ================= */
+/* Единственная точка выдачи артефактов: кладёт в коллекцию и отмечает в альбоме. */
+function grantArtifact(s, artifactId, n) {
+  n = n || 1;
+  s.artifacts = s.artifacts || {};
+  s.album = s.album || {};
+  s.artifacts[artifactId] = (s.artifacts[artifactId] || 0) + n;
+  s.album[artifactId] = true;
+  return s.artifacts[artifactId];
+}
+
+/* Сколько редкостей «добрано» в альбоме (для бонуса effectMult). */
+function albumCompletion(s) {
+  const out = {};
+  if (typeof ARTIFACTS === "undefined") return out;
+  for (const rar of RARITY_ORDER) {
+    const all = ARTIFACTS.filter(a => a.rarity === rar);
+    if (!all.length) continue;
+    const have = all.filter(a => (s.album || {})[a.id]).length;
+    out[rar] = { have, total: all.length, complete: have >= all.length };
+  }
+  return out;
+}
+
+/* ================= СБОРКА СЕТОВ (КАК В HoMM3) ================= */
+/* Если все компоненты сета есть — собрать: компоненты расходуются,
+   вместо них выдаётся легендарный комбо-артефакт. */
+function composeSet(s, setId) {
+  const set = (typeof setById === "function") ? setById(setId) : null;
+  if (!set) return { ok: false, why: "Нет такого сета" };
+  if (!canComposeSet(s, setId)) return { ok: false, why: "Не все компоненты собраны" };
+  for (const c of set.components) s.artifacts[c] -= 1;
+  grantArtifact(s, set.reward);
+  return { ok: true, reward: set.reward };
+}
+
+/* ================= СПЕЦИАЛИЗАЦИЯ ГЕРОЯ (10 УРОВЕНЬ) ================= */
+/* Как в HoMM3: с 10-го уровня герой выбирает путь — Сила или Магия. Выбор необратим. */
+const SPEC_BONUSES = {
+  might: { atk: 0.10, def: 0.05, losses: -0.05 },
+  magic: { skillPower: 0.20, energyRegen: 0.10 },
+};
+const SPEC_NAME = { might: "Путь Силы ⚔️", magic: "Путь Магии 🔮" };
+
+function canSpecialize(g) {
+  return !!(g && g.alive && !g.spec && (g.lvl || 0) >= 10);
+}
+
+function specializeHero(s, gi, kind) {
+  const g = s.generals && s.generals[gi];
+  if (!g || !g.alive) return { ok: false, why: "Герой недоступен" };
+  if (g.spec) return { ok: false, why: "Специализация уже выбрана" };
+  if ((g.lvl || 0) < 10) return { ok: false, why: "Нужен 10-й уровень" };
+  if (!SPEC_BONUSES[kind]) return { ok: false, why: "Нет такой специализации" };
+  g.spec = kind;
+  return { ok: true, spec: kind };
+}
+
+/* Надетые активные артефакты героя (для кнопки «✨» в бою). */
+function heroActiveArtifacts(g) {
+  const out = [];
+  for (const id of equippedArtifactIds(g)) {
+    const a = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === id);
+    if (a && a.active) out.push(a);
+  }
+  return out;
 }

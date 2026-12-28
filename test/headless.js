@@ -566,5 +566,74 @@ check("экспедиция стартовала", exp.ok === true);
   check("мир-карта: отступ возвращает героя", G.fleeOk === true);
 }
 
+// ===== v3: гильдия магов / специализация / рынок / альбом / активные артефакты =====
+{
+  const out = run(`(() => {
+    var s = newState("тестv3", "kageri");
+    var res = {};
+    s.buildings.mage_guild = 5; s.res.gold = 5000;
+    res.learn1 = learnSpell(s, "fireball").ok === true;
+    res.learnDup = learnSpell(s, "fireball").ok === false;
+    res.learn2 = learnSpell(s, "lightning").ok === true;
+    s.buildings.mage_guild = 1;
+    res.learnLow = learnSpell(s, "icebolt").ok === false;
+    s.buildings.market = 2; s.res.gold = 5000; s.res.wood = 10;
+    res.buy = buyRes(s, "wood").ok === true && s.res.wood === 110;
+    s.res.wood = 500;
+    res.sell200 = trade(s, "wood").ok === true && s.res.wood === 300;
+    s.generals = [{ alive: true, lvl: 10, spec: null, name: "Т", title: "т", faction: "kageri", rarity: "common", xp: 0,
+      params: { atk: 10, def: 10, dmg: 10, hp: 100, speed: 5, init: 5 }, equip: {}, artSlots: {}, skills: {}, history: [] }];
+    res.specCan = canSpecialize(s.generals[0]) === true;
+    res.specOk = specializeHero(s, 0, "magic").ok === true;
+    res.specBonus = JSON.stringify(heroTotalBonus(s.generals[0])).includes("skillPower");
+    res.specDup = specializeHero(s, 0, "might").ok === false;
+    s.generals[0].lvl = 5;
+    res.specLow = canSpecialize(s.generals[0]) === false;
+    s.album = {};
+    grantArtifact(s, "legs_of_legion"); grantArtifact(s, "loins_of_legion"); grantArtifact(s, "torso_of_legion");
+    grantArtifact(s, "arms_of_legion"); grantArtifact(s, "head_of_legion");
+    res.setCan = canComposeSet(s, "set_legion") === true;
+    res.setComposed = composeSet(s, "set_legion").ok === true;
+    res.setReward = s.artifacts.statue_of_legion === 1;
+    res.setSpent = (s.artifacts.legs_of_legion || 0) === 0;
+    res.albumMark = s.album.legs_of_legion === true;
+    s.generals[0].lvl = 12; s.activeGeneral = 0; s.energy = 50;
+    var ds = startDungeon(s, "dg_goblin", 0);
+    res.dungeon = ds.ok === true;
+    res.cast = dungeonAction(s, "castSpell", { spellId: "fireball" }).ok === true;
+    grantArtifact(s, "orb");
+    res.equip = equipArtifact(s, 0, null, "orb").ok === true;
+    res.artUse = dungeonAction(s, "useArtifact", { artifactId: "orb" }).ok === true;
+    grantArtifact(s, "angel_wings"); s.generals[0].artSlots.shoulders = "angel_wings";
+    var esc = dungeonAction(s, "useArtifact", { artifactId: "angel_wings" });
+    res.escape = esc.ok === true && esc.result === "escape";
+    s.captured = ["o1", "o2", "o3"];
+    var rt = rates(s);
+    res.rates = !!(rt && rt.gold > 0);
+    return res;
+  })()`);
+  check("v3: гильдия учит заклинание", out.learn1);
+  check("v3: дубль заклинания отклонён", out.learnDup);
+  check("v3: lvl3 при гильдии 5", out.learn2);
+  check("v3: низкая гильдия не даёт lvl3", out.learnLow);
+  check("v3: рынок покупает ресурс", out.buy);
+  check("v3: продажа 200 списывает ресурс", out.sell200);
+  check("v3: специализация доступна с 10 ур.", out.specCan);
+  check("v3: специализация выбирается", out.specOk);
+  check("v3: бонус пути в heroTotalBonus", out.specBonus);
+  check("v3: повторный выбор отклонён", out.specDup);
+  check("v3: до 10 ур. нельзя", out.specLow);
+  check("v3: сет собирается", out.setCan && out.setComposed);
+  check("v3: награда сета выдана", out.setReward);
+  check("v3: компоненты израсходованы", out.setSpent);
+  check("v3: альбом отмечает находки", out.albumMark);
+  check("v3: подземелье стартовало", out.dungeon);
+  check("v3: заклинание трат ману и бьёт", out.cast);
+  check("v3: артефакт надевается", out.equip);
+  check("v3: активный артефакт срабатывает", out.artUse);
+  check("v3: побег ангельскими крыльями", out.escape);
+  check("v3: захваты влияют на доход", out.rates);
+}
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -457,6 +457,12 @@ function renderCombat(host) {
   const stars = { common: 1, rare: 2, epic: 3 };
   const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
   const potions = S.potions || { hp: 0, mp: 0 };
+  const learnedSpells = (typeof SPELLS !== "undefined") ? SPELLS.filter(sp => (S.spells || {})[sp.id]) : [];
+  const usedArts = d.usedArts || {};
+  const activeArts = (typeof heroActiveArtifacts === "function")
+    ? heroActiveArtifacts(g).filter(a => (usedArts[a.id] || 0) < (a.active.uses || 1))
+    : [];
+
 
   const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
   const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
@@ -503,6 +509,26 @@ function renderCombat(host) {
         </button>`).join("")}
     </div>
 
+    ${learnedSpells.length ? `
+    <div class="cb-skills">
+      ${learnedSpells.map(sp => `
+        <button class="cb-skill t-damage" data-cbspell="${sp.id}" ${stats.mp >= sp.mp ? "" : "disabled"} title="${sp.desc}">
+          <span class="csk-icon">${sp.icon}</span>
+          <span class="csk-name">${sp.name}</span>
+          <span class="csk-mp">🔷${sp.mp}</span>
+        </button>`).join("")}
+    </div>` : ""}
+
+    ${activeArts.length ? `
+    <div class="cb-skills">
+      ${activeArts.map(a => `
+        <button class="cb-skill t-heal" data-cbart="${a.id}" title="${a.desc}">
+          <span class="csk-icon">${a.icon}</span>
+          <span class="csk-name">${a.name}</span>
+          <span class="csk-mp">✨</span>
+        </button>`).join("")}
+    </div>` : ""}
+
     <div class="cb-log">
       ${(d.log || []).slice(-9).map(l => `<div class="cb-log-line ${l.who}">${l.text}</div>`).join("")}
     </div>`;
@@ -521,6 +547,14 @@ function renderCombat(host) {
     const res = dungeonAction(S, "potion", { potionId: b.dataset.cbpot });
     if (!res.ok) toast(res.why); else render();
   });
+  host.querySelectorAll("[data-cbspell]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, "castSpell", { spellId: b.dataset.cbspell });
+    if (!res.ok) toast(res.why); else render();
+  });
+  host.querySelectorAll("[data-cbart]").forEach(b => b.onclick = () => {
+    const res = dungeonAction(S, "useArtifact", { artifactId: b.dataset.cbart });
+    if (!res.ok) toast(res.why); else render();
+  });
 }
 
 function renderDungeonResult(host) {
@@ -529,7 +563,8 @@ function renderDungeonResult(host) {
   const g = S.generals[d.gi];
   const f = factionOf(S);
   const r = d.rewards;
-  const win = d.result === "win";
+  const win = d.result === "win" || d.result === "escape";
+  const escaped = d.result === "escape";
 
   let rewardHtml = "";
   if (win && r) {
@@ -539,7 +574,7 @@ function renderDungeonResult(host) {
       <div class="dr-rewards">
         <div class="dr-row">💰 Золото: <b>+${r.gold}</b></div>
         ${Object.entries(r.res).map(([k, v]) => `<div class="dr-row">${RES_ICON[k] || ""} ${RES_NAME[k] || k}: <b>+${v}</b></div>`).join("")}
-        <div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>
+        ${r.xp ? `<div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>` : ""}
         ${Object.entries(r.potions).map(([k, v]) => `<div class="dr-row">${k === "hp" ? "🧪" : "🔷"} Зелья: <b>+${v}</b></div>`).join("")}
         ${art ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[art.rarity]}">🎁 Артефакт: <b>${art.name}</b></div>` : ""}
         ${r.firstArtifact ? (() => { const fa = ARTIFACTS.find(x => x.id === r.firstArtifact); return fa ? `<div class="dr-row dr-rare" style="color:${RARITY_COLOR[fa.rarity]}">🏆 Тайна стража: <b>${fa.name}</b></div>` : ""; })() : ""}
@@ -547,14 +582,16 @@ function renderDungeonResult(host) {
       </div>`;
   } else if (d.result === "lose") {
     rewardHtml = `<div class="dr-msg fail">💀 ${g.name} пал в подземелье. Награды потеряны. Воскресить его можно в Зале генералов за золото.</div>`;
+  } else if (escaped) {
+    rewardHtml = `<div class="dr-msg flee">👼 Ангельские крылья унесли ${g.name} из подземелья. Половина добычи ваша.</div>`;
   } else {
     rewardHtml = `<div class="dr-msg flee">🏃 Вы отступили из подземелья. Награды потеряны, энергия не возвращается.</div>`;
   }
 
   host.innerHTML = `
     <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
-      <div class="dr-art">${win ? "🏆" : d.result === "lose" ? "💀" : "🏃"}</div>
-      <div class="dr-title">${win ? "Победа!" : d.result === "lose" ? "Поражение" : "Отступление"}</div>
+      <div class="dr-art">${win && !escaped ? "🏆" : escaped ? "👼" : d.result === "lose" ? "💀" : "🏃"}</div>
+      <div class="dr-title">${win && !escaped ? "Победа!" : escaped ? "Побег!" : d.result === "lose" ? "Поражение" : "Отступление"}</div>
       <div class="dr-sub">${dg.icon} ${dg.name}</div>
       ${rewardHtml}
       <div class="dr-actions">
@@ -1489,6 +1526,7 @@ function renderCastleCity(body) {
   const f = factionOf(S);
   const built = Object.values(S.buildings).filter(l => l > 0).length;
   const total = allBuildings(S.faction).length;
+  const guildLvl = bLevel(S, "mage_guild");
 
   body.innerHTML = `
     <section class="panel city-panel">
@@ -1516,6 +1554,27 @@ function renderCastleCity(body) {
           </div>`;
         }).join("")}
       </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">🔮 Гильдия магии${guildLvl ? ` <span class="head-note">ур. ${guildLvl}</span>` : ""}</div>
+      ${guildLvl > 0 ? `
+      <div class="bgrid">
+        ${SPELLS.map(sp => {
+          const learned = (S.spells || {})[sp.id];
+          const lvlOk = guildLvl >= sp.lvl;
+          const cost = spellLearnCost(sp);
+          const afford = canAfford(S, cost);
+          return `<div class="bcard ${learned ? "built" : ""}">
+            <div class="bc-top"><span class="bc-icon">${sp.icon}</span><b>${sp.name}</b><span class="bc-lvl">🔷${sp.mp}</span></div>
+            <div class="bc-desc">${sp.desc}</div>
+            ${learned ? `<div class="bc-cost ok">✨ Изучено</div>`
+              : lvlOk ? `<div class="bc-cost">${resLine(cost)}</div>
+                <button class="btn sm ${afford ? "primary" : "ghost dis"}" data-learnspell="${sp.id}" ${afford ? "" : "disabled"}>Изучить</button>`
+              : `<div class="bc-cost">🔒 Нужна гильдия ур. ${sp.lvl}</div>`}
+          </div>`;
+        }).join("")}
+      </div>` : `<p class="empty">🔮 Построй Гильдию магии — герои выучат заклинания, и они появятся в боях подземелий (кнопки 🔷 в бою).</p>`}
     </section>`;
 
   // клик по участку города
@@ -1540,6 +1599,11 @@ function renderCastleCity(body) {
       if (e.target.closest("[data-build]")) return;
       selBuilding = card.dataset.bcard; render();
     });
+  });
+  body.querySelectorAll("[data-learnspell]").forEach(b => b.onclick = () => {
+    const res = learnSpell(S, b.dataset.learnspell);
+    if (res.ok) { toast(`✨ ${res.spell.name} изучено!`); render(); }
+    else toast(res.why);
   });
 }
 
@@ -2412,6 +2476,7 @@ function renderGenerals(host) {
     <div class="subhead">
       <button class="btn ghost sm" data-back="1">← Назад</button>
       <b>🎖️ Генералы · ${f.name}</b>
+      <button class="btn ghost sm" data-album="1">📖 Альбом (${Object.keys(S.album || {}).length})</button>
     </div>
     <section class="panel">
       <div class="gcard-grid">
@@ -2441,6 +2506,7 @@ function renderGenerals(host) {
     card.onclick = () => { selGeneral = +card.dataset.gen; render(); };
   });
   host.querySelector("[data-back]").onclick = () => { screen = prevScreen || "home"; prevScreen = null; render(); };
+  host.querySelector("[data-album]").onclick = () => albumModal();
   host.querySelector("[data-hire]").onclick = () => {
     const res = trainGeneral(S);
     if (res.ok) {
@@ -2495,6 +2561,20 @@ function generalModal(gi) {
 
       <div class="gm-section">Пассивные навыки</div>
       ${passives.map(p => `<div class="gm-passive">${p.name}: <b>${p.val}</b> — ${p.desc}</div>`).join("")}
+
+      <div class="gm-section">Специализация героя</div>
+      <div class="gm-spec">
+        ${g.spec ? `
+          <div class="gm-spec-row"><b>⭐ ${SPEC_NAME[g.spec]}</b></div>
+          <div class="gm-spec-eff">${formatHeroEffect(SPEC_BONUSES[g.spec])}</div>` : `
+          <div class="gm-spec-row"><b>Без специализации</b></div>
+          ${canSpecialize(g) ? `
+            <div class="gm-spec-eff">Выбор необратим — выбери путь (как в HoMM3):</div>
+            <div class="gm-spec-btns">
+              <button class="btn ghost sm" data-spec="might" data-gi="${gi}">⚔️ Путь Силы<br><small>+10% атака · +5% защита · −5% потери</small></button>
+              <button class="btn ghost sm" data-spec="magic" data-gi="${gi}">🔮 Путь Магии<br><small>+20% сила умений · +10% восст. энергии</small></button>
+            </div>` : `<p class="empty">С 10-го уровня герой выберет Путь Силы или Путь Магии. Выбор необратим.</p>`}`}
+      </div>
 
       <div class="gm-section">Экипировка</div>
       ${EQUIP_SLOTS.map(sl => {
@@ -2598,8 +2678,79 @@ function generalModal(gi) {
       const res = reviveGeneral(S, +b.dataset.revive);
       if (res.ok) { toast("Генерал восстал!"); render(); } else toast(res.why);
     });
+    w.querySelectorAll("[data-spec]").forEach(b => b.onclick = () => {
+      const res = specializeHero(S, +b.dataset.gi, b.dataset.spec);
+      if (res.ok) { toast(`⭐ ${SPEC_NAME[res.spec]} — путь выбран!`); render(); } else toast(res.why);
+    });
     const actBtn = w.querySelector("[data-gact]");
     if (actBtn) actBtn.onclick = () => { S.activeGeneral = +actBtn.dataset.gi; toast("Генерал активен"); closeModal(); };
+  }, 0);
+  return w;
+}
+
+/* ---------- Альбом артефактов: коллекция + сборные сеты ---------- */
+
+function albumModal() {
+  const album = S.album || {};
+  const owned = S.artifacts || {};
+  const found = Object.keys(album).length;
+  const comp = (typeof albumCompletion === "function") ? albumCompletion(S) : {};
+  const inner = `
+    <div class="rd-head">
+      <b>📖 Альбом артефактов · найдено ${found}/${ARTIFACTS.length}</b>
+      <button class="bm-close" data-close="1">✕</button>
+    </div>
+    <div class="rd-body">
+      <div class="gm-section">Прогресс по редкостям</div>
+      <div class="alb-combos">
+        ${RARITY_ORDER.map(rar => {
+          const st = comp[rar];
+          if (!st) return "";
+          return `<div class="alb-combo ${st.complete ? "done" : ""}">
+            <b style="color:${RARITY_COLOR[rar]}">${RARITY_NAME[rar]}</b> — ${st.have}/${st.total}
+            <div class="alb-combo-parts">Полная коллекция: ${ALBUM_BONUS_TEXT[rar] || "без награды"}</div>
+            ${st.complete ? `<span class="alb-combo-on">✨ АКТИВНО</span>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="gm-section">Сборные сеты (компоненты расходуются)</div>
+      <div class="alb-combos">
+        ${(typeof ARTIFACT_SETS !== "undefined" ? ARTIFACT_SETS : []).map(set => {
+          const can = canComposeSet(S, set.id);
+          const reward = ARTIFACTS.find(x => x.id === set.reward);
+          const have = set.components.filter(c => (owned[c] || 0) >= 1).length;
+          return `<div class="alb-combo ${can ? "done" : ""}">
+            <b>${set.icon} ${set.name}</b> — ${have}/${set.components.length}
+            <div class="alb-combo-parts">${set.components.map(c => { const a = ARTIFACTS.find(x => x.id === c); return a ? a.icon : "?"; }).join(" + ")} → ${reward ? reward.icon + " <b>" + reward.name + "</b>" : "?"}</div>
+            <div class="alb-combo-parts">${set.desc}</div>
+            ${can ? `<button class="btn sm primary" data-compose="${set.id}">🔨 Собрать</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+      <div class="gm-section">Коллекция</div>
+      <div class="alb-grid">
+        ${ARTIFACTS.map(a => {
+          const seen = !!album[a.id];
+          const cnt = owned[a.id] || 0;
+          return `<div class="alb-card ${seen ? "own r-" + a.rarity : "lock"}" title="${a.desc}">
+            <div class="alb-ic">${seen ? a.icon : "❓"}</div>
+            <div class="alb-nm">${seen ? a.name : "???"}</div>
+            <div class="alb-rar" style="color:${RARITY_COLOR[a.rarity]}">${RARITY_NAME[a.rarity]}</div>
+            ${cnt ? `<div class="alb-n">×${cnt}</div>` : `<div class="alb-n">${seen ? "надет/использ." : "не найден"}</div>`}
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+  const w = modalWrap(inner, "alb-modal");
+  setTimeout(() => {
+    w.querySelectorAll("[data-compose]").forEach(b => b.onclick = () => {
+      const res = composeSet(S, b.dataset.compose);
+      if (res.ok) {
+        const rw = ARTIFACTS.find(x => x.id === res.reward);
+        toast(`🔨 Собрано: ${rw ? rw.icon + " " + rw.name : res.reward}!`);
+        render();
+      } else toast(res.why);
+    });
   }, 0);
   return w;
 }
@@ -2692,8 +2843,12 @@ function resDetailModal() {
       <div class="rd-row"><span>👥 Население</span><b>${armyPop(S)} / ${r.popCap}</b></div>
       <div class="rd-row"><span>⚡ Энергия</span><b>${S.energy || 0} / ${ENERGY_MAX}</b></div>
       ${bLevel(S, "market") > 0 ? `
+        <div class="rd-trade-title">⚖️ Рынок ур. ${bLevel(S, "market")} — продаёшь 200 по курсу рынка, покупаешь 100 за золото</div>
         <div class="rd-trade">
-          ${RES.map(res => `<button class="btn ghost sm" data-trade="${res}">${RES_ICON[res]} → 💰10</button>`).join("")}
+          ${RES.map(res => `<button class="btn ghost sm" data-trade="${res}" title="Продать 200 ${RES_NAME[res]}">${RES_ICON[res]} −200 → 💰${tradeSellPrice(bLevel(S, "market"))}</button>`).join("")}
+        </div>
+        <div class="rd-trade">
+          ${RES.map(res => `<button class="btn ghost sm" data-buyres="${res}" title="Купить 100 ${RES_NAME[res]}">${RES_ICON[res]} +100 → 💰${tradeBuyPrice(bLevel(S, "market"))}</button>`).join("")}
         </div>` : `<p class="empty">Построй Рынок, чтобы торговать ресурсами.</p>`}
     </div>`;
   const w = modalWrap(inner, "rd-modal");
@@ -2701,6 +2856,11 @@ function resDetailModal() {
     w.querySelectorAll("[data-trade]").forEach(b => b.onclick = () => {
       const res = trade(S, b.dataset.trade);
       if (res.ok) { toast(`Продано: ${RES_NAME[b.dataset.trade]}`); render(); }
+      else toast(res.why);
+    });
+    w.querySelectorAll("[data-buyres]").forEach(b => b.onclick = () => {
+      const res = buyRes(S, b.dataset.buyres);
+      if (res.ok) { toast(`Куплено: ${RES_NAME[b.dataset.buyres]} ×100`); render(); }
       else toast(res.why);
     });
   }, 0);

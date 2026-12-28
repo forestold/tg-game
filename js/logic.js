@@ -89,6 +89,12 @@ function effectMult(s) {
   if (s.starving) m.atk -= 0.15;
   // полный бестиарий: постоянное усиление добычи
   if (bestiaryComplete(s)) m.loot += 0.05;
+  // Альбом артефактов: полная коллекция редкости даёт постоянный бонус
+  if (typeof albumCompletion === "function" && typeof ALBUM_BONUS !== "undefined") {
+    for (const [rar, st] of Object.entries(albumCompletion(s))) {
+      if (st.complete && ALBUM_BONUS[rar]) add(ALBUM_BONUS[rar]);
+    }
+  }
   return m;
 }
 
@@ -125,9 +131,14 @@ function rates(s) {
       r[o.res] *= 1.10;
     }
   }
+  // Захваченные объекты: общий доход (+0.75% производство за объект, кап +15%)
+  const capN = Math.min((s.captured || []).length, 20);
+  prodMult += Math.min(capN * 0.0075, 0.15);
   for (const res of RES) r[res] = Math.round(r[res] * prodMult);
 
   let gold = (10 + bLevel(s, "townhall") * 5 + bLevel(s, "treasury") * 4) * (1 + m.gold);
+  // Захваченные объекты: +1.5% золота за объект, кап +30%
+  gold *= 1 + Math.min(capN * 0.015, 0.30);
   for (const cid of s.captured || []) {
     const o = (s.world || []).find(w => w.id === cid);
     if (o && o.tribute) gold += o.tribute;
@@ -329,12 +340,47 @@ function startResearch(s, tid) {
 
 /* ---- Торговля ---- */
 
+/* Рынок: цены растут с уровнем здания. Продать 200 → (5+5×ур.) золота;
+   купить 100 → (60−6×ур.) золота. */
+function tradeSellPrice(lvl) { return 5 + 5 * lvl; }
+function tradeBuyPrice(lvl) { return 60 - 6 * lvl; }
+
 function trade(s, resId) {
-  if (bLevel(s, "market") < 1) return { ok: false, why: "Построй Рынок" };
+  const lvl = bLevel(s, "market");
+  if (lvl < 1) return { ok: false, why: "Построй Рынок" };
   if (s.res[resId] < 200) return { ok: false, why: "Нужно 200 ресурсов" };
   s.res[resId] -= 200;
-  s.res.gold += 10;
-  return { ok: true };
+  const gold = tradeSellPrice(lvl);
+  s.res.gold += gold;
+  return { ok: true, gold };
+}
+
+function buyRes(s, resId) {
+  const lvl = bLevel(s, "market");
+  if (lvl < 1) return { ok: false, why: "Построй Рынок" };
+  const cost = tradeBuyPrice(lvl);
+  if ((s.res.gold || 0) < cost) return { ok: false, why: `Нужно 💰${cost}` };
+  const cap = 1000 + bLevel(s, "warehouse") * 3500;
+  if ((s.res[resId] || 0) + 100 > cap) return { ok: false, why: "Склад переполнен" };
+  s.res.gold -= cost;
+  s.res[resId] = (s.res[resId] || 0) + 100;
+  return { ok: true, cost };
+}
+
+/* ================= ГИЛЬДИЯ МАГОВ ================= */
+/* Изучение заклинаний: нужна Гильдия магов соответствующего уровня + золото. */
+function learnSpell(s, spellId) {
+  const sp = (typeof spellById === "function") && spellById(spellId);
+  if (!sp) return { ok: false, why: "Заклинание не найдено" };
+  const lvl = bLevel(s, "mage_guild");
+  if (lvl < sp.lvl) return { ok: false, why: `Нужна Гильдия магов ${sp.lvl} ур.` };
+  s.spells = s.spells || {};
+  if (s.spells[sp.id]) return { ok: false, why: "Уже изучено" };
+  const cost = spellLearnCost(sp);
+  if (!canAfford(s, cost)) return { ok: false, why: `Нужно 💰${cost.gold}`, cost };
+  payCost(s, cost);
+  s.spells[sp.id] = true;
+  return { ok: true, spell: sp };
 }
 
 /* ---- Бой с объектами мира ---- */
@@ -362,7 +408,7 @@ function attackObject(s, targetId) {
       let artifact = null;
       if (Math.random() < 0.4) {
         artifact = rollArtifact(ARTIFACTS);
-        s.artifacts[artifact] = (s.artifacts[artifact] || 0) + 1;
+        grantArtifact(s, artifact);
       }
       addGeneralXp(s, 10 + o.level * 4);
       return { ok: true, win: true, loot, artifact, lost: 0 };
@@ -645,7 +691,7 @@ function resolveMarch(s, m) {
       let txt = `🩸 «${o.name}» повержено! Трофеи: ${costStr(loot)}`;
       if (Math.random() < (mon.artChance || 0)) {
         const a = rollArtifact(artifactPoolForTier(mon.tier));
-        s.artifacts[a] = (s.artifacts[a] || 0) + 1;
+        grantArtifact(s, a);
         txt += " + " + ARTIFACTS.find(x => x.id === a).name;
       }
       return { text: txt + (lost ? `, потери ${lost}` : ""), lost, loot };
@@ -685,7 +731,7 @@ function resolveMarch(s, m) {
     let txt = `Захвачен «${o.name}»! Трофеи: ${costStr(loot)}`;
     if (o.type === "ruin" && Math.random() < 0.4) {
       const a = rollArtifact(ARTIFACTS);
-      s.artifacts[a] = (s.artifacts[a] || 0) + 1;
+      grantArtifact(s, a);
       txt += " + " + ARTIFACTS.find(x => x.id === a).name;
     }
     return { text: txt + (lost ? `, потери ${lost}` : ""), lost, loot };
@@ -791,7 +837,7 @@ function completeTimers(s, now = Date.now()) {
       for (const [r, v] of Object.entries(loot.res)) s.res[r] += v;
       let txt = RES.map(r => `${RES_ICON[r]}${loot.res[r]}`).join(" ");
       if (loot.artifact) {
-        s.artifacts[loot.artifact] = (s.artifacts[loot.artifact] || 0) + 1;
+        grantArtifact(s, loot.artifact);
         txt += " + " + ARTIFACTS.find(x => x.id === loot.artifact).name;
       }
       done.push(`Экспедиция вернулась: ${txt}`);
@@ -914,6 +960,12 @@ function startDungeon(s, dungeonId, gi) {
 /* Ход врага: атака с учётом блока/защиты генерала. */
 function enemyTurn(s, d, log) {
   const stats = d.gen, enemy = d.enemy;
+  // Оглушение (Песочные часы недоброго часа): враг теряет ход
+  if ((d.enemyStun || 0) > 0) {
+    d.enemyStun--;
+    log.push({ who: "sys", text: `⏳ ${enemy.name} ошеломлён и пропускает ход!` });
+    return;
+  }
   let reduction = 0;
   if (stats.defending) reduction = Math.max(reduction, 0.5);
   for (const b of stats.buffs) if (b.type === "def") reduction = Math.max(reduction, b.power);
@@ -951,7 +1003,7 @@ function finishDungeonWin(s, d, log) {
     const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     rewards.artifact = aid;
   }
 
@@ -976,7 +1028,7 @@ function finishDungeonWin(s, d, log) {
       const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
       const aid = rollArtifact(pool);
       s.artifacts = s.artifacts || {};
-      s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+      grantArtifact(s, aid);
       if (!rewards.artifact) rewards.artifact = aid;
       else rewards.firstArtifact = aid;
     }
@@ -1006,7 +1058,9 @@ function dungeonAction(s, action, payload) {
   const log = (d.log || []).slice();  // накапливаем полную историю боя
 
   if (action === "attack") {
-    const { dmg, crit } = rollDamage(stats.atk, enemy.def);
+    let atkMul = 1;
+    for (const b of stats.buffs || []) if (b.type === "atk") atkMul += b.power;
+    const { dmg, crit } = rollDamage(stats.atk * atkMul, enemy.def);
     enemy.hp = Math.max(0, enemy.hp - dmg);
     log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
   } else if (action === "defend") {
@@ -1040,6 +1094,67 @@ function dungeonAction(s, action, payload) {
     s.potions[pd.id]--;
     if (pd.heal) { stats.hp = Math.min(stats.maxHp, stats.hp + pd.heal); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.heal} HP` }); }
     if (pd.mana) { stats.mp = Math.min(stats.maxMp, stats.mp + pd.mana); log.push({ who: "gen", text: `${pd.icon} ${pd.name}: +${pd.mana} маны` }); }
+  } else if (action === "castSpell") {
+    const sp = (typeof spellById === "function") && spellById(payload.spellId);
+    if (!sp) return { ok: false, why: "Заклинание не найдено" };
+    if (!(s.spells || {})[sp.id]) return { ok: false, why: "Заклинание не изучено" };
+    if (stats.mp < sp.mp) return { ok: false, why: "Не хватает маны" };
+    stats.mp -= sp.mp;
+    const mSp = effectMult(s);
+    const magicMul = (g.spec === "magic" ? 1.25 : 1) * (1 + mSp.skillPower);
+    if (sp.type === "damage") {
+      const base = (stats.atk * 0.9 + (g.lvl || 1) * 5) * sp.power * magicMul;
+      const dmg = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      log.push({ who: "gen", text: `${sp.icon} ${sp.name}: ${dmg} урона!` });
+    } else if (sp.type === "heal") {
+      const heal = Math.max(1, Math.round(stats.maxHp * sp.power * magicMul));
+      stats.hp = Math.min(stats.maxHp, stats.hp + heal);
+      log.push({ who: "gen", text: `${sp.icon} ${sp.name}: +${heal} HP` });
+    } else if (sp.type === "buff_atk" || sp.type === "buff_def") {
+      const t = sp.type === "buff_atk" ? "atk" : "def";
+      stats.buffs = (stats.buffs || []).filter(b => b.id !== sp.id);
+      stats.buffs.push({ id: sp.id, type: t, power: sp.power, turns: sp.dur, icon: sp.icon });
+      log.push({ who: "gen", text: `${sp.icon} ${sp.name}: ${t === "atk" ? "атака" : "защита"} +${Math.round(sp.power * 100)}% на ${sp.dur} х.` });
+    }
+  } else if (action === "useArtifact") {
+    const aid = payload.artifactId;
+    const a = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === aid);
+    if (!a || !a.active) return { ok: false, why: "У артефакта нет активного эффекта" };
+    if (!equippedArtifactIds(g).includes(aid)) return { ok: false, why: "Артефакт должен быть надет" };
+    d.usedArts = d.usedArts || {};
+    const uses = a.active.uses || 1;
+    if ((d.usedArts[aid] || 0) >= uses) return { ok: false, why: "Уже использован в этом подземелье" };
+    d.usedArts[aid] = (d.usedArts[aid] || 0) + 1;
+    const act = a.active;
+    if (act.type === "escape") {
+      // Ангельские крылья: побег из подземелья с половиной добычи
+      d.over = true; d.result = "escape";
+      const rr = (dg.reward && dg.reward.res) || {};
+      const rg = (dg.reward && dg.reward.gold) || [0, 0];
+      const gold = Math.floor((rg[0] + rg[1]) / 2 * 0.5);
+      s.res.gold = (s.res.gold || 0) + gold;
+      d.rewards = { gold, res: {}, xp: 0, potions: {}, artifact: null, equip: null };
+      for (const [k, v] of Object.entries(rr)) {
+        const half = Math.floor(v / 2);
+        s.res[k] = (s.res[k] || 0) + half;
+        d.rewards.res[k] = half;
+      }
+      log.push({ who: "sys", text: `👼 Ангельские крылья уносят вас прочь! Половина добычи: 💰${gold}` });
+      d.log = log;
+      return { ok: true, result: "escape", rewards: d.rewards };
+    }
+    if (act.type === "mp") {
+      stats.mp = Math.min(stats.maxMp, stats.mp + act.power);
+      log.push({ who: "gen", text: `${a.icon} ${a.name}: +${act.power} маны` });
+    } else if (act.type === "heal") {
+      const heal = Math.round(stats.maxHp * act.power);
+      stats.hp = Math.min(stats.maxHp, stats.hp + heal);
+      log.push({ who: "gen", text: `${a.icon} ${a.name}: +${heal} HP` });
+    } else if (act.type === "stun") {
+      d.enemyStun = (d.enemyStun || 0) + 1;
+      log.push({ who: "gen", text: `${a.icon} ${a.name}: ${enemy.name} теряет следующий ход!` });
+    }
   } else if (action === "flee") {
     d.over = true; d.result = "flee";
     log.push({ who: "sys", text: "🏃 Вы отступили из подземелья. Награды потеряны." });

@@ -340,7 +340,7 @@ function worldGrantLoot(s, map, tier) {
     const pool = artifactPoolForTier(artTier);
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     const a = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === aid);
     return { kind: "artifact", id: aid, text: `🏺 Артефакт: ${a ? a.icon + " " + a.name : aid} — в коллекцию.` };
   }
@@ -460,7 +460,7 @@ function worldCombatAction(s, action, payload) {
             if (Math.random() < rw.artChance) {
               const aid = rollArtifact(artifactPoolForTier(rw.artTier));
               s.artifacts = s.artifacts || {};
-              s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+              grantArtifact(s, aid);
             }
           }
           map.locsCleared = (map.locsCleared || 0) + 1;
@@ -529,7 +529,7 @@ function worldFinish(s, map) {
   if (Math.random() < artChance) {
     const aid = rollArtifact(artifactPoolForTier(Math.min(6, 2 + Math.floor(locs / 2))));
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     rewards.artifact = aid;
   }
   if (Math.random() < 0.4) {

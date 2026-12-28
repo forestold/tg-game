@@ -175,6 +175,8 @@ function newState(nickname, factionId) {
     trainedTotal: {},
     upgrades: { atk: 0, def: 0 },
     artifacts: {},
+  spells: {},
+  album: {},
     generals: [],
     activeGeneral: null,
     expeditions: [],
@@ -230,6 +232,9 @@ function load() {
     s.monsterKills = s.monsterKills || 0;
     s.quests = s.quests || {};
     s.artifacts = s.artifacts || {};
+  s.spells = s.spells || {};
+  s.album = s.album || {};
+  for (const aid of Object.keys(s.artifacts || {})) s.album[aid] = true;
     s.expeditions = s.expeditions || [];
     s.marches = s.marches || [];
     s.scouted = s.scouted || [];

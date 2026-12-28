@@ -448,7 +448,7 @@ function advGrantLocReward(s, loc) {
   if (Math.random() < (rw.artChance || 0)) {
     const aid = rollArtifact(artifactPoolForTier(rw.artTier || 2));
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     const art = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === aid);
     parts.push(`🏺${art ? art.name : aid}`);
   }

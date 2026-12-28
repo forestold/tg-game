@@ -235,7 +235,7 @@ function grantMapLoot(s, map) {
     const pool = artifactPoolForTier(Math.min(6, tier + 1));
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     const a = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === aid);
     return { kind: "artifact", id: aid, text: `🏺 Артефакт: ${a ? a.icon + " " + a.name : aid} — в коллекцию.` };
   }
@@ -417,7 +417,7 @@ function mapFinish(s, map) {
     const pool = artifactPoolForTier(Math.min(6, (r.artTier || 1) + 1));
     const aid = rollArtifact(pool);
     s.artifacts = s.artifacts || {};
-    s.artifacts[aid] = (s.artifacts[aid] || 0) + 1;
+    grantArtifact(s, aid);
     rewards.artifact = aid;
   }
   if (Math.random() < (r.equipChance || 0)) {

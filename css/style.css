@@ -1577,3 +1577,38 @@ body::after {
 .adv-unit-info b { font-size: 12px; }
 .adv-unit-info span { font-size: 11px; color: var(--dim); }
 .adv-unit-cost { font-size: 11px; color: var(--gold); white-space: nowrap; }
+
+/* --- v3: гильдия магов / специализация / рынок / альбом --- */
+.cb-skill.t-damage { border-color: #fbbf24; }
+
+.gm-spec { display: flex; flex-direction: column; gap: 6px; background: var(--panel2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 10px 12px; }
+.gm-spec-row { font-size: 13px; }
+.gm-spec-eff { font-size: 12px; color: var(--dim); }
+.gm-spec-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gm-spec-btns .btn { font-size: 12px; padding: 8px 6px; }
+.gm-spec-btns small { font-size: 10px; opacity: .8; }
+
+.rd-trade-title { font-size: 11.5px; color: var(--dim); margin: 8px 0 4px; }
+
+.alb-combos { display: flex; flex-direction: column; gap: 8px; }
+.alb-combo { background: var(--panel2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12.5px; position: relative; }
+.alb-combo.done { border-color: var(--gold); }
+.alb-combo-on { display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 800; color: var(--gold); }
+.alb-combo-parts { font-size: 11px; color: var(--dim); margin-top: 2px; line-height: 1.4; }
+.alb-combo .btn { margin-top: 6px; }
+
+.alb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.alb-card { background: var(--panel2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 7px 4px; text-align: center; }
+.alb-card.own { border-color: var(--line); }
+.alb-card.own.r-common { border-color: #9ca3af66; }
+.alb-card.own.r-uncommon { border-color: #4ade8066; }
+.alb-card.own.r-rare { border-color: #38bdf866; }
+.alb-card.own.r-epic { border-color: #a78bfa66; }
+.alb-card.own.r-legendary { border-color: #fbbf2488; }
+.alb-card.lock { opacity: .5; }
+.alb-ic { font-size: 20px; line-height: 1.2; }
+.alb-nm { font-size: 9.5px; font-weight: 700; line-height: 1.2; margin-top: 2px; min-height: 23px; }
+.alb-rar { font-size: 8.5px; font-weight: 800; text-transform: uppercase; }
+.alb-n { font-size: 9.5px; color: var(--dim); margin-top: 1px; }
+
+@media (max-width: 380px) { .alb-grid { grid-template-columns: repeat(3, 1fr); } }
