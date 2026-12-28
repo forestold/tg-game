@@ -782,5 +782,195 @@ check("экспедиция стартовала", exp.ok === true);
   check("v4: сброс серии после пропуска", out.streakReset && out.streakAlive);
 }
 
+// ================= v5: Питомцы, Гильдии, Гемы, Задания, Кампания, Сезоны =================
+const out5 = run(`(function(){
+    var s = newState("тестv5", "kageri");
+    s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+      params:{ atk:100, def:60, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 },
+      equip:{ weapon:'eq_sword', armor:'eq_armor', talisman:null }, history:[] });
+    s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+    var res = {};
+
+    // --- Питомцы ---
+    res.petData = PETS.length >= 6 && PET_DROP_CHANCE(1) < PET_DROP_CHANCE(5);
+    var origRandom = Math.random;
+    Math.random = () => 0.0; // гарантированный дроп + первый по весу питомец
+    var pd = rollPetDrop(s, 1);
+    res.petDrop = !!pd && (s.pets[pd] || 0) >= 1 && s.activePet === pd;
+    Math.random = () => 0.99; // нет дропа
+    res.petNoDrop = rollPetDrop(s, 1) === null;
+    Math.random = origRandom;
+    grantPet(s, PETS[PETS.length-1].id);
+    res.petSwitch = setActivePet(s, PETS[PETS.length-1].id).ok === true;
+    var pb = petBonus(s);
+    res.petBonus = pb && Object.keys(pb).length > 0;
+    var mPet = effectMult(s);
+    s.activePet = null;
+    var mNoPet = effectMult(s);
+    res.petInMult = JSON.stringify(mPet) !== JSON.stringify(mNoPet);
+    s.activePet = PETS[PETS.length-1].id;
+    res.petBad = setActivePet(s, "no_such_pet").ok === false;
+
+    // --- Гемы ---
+    res.gemData = GEMS.length >= 6 && GEM_DROP_CHANCE(1) < GEM_DROP_CHANCE(5);
+    Math.random = () => 0.0;
+    var gd = rollGemDrop(s, 1);
+    res.gemDrop = !!gd && (s.gems[gd] || 0) >= 1;
+    Math.random = origRandom;
+    grantGem(s, "gem_ruby");
+    var sock = socketGem(s, 0, "weapon", "gem_ruby");
+    res.socket = sock.ok === true && sock.lvl === 1;
+    grantGem(s, "gem_ruby");
+    var up = socketGem(s, 0, "weapon", "gem_ruby");
+    res.socketUp = up.ok === true && up.lvl === 2;
+    res.socketBad = socketGem(s, 0, "weapon", "gem_nope").ok === false;
+    res.socketNoEquip = socketGem(s, 0, "talisman", "gem_atk").ok === false; // talisman пуст
+    var gcb = gemCombatBonus(s, 0);
+    res.gemCombat = gcb && gcb.atk > 0;
+    var gemStats = generalCombatStats(s, s.generals[0]);
+    res.gemInStats = gemStats.atk > 0;
+    grantGem(s, "gem_topaz");
+    socketGem(s, 0, "weapon", "gem_topaz"); // замена — рубин вернётся в сумку
+    var gEB = gemEconBonus(s, 0);
+    res.gemEcon = gEB && gEB.gold > 0;
+    var mGem = effectMult(s);
+    s.sockets = {};
+    var mNoGem = effectMult(s);
+    res.gemInMult = mGem.gold > mNoGem.gold;
+    s.sockets = (function(){ var o={}; o["0:weapon"]={gemId:"gem_topaz",lvl:1}; return o; })();
+
+    // --- Гильдия ---
+    res.guildData = GUILDS.length >= 3;
+    res.guildJoin = joinGuild(s, GUILDS[0].id).ok === true;
+    res.guildJoinDup = joinGuild(s, GUILDS[1].id).ok === false;
+    s.res.wood = 10000; s.res.stone = 10000;
+    var contrib = contributeToGuild(s, "wood", 5000);
+    res.guildXp = contrib.ok === true && contrib.xp === 500;
+    res.guildLevel = s.guild.level >= 2; // 500 XP при пороге 120 → несколько уровней
+    var gB = guildBonus(s);
+    res.guildBonus = gB && Object.keys(gB).length > 0;
+    var mGuild = effectMult(s);
+    s.guild = null;
+    var mNoGuild = effectMult(s);
+    res.guildInMult = JSON.stringify(mGuild) !== JSON.stringify(mNoGuild);
+    s.guild = { id: GUILDS[0].id, xp: 0, level: 1, bossHp: 0, bossWeek: "", bossKills: 0, lastHit: 0 };
+    var bSt = guildBossState(s);
+    res.guildBoss = bSt && bSt.max > 0 && bSt.canHit === true;
+    Math.random = () => 0.5;
+    var bHit = guildBossHit(s);
+    res.guildBossHit = bHit.ok === true && bHit.dmg > 0;
+    res.guildBossCd = guildBossHit(s).ok === false; // кулдаун
+    // добиваем босса (ставим HP в минимум — проверяем механику, не баланс)
+    s.guild.bossHp = 1;
+    s.guild.lastHit = 0;
+    var killed = false;
+    for (var i = 0; i < 5 && !killed; i++) {
+      s.guild.lastHit = 0;
+      var h = guildBossHit(s);
+      if (h.ok && h.killed) killed = true;
+    }
+    Math.random = origRandom;
+    res.guildBossKill = killed && (s.guild.bossKills >= 1);
+
+    // --- Задания ---
+    res.questData = DAILY_POOL.length >= 3 && WEEKLY_POOL.length >= 3;
+    var q1 = questListFor("day"), q2 = questListFor("day");
+    res.questDet = q1.length === 3 && q1[0].id === q2[0].id && q1[1].id === q2[1].id;
+    var dq = q1[0];
+    bumpCounter(s, dq.metric, dq.target);
+    res.questProg = questProgress(s, dq, "day") === dq.target;
+    var gold0 = s.res.gold || 0;
+    var claim = claimQuest(s, dq.id, "day");
+    res.questClaim = claim.ok === true && (s.res.gold || 0) >= gold0;
+    res.questClaimDup = claimQuest(s, dq.id, "day").ok === false;
+    // сундук: выполним все 3
+    q1.forEach(function(q){ bumpCounter(s, q.metric, q.target); claimQuest(s, q.id, "day"); });
+    var chest = claimQuestChest(s, "day");
+    res.questChest = chest.ok === true;
+    res.questChestDup = claimQuestChest(s, "day").ok === false;
+    // недельные
+    var wq = questListFor("week");
+    wq.forEach(function(q){ bumpCounter(s, q.metric, q.target); claimQuest(s, q.id, "week"); });
+    res.questWeek = claimQuestChest(s, "week").ok === true;
+
+    // --- Кампания ---
+    res.cmpData = CAMPAIGN.length >= 5;
+    var st = campaignState(s);
+    res.cmpNext = st.next === 0;
+    var lvlBefore = playerLevel(s);
+    // миссия с reqLvl выше уровня → отказ
+    var hardIdx = CAMPAIGN.findIndex(function(m){ return m.reqLvl > lvlBefore; });
+    if (hardIdx > 0) {
+      var s2 = newState("тестv5b", "kageri");
+      s2.generals = s.generals.map(function(g){ return JSON.parse(JSON.stringify(g)); });
+      s2.activeGeneral = 0;
+      res.cmpLvlLock = campaignStart(s2, hardIdx).ok === false;
+    } else res.cmpLvlLock = true;
+    // старт первой миссии
+    var cs = campaignStart(s, 0);
+    res.cmpStart = cs.ok === true && !!s.campaignFight;
+    // проигрываем: босс нас бьёт, генерал с малым HP
+    s.campaignFight.ghp = 1;
+    Math.random = () => 0.9;
+    s.campaignFight.gat = 1; s.campaignFight.gdef = 0;
+    var cLoss = campaignAction(s, "attack");
+    Math.random = origRandom;
+    res.cmpLoss = cLoss.over === true && cLoss.won === false;
+    // генерал восстановлен (умер в бою — воскресим для победы)
+    s.generals[0].alive = true; s.generals[0].hp = 100;
+    // побеждаем: босс с 1 HP
+    var cs2 = campaignStart(s, 0);
+    s.campaignFight.bhp = 1;
+    var cWin = campaignAction(s, "attack");
+    res.cmpWin = cWin.over === true && cWin.won === true;
+    res.cmpDone = campaignState(s).done.includes(CAMPAIGN[0].id);
+    res.cmpLocked = campaignStart(s, 0).ok === false; // уже пройдена
+    res.cmpProgress = campaignState(s).next === 1;
+
+    // --- Сезоны ---
+    var si = seasonInfo(Date.now());
+    res.season = !!si.name && si.daysLeft >= 0 && si.daysLeft <= 31;
+    var info = ensureSeason(s);
+    res.seasonEnsure = s.season.num === info.num;
+    s.season = { num: info.num, claimed: false };
+    var gold1 = s.res.gold || 0;
+    var sr = claimSeasonReward(s);
+    res.seasonClaim = sr.ok === true && (s.res.gold || 0) > gold1;
+    res.seasonDup = claimSeasonReward(s).ok === false;
+    res.seasonTitle = s.seasonTitles.includes(info.title);
+    // новый сезон сбрасывает флаг
+    var nextMonth = new Date(); nextMonth.setMonth(nextMonth.getMonth() + 1, 5);
+    var info2 = ensureSeason(s, nextMonth.getTime());
+    res.seasonRollover = s.season.num === info2.num && s.season.claimed === false;
+    res.seasonOldTitle = s.seasonTitles.includes(info.title);
+
+    return res;
+  })()`);
+
+check("v5: данные питомцев", out5.petData);
+check("v5: питомец выпадает и активируется", out5.petDrop);
+check("v5: питомец не выпадает без удачи", out5.petNoDrop);
+check("v5: переключение питомца", out5.petSwitch && out5.petBonus && out5.petBad);
+check("v5: питомец влияет на effectMult", out5.petInMult);
+check("v5: данные гемов", out5.gemData);
+check("v5: гем выпадает", out5.gemDrop);
+check("v5: вставка/апгрейд/ошибки гемов", out5.socket && out5.socketUp && out5.socketBad && out5.socketNoEquip);
+check("v5: гемы в статах генерала", out5.gemCombat && out5.gemInStats);
+check("v5: экономические гемы в effectMult", out5.gemEcon && out5.gemInMult);
+check("v5: гильдия: вход и дубликат", out5.guildJoin && out5.guildJoinDup);
+check("v5: гильдия: XP и уровни", out5.guildXp && out5.guildLevel);
+check("v5: гильдия: бонус в effectMult", out5.guildBonus && out5.guildInMult);
+check("v5: гильдия: босс и кулдаун", out5.guildBoss && out5.guildBossHit && out5.guildBossCd);
+check("v5: гильдия: убийство босса", out5.guildBossKill);
+check("v5: задания детерминированы", out5.questDet);
+check("v5: прогресс и выдача задания", out5.questProg && out5.questClaim && out5.questClaimDup);
+check("v5: дневной и недельный сундуки", out5.questChest && out5.questChestDup && out5.questWeek);
+check("v5: кампания: данные и следующий шаг", out5.cmpData && out5.cmpNext);
+check("v5: кампания: лок по уровню", out5.cmpLvlLock);
+check("v5: кампания: старт, поражение, победа", out5.cmpStart && out5.cmpLoss && out5.cmpWin);
+check("v5: кампания: прогресс и блокировка повтора", out5.cmpDone && out5.cmpLocked && out5.cmpProgress);
+check("v5: сезон: инфо и награда", out5.season && out5.seasonEnsure && out5.seasonClaim && out5.seasonDup);
+check("v5: сезон: титулы и смена сезона", out5.seasonTitle && out5.seasonRollover && out5.seasonOldTitle);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -212,6 +212,27 @@ function newState(nickname, factionId) {
     raidWins: 0,                // побед в рейдах
     ach: {},                    // достижения: { id: timestamp }
     streak: { count: 0, lastDay: "" },   // серия входов
+    // питомцы
+    pets: {},                   // { petId: количество }
+    activePet: null,            // id активного питомца
+    // сюжетная кампания
+    campaign: { done: [] },     // пройденные миссии: ["cmp01", ...]
+    // гильдия
+    guild: null,                // { id, xp, level, bossHp, bossDay, bossHits }
+    // самоцветы
+    gems: {},                   // { gemId: количество }
+    sockets: {},                // { "genIdx:slot": { gemId, lvl } } — вставки в экипировку
+    // ежедневные/еженедельные задания
+    counters: { day: "", daily: {}, week: "", weekly: {} },  // счётчики метрик
+    dqDone: { day: "" },        // выполненные дневные задания
+    wqDone: { week: "" },       // выполненные недельные задания
+    chestDay: "",               // когда открыт дневной сундук
+    chestWeek: "",              // когда открыт недельный сундук
+    // сезоны
+    season: { num: -1, claimed: false },  // текущий сезон и флаг награды
+    seasonTitles: [],          // полученные сезонные титулы
+    seasonTitle: null,         // текущий (последний) сезонный титул
+    campaignFight: null,       // активный бой кампании {mi, gi, ghp, ...}
     // великий мир: странствия генералов по диким землям
     journey: null,            // { generalId, toId, fromX, fromY, toX, toY, start, end }
     discovered: [],           // исследованные дикие земли (id локаций)

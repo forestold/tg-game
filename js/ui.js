@@ -230,6 +230,7 @@ function render() {
   else if (screen === "raid") renderRaids(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
+  else if (screen === "campaign") renderCampaign(host);
 
   $$(".tabbar button").forEach(b => b.onclick = () => { screen = b.dataset.s; prevScreen = null; render(); });
   $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
@@ -1483,6 +1484,13 @@ function renderHome(host) {
       </div>
     </section>
 
+    <section class="panel season-panel" data-season="1">
+      <div class="panel-head">🌗 ${(() => { const si = ensureSeason(S); return `${si.name} · осталось ${si.daysLeft} дн.`; })()}</div>
+      <p class="empty">Сезонный титул: <b>«${(() => { const si = ensureSeason(S); return si.title; })()}»</b>. По итогам сезона вы получите награду по силе${S.season && S.season.claimed ? " — <b>уже получена</b> ✅" : "."}</p>
+      ${S.season && !S.season.claimed ? `<button class="btn primary sm" data-seasonclaim="1">🎁 Забрать награду сезона</button>` : ""}
+      ${S.seasonTitles && S.seasonTitles.length ? `<p class="empty">🏅 Титулы сезонов: ${S.seasonTitles.join(", ")}</p>` : ""}
+    </section>
+
     <section class="panel">
       <div class="panel-head">⚡ Быстрые действия</div>
       <div class="quick-grid">
@@ -1505,7 +1513,13 @@ function renderHome(host) {
       ${!marches.length && !S.captured.length ? `<p class="empty">Пока тихо. Отправь армию на карту мира — события появятся здесь.</p>` : ""}
     </section>`;
 
-  host.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { screen = b.dataset.go; render(); });
+  host.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { screen = b.dataset.go; prevScreen = screen === "campaign" ? null : prevScreen; render(); });
+  const scBtn = host.querySelector("[data-seasonclaim]");
+  if (scBtn) scBtn.onclick = () => {
+    const res = claimSeasonReward(S);
+    toast(res.ok ? `🎁 Сезонная награда: 💰${[500,1500,4000,10000][res.tier]} + титул «${res.title}»!` : res.why);
+    render();
+  };
   host.querySelectorAll("[data-ab]").forEach(btn => {
     btn.onclick = () => {
       const res = activateAbility(S, btn.dataset.ab);
@@ -2528,6 +2542,22 @@ function renderGenerals(host) {
   };
 }
 
+
+/* Кнопки вставки самоцветов в слот генерала (модалка генерала). */
+function gemInventoryHtml(gi, slot) {
+  const inv = gemInInventory(S);
+  if (!inv.length) return [];
+  return inv.map(([gemId, n]) => {
+    const gem = gemDef(gemId);
+    if (!gem) return "";
+    const sock = (S.sockets || {})[gi + ":" + slot];
+    const canUp = sock && sock.gemId === gemId && sock.lvl < GEM_MAX_LVL;
+    return `<button class="btn ghost sm" data-socket="${gi}" data-slot="${slot}" data-gem="${gemId}">
+      ${gem.icon} ${gem.name} ×${n} · ${GEM_STAT_NAME[gem.stat]} +${gem.val}${canUp ? ` (↑ ур.${sock.lvl + 1})` : ""}
+    </button>`;
+  });
+}
+
 function generalModal(gi) {
   const g = S.generals[gi];
   if (!g) return modalWrap(`<p class="empty">Генерал не найден</p>`);
@@ -2600,6 +2630,20 @@ function generalModal(gi) {
         </div>`;
       }).join("")}
 
+      <div class="gm-section">💎 Самоцветы в экипировке</div>
+      <div class="gm-gems">
+        ${EQUIP_SLOTS.map(sl => {
+          const equipped = g.equip[sl.slot];
+          const sock = (S.sockets || {})[gi + ":" + sl.slot];
+          const gem = sock ? gemDef(sock.gemId) : null;
+          if (!equipped) return "";
+          return `<div class="gm-slot">
+            <div class="gm-slot-head">${sl.icon} ${sl.name}: ${gem ? `<b style="color:${RARITY_COLOR[gem.rarity]}">${gem.icon} ${gem.name} ур.${sock.lvl}</b>` : "без вставки"}</div>
+            ${g.alive ? gemInventoryHtml(gi, sl.slot).map(btn => btn).join("") : ""}
+          </div>`;
+        }).join("") || `<p class="empty">Сначала экипируйте снаряжение — в него вковываются самоцветы.</p>`}
+      </div>
+
       <div class="gm-section">Сумка подземелий (${(S.equipBag || []).length})</div>
       ${(S.equipBag || []).length ? (S.equipBag || []).map(itemId => {
         const it = EQUIP_ITEMS.find(x => x.id === itemId);
@@ -2668,6 +2712,10 @@ function generalModal(gi) {
     w.querySelectorAll("[data-equip]").forEach(b => b.onclick = () => {
       const res = equipItem(S, +b.dataset.equip, b.dataset.item);
       if (res.ok) { toast(`Экипировано: ${res.item.name}`); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-socket]").forEach(b => b.onclick = () => {
+      const res = socketGem(S, +b.dataset.socket, b.dataset.slot, b.dataset.gem);
+      if (res.ok) { toast(`💎 Самоцвет вставлен (ур. ${res.lvl})`); render(); } else toast(res.why);
     });
     w.querySelectorAll("[data-equipbag]").forEach(b => b.onclick = () => {
       const res = equipFromBag(S, +b.dataset.equipbag, b.dataset.item);
@@ -2769,9 +2817,13 @@ function albumModal() {
 /* ---------- Социум ---------- */
 
 function renderSocial(host) {
+  const gi = ensureSeason(S);
   host.innerHTML = `
     <div class="subtabs">
       <button class="subtab ${socialTab === "events" ? "act" : ""}" data-st="events">📜 События</button>
+      <button class="subtab ${socialTab === "guild" ? "act" : ""}" data-st="guild">🏰 Гильдия</button>
+      <button class="subtab ${socialTab === "quests" ? "act" : ""}" data-st="quests">📅 Задания</button>
+      <button class="subtab ${socialTab === "pets" ? "act" : ""}" data-st="pets">🐲 Питомцы</button>
       <button class="subtab ${socialTab === "set" ? "act" : ""}" data-st="set">⚙️ Ещё</button>
     </div>
     <div id="social-body"></div>`;
@@ -2780,7 +2832,228 @@ function renderSocial(host) {
 
   const body = $("#social-body");
   if (socialTab === "events") renderEvents(body);
+  else if (socialTab === "guild") renderGuild(body);
+  else if (socialTab === "quests") renderQuests(body);
+  else if (socialTab === "pets") renderPets(body);
   else renderSettings(body);
+}
+
+/* ---------- Гильдия ---------- */
+function renderGuild(body) {
+  const g = S.guild;
+  const gd = g ? guildDef(g.id) : null;
+  if (!g) {
+    body.innerHTML = `
+      <section class="panel">
+        <div class="panel-head">🏰 Вступить в гильдию</div>
+        <p class="empty">Гильдии дают постоянные бонусы и еженедельного босса с наградами.</p>
+        <div class="guild-grid">
+          ${GUILDS.map(x => `<button class="guild-card" data-join="${x.id}">
+            <div class="guild-icon">${x.icon}</div>
+            <b>${x.name}</b>
+            <span class="guild-desc">${x.desc}</span>
+            <span class="guild-bonus">${Object.entries(x.bonus).map(([k, v]) => `${EFFECT_NAME[k] || k} +${Math.round(v * 100)}%`).join(" · ")}</span>
+          </button>`).join("")}
+        </div>
+      </section>`;
+    body.querySelectorAll("[data-join]").forEach(b => b.onclick = () => {
+      const res = joinGuild(S, b.dataset.join);
+      toast(res.ok ? "Вы вступили в гильдию!" : res.why);
+      render();
+    });
+    return;
+  }
+  const boss = guildBossState(S);
+  const bonus = guildBonus(S);
+  const xpNeed = guildXpNeeded(g.level);
+  body.innerHTML = `
+    <section class="panel" style="--fc:${gd.color}">
+      <div class="panel-head">${gd.icon} ${gd.name} · ур. ${g.level}</div>
+      <div class="gm-xp"><span>Опыт гильдии: ${g.xp}/${xpNeed}</span>
+        <div class="prog sm"><div class="prog-fill" style="width:${Math.min(100, Math.round(g.xp / xpNeed * 100))}%"></div></div></div>
+      <p class="empty">Бонус гильдии (растёт с уровнем): ${Object.entries(bonus || {}).map(([k, v]) => `${EFFECT_NAME[k] || k} +${(v * 100).toFixed(1)}%`).join(" · ")}</p>
+      <div class="guild-contrib">
+        ${["wood", "stone", "iron", "food"].map(r => `<button class="btn ghost sm" data-contrib="${r}">Вложить ${RES_ICON[r]}1000</button>`).join("")}
+      </div>
+      <button class="btn ghost sm full" data-leave="1" style="margin-top:8px">Покинуть гильдию</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">👹 Босс гильдии <span class="head-note">неделя ${boss.week}</span></div>
+      <div class="gm-xp"><span>HP: ${boss.hp.toLocaleString()} / ${boss.max.toLocaleString()}</span>
+        <div class="prog sm"><div class="prog-fill" style="width:${Math.round(boss.hp / boss.max * 100)}%;background:#e74c3c"></div></div></div>
+      <p class="empty">Урон = ваша сила × ${GUILD_BOSS_CFG.dmgPowerMul}. Один удар в ${GUILD_BOSS_CFG.hitCooldownH}ч. Побеждайте — получайте золото, ресурсы и артефакты.</p>
+      <button class="btn primary big full" data-bosshit="1" ${boss.canHit ? "" : "disabled"}>${boss.canHit ? "⚔️ Атаковать босса" : "Босс отдыхает"}</button>
+    </section>`;
+
+  body.querySelectorAll("[data-contrib]").forEach(b => b.onclick = () => {
+    const res = contributeToGuild(S, b.dataset.contrib, 1000);
+    toast(res.ok ? `+${res.xp} XP гильдии${res.ups ? ` · УРОВЕНЬ ${g.level + res.ups}!` : ""}` : res.why);
+    render();
+  });
+  body.querySelector("[data-bosshit]").onclick = () => {
+    const res = guildBossHit(S);
+    if (res.ok) {
+      toast(res.killed ? `👹 БОСС ПОВЕРЖЕН! +${GUILD_BOSS_CFG.rewardGold}💰 и ресурсы!` : `⚔️ ${res.dmg.toLocaleString()} урона боссу!`);
+    } else toast(res.why);
+    render();
+  };
+  body.querySelector("[data-leave]").onclick = () => { leaveGuild(S); toast("Вы покинули гильдию"); render(); };
+}
+
+/* ---------- Ежедневные/еженедельные задания ---------- */
+function renderQuests(body) {
+  const daily = questListFor("day");
+  const weekly = questListFor("week");
+  const dDone = questIdsDone(S, "day");
+  const wDone = questIdsDone(S, "week");
+  const qRow = (q, period, doneIds) => {
+    const prog = questProgress(S, q, period);
+    const claimed = doneIds.includes(q.id);
+    const complete = prog >= q.target;
+    return `<div class="qrow ${complete ? "done" : ""}">
+      <span>${claimed ? "✅" : complete ? "🎁" : "⬜"} ${q.icon || ""} ${q.text} <b>${prog}/${q.target}</b></span>
+      <span class="q-reward">${claimed ? "получено" : complete ? `<button class="btn ghost sm" data-claim="${q.id}" data-period="${period}">Забрать</button>` : Object.entries(q.reward).map(([r, v]) => r === "gold" ? `💰${v}` : `${RES_ICON[r] || ""}${v}`).join(" ")}</span>
+    </div>`;
+  };
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">☀️ Ежедневные задания <span class="head-note">${dDone.length}/3</span></div>
+      <div class="qlist">${daily.map(q => qRow(q, "day", dDone)).join("")}</div>
+      <button class="btn ${dDone.length === 3 ? "primary" : "ghost"} full" data-chest="day" ${S.chestDay === todayKey() ? "disabled" : ""}>
+        ${S.chestDay === todayKey() ? "✅ Дневной сундук открыт" : "🎁 Дневной сундук"}
+      </button>
+    </section>
+    <section class="panel">
+      <div class="panel-head">🗓️ Еженедельные задания <span class="head-note">${wDone.length}/3</span></div>
+      <div class="qlist">${weekly.map(q => qRow(q, "week", wDone)).join("")}</div>
+      <button class="btn ${wDone.length === 3 ? "primary" : "ghost"} full" data-chest="week" ${S.chestWeek === weekKey() ? "disabled" : ""}>
+        ${S.chestWeek === weekKey() ? "✅ Недельный сундук открыт" : "🎁 Недельный сундук"}
+      </button>
+    </section>`;
+
+  body.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => {
+    const res = claimQuest(S, b.dataset.claim, b.dataset.period);
+    toast(res.ok ? "Награда получена!" : res.why);
+    render();
+  });
+  body.querySelectorAll("[data-chest]").forEach(b => b.onclick = () => {
+    const res = claimQuestChest(S, b.dataset.chest);
+    toast(res.ok ? "🎁 Сундук открыт!" : res.why);
+    render();
+  });
+}
+
+/* ---------- Питомцы ---------- */
+function renderPets(body) {
+  const owned = petOwned(S);
+  body.innerHTML = `
+    <section class="panel">
+      <div class="panel-head">🐲 Питомцы ${owned.length ? `· активный: ${petDef(S.activePet)?.name || "—"}` : ""}</div>
+      ${owned.length ? `<div class="pet-grid">
+        ${owned.map(id => {
+          const p = petDef(id);
+          if (!p) return "";
+          const active = S.activePet === id;
+          return `<div class="pet-card r-${p.rarity} ${active ? "active" : ""}" data-pet="${p.id}">
+            <div class="pet-icon">${p.icon}</div>
+            <b>${p.name}</b>
+            <span class="pet-rarity">${RARITY_NAME[p.rarity]}</span>
+            <span class="pet-bonus">${Object.entries(p.bonus).map(([k, v]) => `${EFFECT_NAME[k] || k} +${v >= 1 ? v : Math.round(v * 100) + "%"}`).join(" · ")}</span>
+            <span class="pet-count">×${S.pets[p.id]}</span>
+            ${active ? `<span class="gc-active-badge">АКТИВНЫЙ</span>` : `<button class="btn ghost sm" data-activate="${p.id}">Сделать активным</button>`}
+          </div>`;
+        }).join("")}
+      </div>` : `<p class="empty">Питомцы выпадают из подземелий (шанс зависит от тира). Заходите вглубь — там шансы выше!</p>`}
+    </section>`;
+
+  body.querySelectorAll("[data-activate]").forEach(b => b.onclick = () => {
+    const res = setActivePet(S, b.dataset.activate);
+    toast(res.ok ? "Питомец активирован!" : res.why);
+    render();
+  });
+}
+
+/* ---------- Кампания ---------- */
+function renderCampaign(host) {
+  const st = campaignState(S);
+  const f = campaignFightVisible();
+  if (f) {
+    renderCampaignFight(host, f);
+    return;
+  }
+  host.innerHTML = `
+    <div class="subhead">
+      <button class="btn ghost sm" data-back="1">← Назад</button>
+      <b>📜 Кампания · ${st.done.length}/${CAMPAIGN.length}</b>
+    </div>
+    <section class="panel">
+      <div class="panel-head">📖 Сюжетные миссии</div>
+      <div class="qlist">
+        ${CAMPAIGN.map((m, i) => {
+          const done = st.done.includes(m.id);
+          const locked = i > st.next;
+          const lvlOk = playerLevel(S) >= m.reqLvl;
+          return `<div class="qrow ${done ? "done" : locked ? "locked" : ""}">
+            <span>${done ? "✅" : locked ? "🔒" : "⚔️"} ${m.icon} <b>${m.name}</b> <small>${m.lore}</small></span>
+            <span class="q-reward">${done ? "пройдено" : locked ? `ур. ${m.reqLvl}` : `<button class="btn ghost sm" data-cmp="${i}" ${lvlOk ? "" : "disabled"}>Начать</button>`}</span>
+          </div>`;
+        }).join("")}
+      </div>
+      ${st.allDone ? `<p class="empty">🏆 Все миссии пройдены! Вы — легенда этих земель.</p>` : ""}
+    </section>`;
+  host.querySelector("[data-back]").onclick = () => { screen = prevScreen || "home"; prevScreen = null; render(); };
+  host.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => {
+    const res = campaignStart(S, +b.dataset.cmp);
+    if (!res.ok) { toast(res.why); return; }
+    render();
+  });
+}
+
+function campaignFightVisible() {
+  const f = S.campaignFight;
+  if (!f || f.over) return null;
+  return f;
+}
+
+function renderCampaignFight(host, f) {
+  const m = CAMPAIGN[f.mi];
+  const g = S.generals[f.gi];
+  host.innerHTML = `
+    <div class="subhead"><b>${m.icon} ${m.name}</b><span class="head-note">бой ${f.turn || 1}</span></div>
+    <section class="panel">
+      <div class="camp-fight">
+        <div class="camp-side">
+          <div class="camp-name">${g ? g.name : "—"}</div>
+          <div class="prog"><div class="prog-fill" style="width:${Math.round(f.ghp / f.gmax * 100)}%"></div></div>
+          <span>❤️ ${f.ghp}/${f.gmax} · ⚔️ ${f.gat} · 🛡️ ${f.gdef}</span>
+        </div>
+        <div class="camp-vs">VS</div>
+        <div class="camp-side boss">
+          <div class="camp-name">${m.boss.icon} ${m.boss.name}</div>
+          <div class="prog"><div class="prog-fill" style="width:${Math.round(f.bhp / f.bmax * 100)}%;background:#e74c3c"></div></div>
+          <span>❤️ ${f.bhp}/${f.bmax} · ⚔️ ${f.batk} · 🛡️ ${f.bdef}</span>
+        </div>
+      </div>
+      <div class="combat-log sm">
+        ${(f.log || []).slice(-6).map(l => `<div class="cl-${l.who}">${l.text}</div>`).join("")}
+      </div>
+      <div class="combat-btns">
+        <button class="btn primary" data-ca="attack">⚔️ Атака</button>
+        <button class="btn ghost" data-ca="defend">🛡️ Защита</button>
+        <button class="btn ghost" data-ca="potion" ${(S.potions?.hp || 0) > 0 ? "" : "disabled"}>🧪 Зелье (${S.potions?.hp || 0})</button>
+        <button class="btn ghost" data-ca="flee">🏳️ Отступ</button>
+      </div>
+    </section>`;
+  host.querySelectorAll("[data-ca]").forEach(b => b.onclick = () => {
+    const res = campaignAction(S, b.dataset.ca);
+    if (!res.ok) { toast(res.why); return; }
+    if (res.over) {
+      if (res.won) toast(`🏆 ${m.name} пройдена!`);
+      else toast("Миссия провалена… Генерал ранен.");
+    }
+    render();
+  });
 }
 
 function renderEvents(body) {

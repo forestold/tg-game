@@ -1612,3 +1612,40 @@ body::after {
 .alb-n { font-size: 9.5px; color: var(--dim); margin-top: 1px; }
 
 @media (max-width: 380px) { .alb-grid { grid-template-columns: repeat(3, 1fr); } }
+
+
+/* ================= v5: Гильдии, Питомцы, Кампания, Сезоны ================= */
+.guild-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.guild-card {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  padding: 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fc) 6%, var(--bg-panel)); text-align: left;
+}
+.guild-card:active { transform: scale(.97); }
+.guild-icon { font-size: 26px; }
+.guild-desc { font-size: 11px; color: var(--dim); }
+.guild-bonus { font-size: 11px; color: var(--ok, #2ecc71); font-weight: 700; }
+.guild-contrib { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.pet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.pet-card {
+  position: relative; display: flex; flex-direction: column; gap: 3px;
+  padding: 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fc) 6%, var(--bg-panel));
+}
+.pet-card.active { border-color: var(--gold, #f1c40f); box-shadow: 0 0 8px color-mix(in srgb, var(--gold, #f1c40f) 40%, transparent); }
+.pet-icon { font-size: 30px; }
+.pet-rarity { font-size: 10px; color: var(--dim); text-transform: uppercase; }
+.pet-bonus { font-size: 11px; color: var(--ok, #2ecc71); font-weight: 600; }
+.pet-count { position: absolute; top: 8px; right: 10px; font-size: 11px; color: var(--dim); }
+
+.camp-fight { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.camp-side { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.camp-side .prog { height: 10px; }
+.camp-name { font-weight: 700; font-size: 13px; }
+.camp-side.boss { text-align: right; }
+.camp-vs { font-weight: 900; color: var(--dim); font-size: 14px; }
+.camp-side span { font-size: 11px; color: var(--dim); }
+
+.season-panel { border-color: color-mix(in srgb, var(--gold, #f1c40f) 45%, var(--line)); }
+.qrow.locked { opacity: .55; }

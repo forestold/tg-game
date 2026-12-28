@@ -79,7 +79,13 @@ function effectMult(s) {
     m.loot += g.params.war * 0.005;
     // экипированные артефакты + навыки героя (слой HoMM3)
     if (typeof heroTotalBonus === "function") add(heroTotalBonus(g));
+    // гемы в экипировке активного генерала (экономические статы)
+    if (typeof gemEconBonus === "function") add(gemEconBonus(s, s.generals.indexOf(g)));
   }
+  // питомец (активный)
+  add(petBonus(s));
+  // гильдия
+  add(guildBonus(s));
   // расовая способность (активный бафф)
   if (s.buff && s.buff.until > Date.now()) add(s.buff.effect);
   // благословение святилища (бафф странствия)
@@ -259,6 +265,7 @@ function startBuild(s, id) {
   if (!c.ok) return c;
   payCost(s, c.cost);
   s.build = { id, startTime: Date.now(), endTime: Date.now() + buildTimeMs(bLevel(s, id) + 1, s) };
+  bumpCounter(s, "builds", 1);
   return { ok: true };
 }
 
@@ -293,6 +300,7 @@ function startTrain(s, uid, count = 1) {
   if (!c.ok) return c;
   payCost(s, c.cost);
   s.train = { uid, count, startTime: Date.now(), endTime: Date.now() + trainTimeMs(unitDef(uid), count, s) };
+  bumpCounter(s, "trains", 1);
   return { ok: true };
 }
 
@@ -499,6 +507,7 @@ function activateAbility(s, aid) {
   s.energy -= c.a.energy;
   s.buff = { id: c.a.id, name: c.a.name, until: Date.now() + c.a.duration * 1000, effect: c.a.effect };
   s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
+  bumpCounter(s, "abilities", 1);
   return { ok: true, a: c.a };
 }
 
@@ -688,6 +697,7 @@ function resolveMarch(s, m) {
       for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + effectMult(s).loot));
       for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
       s.monsterKills = (s.monsterKills || 0) + 1;
+  bumpCounter(s, "kills", 1);
       s.kills = s.kills || {};
       s.kills[o.monster] = (s.kills[o.monster] || 0) + 1;
       s.hunted = s.hunted || {};
@@ -880,6 +890,8 @@ function generalCombatStats(s, g) {
   const maxMp = Math.round((50 + (p.career || 0) * 3 + (g.lvl - 1) * 6) * rar);
   const atk = Math.round((14 + (p.atk || 0) * 2.2 + (p.cmdAtk || 0) * 0.4) * lvlF * rar);
   const def = Math.round((10 + (p.def || 0) * 1.6 + (p.cmdDef || 0) * 0.4) * lvlF * rar);
+  const gem = (typeof gemCombatBonus === "function") ? gemCombatBonus(s, s.generals.indexOf(g)) : null;
+  if (gem) return { maxHp: maxHp + (gem.maxHp||0), maxMp: maxMp + (gem.maxMp||0), atk: atk + (gem.atk||0), def: def + (gem.def||0) };
   return { maxHp, maxMp, atk, def };
 }
 
@@ -1041,6 +1053,14 @@ function finishDungeonWin(s, d, log) {
       else rewards.firstArtifact = aid;
     }
   }
+
+  // Дроп питомца и самоцветов (шанс зависит от тира подземелья)
+  const petDrop = rollPetDrop(s, dg.tier || 1);
+  if (petDrop) rewards.pet = petDrop;
+  const gemDrop = rollGemDrop(s, dg.tier || 1);
+  if (gemDrop) rewards.gem = gemDrop;
+  bumpCounter(s, "dgWins", 1);
+  bumpCounter(s, "kills", (d.killed || []).length || 1);
 
   s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
   s.dungeonStats.wins++;
@@ -1236,6 +1256,7 @@ function dungeonDescend(s) {
     d.gen.buffs = [];
   }
   d.enemy = makeEnemy(dg, 1, d.floor);
+  bumpCounter(s, "floors", 1);
   d.log = (d.log || []).concat([{ who: "sys", text: `⬇️ Этаж ${d.floor}/${d.maxFloors}: ${d.enemy.icon} ${d.enemy.name} встречает в глубине! (+25% HP/маны за передышку)` }]);
   return { ok: true, floor: d.floor };
 }
@@ -1601,6 +1622,7 @@ function raidLord(s, lordId) {
     lootParts.push(`${RES_ICON[k] || ""}${amt}`);
   }
   s.raidWins = (s.raidWins || 0) + 1;
+  bumpCounter(s, "raids", 1);
   return { ok: true, win: true, loot, lootText: lootParts.join(" ") };
 }
 
@@ -1664,4 +1686,394 @@ function claimStreak(s) {
     parts.push(`${RES_ICON[k] || ""}${v}`);
   }
   return { ok: true, count: s.streak.count, text: parts.join(" ") };
+}
+
+
+/* ================= v5: ПИТОМЦЫ, КАМПАНИЯ, ГИЛЬДИИ, ГЕМЫ, ЗАДАНИЯ, СЕЗОНЫ ================= */
+
+/* ---------- Питомцы ---------- */
+function petDef(id) { return PETS.find(p => p.id === id) || null; }
+function petBonus(s) { const p = petDef(s.activePet); return p ? p.bonus : null; }
+function petOwned(s) { return Object.keys(s.pets || {}).filter(id => (s.pets || {})[id] > 0); }
+function grantPet(s, petId) {
+  s.pets = s.pets || {};
+  s.pets[petId] = (s.pets[petId] || 0) + 1;
+  if (!s.activePet) s.activePet = petId;
+}
+function setActivePet(s, petId) {
+  if (!(s.pets && s.pets[petId] > 0)) return { ok: false, why: "Питомец не найден" };
+  s.activePet = petId;
+  return { ok: true };
+}
+function rollPetDrop(s, tier) {
+  if (Math.random() >= PET_DROP_CHANCE(tier)) return null;
+  const total = PETS.reduce((a, p) => a + PET_RARITY_W[p.rarity], 0);
+  let r = Math.random() * total;
+  for (const p of PETS) {
+    r -= PET_RARITY_W[p.rarity];
+    if (r <= 0) { grantPet(s, p.id); return p.id; }
+  }
+  return null;
+}
+
+/* ---------- Самоцветы (гемы) ---------- */
+function gemDef(id) { return GEMS.find(g => g.id === id) || null; }
+function grantGem(s, gemId) { s.gems = s.gems || {}; s.gems[gemId] = (s.gems[gemId] || 0) + 1; }
+function gemInInventory(s) { return Object.entries(s.gems || {}).filter(([, n]) => n > 0); }
+function rollGemDrop(s, tier) {
+  if (Math.random() >= GEM_DROP_CHANCE(tier)) return null;
+  const total = GEMS.reduce((a, g) => a + GEM_RARITY_W[g.rarity], 0);
+  let r = Math.random() * total;
+  for (const g of GEMS) {
+    r -= GEM_RARITY_W[g.rarity];
+    if (r <= 0) { grantGem(s, g.id); return g.id; }
+  }
+  return null;
+}
+function socketGem(s, gi, slot, gemId) {
+  const gem = gemDef(gemId);
+  if (!gem) return { ok: false, why: "Нет такого самоцвета" };
+  s.gems = s.gems || {};
+  if ((s.gems[gemId] || 0) < 1) return { ok: false, why: "Нет самоцветов этого типа" };
+  const g = s.generals[gi];
+  if (!g || !g.equip || !g.equip[slot]) return { ok: false, why: "В этом слоте нет экипировки" };
+  s.sockets = s.sockets || {};
+  const key = gi + ":" + slot;
+  const cur = s.sockets[key];
+  if (cur && cur.gemId === gemId && cur.lvl < GEM_MAX_LVL) {
+    cur.lvl += 1; // улучшение того же самоцвета
+  } else {
+    if (cur) grantGem(s, cur.gemId); // старый самоцвет возвращается в сумку
+    s.sockets[key] = { gemId, lvl: 1 };
+  }
+  s.gems[gemId] -= 1;
+  return { ok: true, lvl: s.sockets[key].lvl };
+}
+function gemStatSums(s, gi) {
+  const out = { atk: 0, def: 0, maxHp: 0, maxMp: 0, gold: 0, luck: 0 };
+  s.sockets = s.sockets || {};
+  const prefix = gi + ":";
+  for (const [key, sk] of Object.entries(s.sockets)) {
+    if (!key.startsWith(prefix)) continue;
+    const gem = gemDef(sk.gemId);
+    if (!gem) continue;
+    const stat = GEM_STAT_KEY[gem.stat];
+    if (stat in out) out[stat] += gem.val * sk.lvl;
+  }
+  return out;
+}
+/* Боевые статы из гемов (для generalCombatStats) */
+function gemCombatBonus(s, gi) {
+  if (gi == null || gi < 0) return null;
+  const t = gemStatSums(s, gi);
+  return { atk: Math.round(t.atk), def: Math.round(t.def), maxHp: Math.round(t.maxHp), maxMp: Math.round(t.maxMp) };
+}
+/* Экономические статы из гемов (для effectMult) */
+function gemEconBonus(s, gi) {
+  if (gi == null || gi < 0) return null;
+  const t = gemStatSums(s, gi);
+  return { gold: t.gold, luck: t.luck };
+}
+
+/* ---------- Гильдии ---------- */
+function guildDef(id) { return GUILDS.find(g => g.id === id) || null; }
+function guildXpNeeded(level) { return level * GUILD_XP_PER_LEVEL; }
+function joinGuild(s, gid) {
+  const gd = guildDef(gid);
+  if (!gd) return { ok: false, why: "Нет такой гильдии" };
+  if (s.guild) return { ok: false, why: "Вы уже в гильдии" };
+  s.guild = { id: gid, xp: 0, level: 1, bossHp: 0, bossWeek: "", bossKills: 0, lastHit: 0 };
+  return { ok: true };
+}
+function leaveGuild(s) {
+  if (!s.guild) return { ok: false, why: "Вы не в гильдии" };
+  s.guild = null;
+  return { ok: true };
+}
+function contributeToGuild(s, resType, amount) {
+  if (!s.guild) return { ok: false, why: "Вы не в гильдии" };
+  const have = Math.floor(s.res[resType] || 0);
+  amount = Math.min(amount, have);
+  if (amount <= 0) return { ok: false, why: "Недостаточно ресурсов" };
+  s.res[resType] -= amount;
+  const xp = Math.round(amount * GUILD_XP_PER_RES);
+  s.guild.xp += xp;
+  let ups = 0;
+  while (s.guild.xp >= guildXpNeeded(s.guild.level)) {
+    s.guild.xp -= guildXpNeeded(s.guild.level);
+    s.guild.level++;
+    ups++;
+  }
+  return { ok: true, xp, ups };
+}
+function guildBonus(s) {
+  if (!s.guild) return null;
+  const gd = guildDef(s.guild.id);
+  if (!gd) return null;
+  const mul = 1 + (s.guild.level - 1) * GUILD_LVL_BONUS_MUL;
+  const out = {};
+  for (const [k, v] of Object.entries(gd.bonus)) out[k] = v * mul;
+  return out;
+}
+function weekKey(d) {
+  const dt = d || new Date();
+  const onejan = new Date(dt.getFullYear(), 0, 1);
+  const wk = Math.ceil(((dt - onejan) / 86400000 + onejan.getDay() + 1) / 7);
+  return dt.getFullYear() + "-W" + wk;
+}
+function guildBossMax(s) {
+  const wkNum = parseInt((weekKey().split("-W")[1] || "1"), 10);
+  return Math.round(GUILD_BOSS_CFG.baseHp * (1 + (wkNum % 12) * 0.25));
+}
+function guildBossState(s) {
+  if (!s.guild) return null;
+  const wk = weekKey();
+  if (s.guild.bossWeek !== wk) {
+    s.guild.bossWeek = wk;
+    s.guild.bossHp = guildBossMax(s);
+    s.guild.bossKills = 0;
+  }
+  const now = Date.now();
+  return {
+    hp: s.guild.bossHp,
+    max: guildBossMax(s),
+    week: wk,
+    canHit: s.guild.bossHp > 0 && (!s.guild.lastHit || now - s.guild.lastHit >= GUILD_BOSS_CFG.hitCooldownH * 3600000),
+    kills: s.guild.bossKills || 0,
+  };
+}
+function guildBossHit(s) {
+  if (!s.guild) return { ok: false, why: "Вы не в гильдии" };
+  const st = guildBossState(s);
+  if (st.hp <= 0) return { ok: false, why: "Босс уже повержен до конца недели" };
+  if (!st.canHit) return { ok: false, why: `Босс отдыхает ещё ${Math.ceil((GUILD_BOSS_CFG.hitCooldownH * 3600000 - (Date.now() - s.guild.lastHit)) / 3600000)} ч.` };
+  const dmg = Math.max(1, Math.round(playerPower(s) * GUILD_BOSS_CFG.dmgPowerMul * (1 - GUILD_BOSS_CFG.dmgVar + Math.random() * GUILD_BOSS_CFG.dmgVar * 2)));
+  s.guild.bossHp = Math.max(0, st.hp - dmg);
+  s.guild.lastHit = Date.now();
+  s.guild.bossKills = (s.guild.bossKills || 0) + 1;
+  const out = { ok: true, dmg, killed: s.guild.bossHp <= 0 };
+  if (out.killed) {
+    s.res.gold = (s.res.gold || 0) + GUILD_BOSS_CFG.rewardGold;
+    for (const [k, v] of Object.entries(GUILD_BOSS_CFG.rewardRes)) s.res[k] = (s.res[k] || 0) + v;
+    if (Math.random() < GUILD_BOSS_CFG.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(3)));
+    bumpCounter(s, "guildBoss", 1);
+  }
+  return out;
+}
+
+/* ---------- Счётчики и задания (день/неделя) ---------- */
+function bumpCounter(s, metric, n = 1) {
+  s.counters = s.counters || { day: "", daily: {}, week: "", weekly: {} };
+  const day = todayKey();
+  const wk = weekKey();
+  if (s.counters.day !== day) { s.counters.day = day; s.counters.daily = {}; }
+  if (s.counters.week !== wk) { s.counters.week = wk; s.counters.weekly = {}; }
+  s.counters.daily[metric] = (s.counters.daily[metric] || 0) + n;
+  s.counters.weekly[metric] = (s.counters.weekly[metric] || 0) + n;
+}
+function seededRng(seed) {
+  let x = seed >>> 0;
+  return function () {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    return x / 0x7fffffff;
+  };
+}
+function questListFor(period) {
+  const pool = period === "week" ? WEEKLY_POOL : DAILY_POOL;
+  const key = period === "week" ? weekKey() : todayKey();
+  let seed = 7;
+  for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = seededRng(seed);
+  const picks = [];
+  const used = new Set();
+  let guard = 0;
+  while (picks.length < 3 && used.size < pool.length && guard++ < 200) {
+    const idx = Math.floor(rnd() * pool.length);
+    if (!used.has(idx)) { used.add(idx); picks.push(pool[idx]); }
+  }
+  return picks;
+}
+function questProgress(s, q, period) {
+  const c = period === "week" ? (s.counters.weekly || {}) : (s.counters.daily || {});
+  return Math.min(c[q.metric] || 0, q.target);
+}
+function questIdsDone(s, period) {
+  const store = period === "week" ? s.wqDone : s.dqDone;
+  const key = period === "week" ? weekKey() : todayKey();
+  if (!store || store.key !== key) return [];
+  return store.ids || [];
+}
+function claimQuest(s, qid, period) {
+  const list = questListFor(period);
+  const q = list.find(x => x.id === qid);
+  if (!q) return { ok: false, why: "Задание не найдено" };
+  if (questProgress(s, q, period) < q.target) return { ok: false, why: "Задание ещё не выполнено" };
+  const key = period === "week" ? weekKey() : todayKey();
+  const store = period === "week" ? s.wqDone : s.dqDone;
+  if (!store || store.key !== key) {
+    if (period === "week") s.wqDone = { key, ids: [] };
+    else s.dqDone = { key, ids: [] };
+  }
+  const st = period === "week" ? s.wqDone : s.dqDone;
+  if (st.ids.includes(qid)) return { ok: false, why: "Награда уже получена" };
+  st.ids.push(qid);
+  if (q.reward.gold) s.res.gold = (s.res.gold || 0) + q.reward.gold;
+  for (const [k, v] of Object.entries(q.reward.res || {})) s.res[k] = (s.res[k] || 0) + v;
+  return { ok: true };
+}
+function claimQuestChest(s, period) {
+  const list = questListFor(period);
+  const done = questIdsDone(s, period);
+  if (!list.every(q => done.includes(q.id))) return { ok: false, why: "Сначала выполни все 3 задания" };
+  const key = period === "week" ? weekKey() : todayKey();
+  if (period === "week") {
+    if (s.chestWeek === key) return { ok: false, why: "Недельный сундук уже открыт" };
+    s.chestWeek = key;
+  } else {
+    if (s.chestDay === key) return { ok: false, why: "Дневной сундук уже открыт" };
+    s.chestDay = key;
+  }
+  const chest = period === "week" ? WEEKLY_CHEST : DAILY_CHEST;
+  if (chest.gold) s.res.gold = (s.res.gold || 0) + chest.gold;
+  for (const [k, v] of Object.entries(chest.res || {})) s.res[k] = (s.res[k] || 0) + v;
+  if (chest.artChance && Math.random() < chest.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(3)));
+  return { ok: true };
+}
+
+/* ---------- Кампания (сюжетные миссии) ---------- */
+function campaignState(s) {
+  const done = (s.campaign && s.campaign.done) || [];
+  const idx = CAMPAIGN.findIndex(m => !done.includes(m.id));
+  return { done, next: idx >= 0 ? idx : -1, allDone: idx < 0 };
+}
+function campaignStart(s, idx) {
+  const m = CAMPAIGN[idx];
+  if (!m) return { ok: false, why: "Миссия не найдена" };
+  const st = campaignState(s);
+  if (st.done.includes(m.id)) return { ok: false, why: "Миссия уже пройдена" };
+  if (idx !== st.next) return { ok: false, why: "Сначала пройди предыдущую миссию" };
+  const lvl = playerLevel(s);
+  if (lvl < m.reqLvl) return { ok: false, why: `Нужен уровень ${m.reqLvl}` };
+  const g = activeGeneral(s);
+  if (!g) return { ok: false, why: "Нужен живой генерал" };
+  const stats = generalCombatStats(s, g);
+  s.campaignFight = {
+    mi: idx,
+    gi: s.generals.indexOf(g),
+    ghp: stats.maxHp, gmax: stats.maxHp, gat: stats.atk, gdef: stats.def,
+    bhp: m.boss.hp, bmax: m.boss.hp, batk: m.boss.atk, bdef: m.boss.def,
+    defending: false,
+    log: [{ who: "sys", text: `${m.icon} ${m.name}: ${m.lore}` }],
+    over: false, won: null,
+  };
+  return { ok: true };
+}
+function campaignAction(s, choice) {
+  const f = s.campaignFight;
+  if (!f || f.over) return { ok: false, why: "Бой не активен" };
+  const m = CAMPAIGN[f.mi];
+  const g = s.generals[f.gi];
+  const push = (who, text) => f.log.push({ who, text });
+  if (choice === "attack") {
+    const dmg = Math.max(1, Math.round(f.gat * (0.9 + Math.random() * 0.2) - f.bdef * 0.5));
+    f.bhp -= dmg;
+    push("gen", `⚔️ ${g.name} бьёт ${m.boss.name}: ${dmg} урона`);
+  } else if (choice === "defend") {
+    f.defending = true;
+    push("gen", `🛡️ ${g.name} занимает оборонительную стойку`);
+  } else if (choice === "potion") {
+    s.potions = s.potions || { hp: 0, mp: 0 };
+    if ((s.potions.hp || 0) <= 0) return { ok: false, why: "Нет зелий лечения" };
+    s.potions.hp--;
+    const heal = Math.round(f.gmax * 0.3);
+    f.ghp = Math.min(f.gmax, f.ghp + heal);
+    push("gen", `🧪 Эликсир выпит: +${heal} HP`);
+  } else if (choice === "flee") {
+    f.over = true; f.won = false;
+    push("sys", "🏳️ Вы отступили. Миссию можно пройти снова.");
+    return { ok: true, over: true, won: false };
+  } else return { ok: false, why: "Неизвестное действие" };
+
+  if (f.bhp <= 0) {
+    f.bhp = 0; f.over = true; f.won = true;
+    push("sys", `🏆 ${m.boss.name} повержен!`);
+    campaignComplete(s, f.mi);
+    return { ok: true, over: true, won: true };
+  }
+  // ход босса
+  let bdmg = Math.max(1, Math.round(f.batk * (0.9 + Math.random() * 0.2) - f.gdef * 0.5));
+  if (f.defending) { bdmg = Math.max(1, Math.round(bdmg * 0.5)); f.defending = false; }
+  f.ghp -= bdmg;
+  push("boss", `${m.boss.icon} ${m.boss.name} отвечает: ${bdmg} урона`);
+  if (f.ghp <= 0) {
+    f.ghp = 0; f.over = true; f.won = false;
+    if (g) { g.alive = false; g.hp = 0; }
+    push("sys", `💀 ${g.name} пал в бою…`);
+    return { ok: true, over: true, won: false };
+  }
+  return { ok: true };
+}
+function campaignComplete(s, idx) {
+  const m = CAMPAIGN[idx];
+  s.campaign = s.campaign || { done: [] };
+  if (!s.campaign.done.includes(m.id)) s.campaign.done.push(m.id);
+  s.res.gold = (s.res.gold || 0) + m.reward.gold;
+  for (const [k, v] of Object.entries(m.reward.res || {})) s.res[k] = (s.res[k] || 0) + v;
+  if (Math.random() < m.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(Math.min(6, 1 + Math.floor(idx / 3)))));
+  bumpCounter(s, "campaignWins", 1);
+}
+
+/* ---------- Сезон ---------- */
+function seasonNum(d) {
+  const dt = d || new Date();
+  return dt.getFullYear() * 12 + dt.getMonth();
+}
+function seasonInfo(now) {
+  const num = seasonNum(now ? new Date(now) : null);
+  const end = new Date();
+  end.setMonth(end.getMonth() + 1, 1);
+  end.setHours(0, 0, 0, 0);
+  return {
+    num,
+    name: SEASON_NAMES[num % 12],
+    title: SEASON_TITLES[num % 12],
+    daysLeft: Math.max(0, Math.ceil((end - (now || Date.now())) / 86400000)),
+    endsAt: end.getTime(),
+  };
+}
+function ensureSeason(s, now) {
+  const info = seasonInfo(now);
+  s.season = s.season || { num: -1, claimed: false };
+  if (s.season.num !== info.num) {
+    if (s.season.num >= 0 && s.season.claimed) {
+      s.seasonTitles = s.seasonTitles || [];
+      const oldTitle = SEASON_TITLES[s.season.num % 12];
+      if (!s.seasonTitles.includes(oldTitle)) s.seasonTitles.push(oldTitle);
+    }
+    s.season = { num: info.num, claimed: false };
+  }
+  return info;
+}
+function claimSeasonReward(s, now) {
+  const info = ensureSeason(s, now);
+  if (s.season.claimed) return { ok: false, why: "Награда сезона уже получена" };
+  const p = playerPower(s);
+  let tier = 0;
+  if (p >= 4000) tier = 3;
+  else if (p >= 2000) tier = 2;
+  else if (p >= 800) tier = 1;
+  const rewards = [
+    { gold: 500 },
+    { gold: 1500, res: { iron: 500 } },
+    { gold: 4000, res: { iron: 1500, stone: 1500 } },
+    { gold: 10000, res: { iron: 3000, stone: 3000, wood: 3000, food: 3000 } },
+  ];
+  const rw = rewards[tier];
+  s.res.gold = (s.res.gold || 0) + rw.gold;
+  for (const [k, v] of Object.entries(rw.res || {})) s.res[k] = (s.res[k] || 0) + v;
+  if (tier >= 2) grantArtifact(s, rollArtifact(artifactPoolForTier(2 + tier)));
+  s.season.claimed = true;
+  s.seasonTitles = s.seasonTitles || [];
+  if (!s.seasonTitles.includes(info.title)) s.seasonTitles.push(info.title);
+  return { ok: true, tier, title: info.title };
 }

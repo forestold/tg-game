@@ -1263,3 +1263,158 @@ const STREAK_REWARDS = [
   { gold: 1500, iron: 500, wood: 500 },
   { gold: 2500, wood: 800, stone: 800, iron: 800, food: 800 },
 ];
+
+/* ================= ПИТОМЦЫ И ЕЗДОВЫЕ ЖИВОТНЫЕ ================= */
+/* Дропаются в подземельях (шанс растёт с тиром). Активный питомец даёт
+   постоянный пассивный бонус. Коллекционируются в альбоме. */
+const PETS = [
+  { id: "pet_wolf",    name: "Дикий волк",     icon: "🐺", rarity: "common", bonus: { atk: 0.03 }, desc: "+3% атака" },
+  { id: "pet_falcon",  name: "Сапсан",         icon: "🦅", rarity: "common", bonus: { speed: 0.06 }, desc: "+6% скорость экспедиций" },
+  { id: "pet_boar",    name: "Вепрь",          icon: "🐗", rarity: "common", bonus: { prod: 0.03 }, desc: "+3% производство" },
+  { id: "pet_owl",     name: "Филин",          icon: "🦉", rarity: "rare",   bonus: { research: 0.06 }, desc: "+6% скорость исследований" },
+  { id: "pet_cat",     name: "Чёрный кот",     icon: "🐈‍⬛", rarity: "rare", bonus: { luck: 0.05 }, desc: "+5% удача" },
+  { id: "pet_horse",   name: "Боевой конь",    icon: "🐴", rarity: "rare",   bonus: { trainSpeed: 0.10 }, desc: "+10% скорость найма" },
+  { id: "pet_lion",    name: "Лев",            icon: "🦁", rarity: "epic",   bonus: { atk: 0.05, morale: 0.05 }, desc: "+5% атака, +5% мораль" },
+  { id: "pet_drake",   name: "Драк",           icon: "🐉", rarity: "epic",   bonus: { loot: 0.08 }, desc: "+8% добыча" },
+  { id: "pet_unicorn", name: "Единорог",       icon: "🦄", rarity: "epic",   bonus: { energyRegen: 0.12 }, desc: "+12% реген энергии" },
+  { id: "pet_dragon",  name: "Молодой дракон", icon: "🐲", rarity: "legend", bonus: { atk: 0.07, def: 0.05 }, desc: "+7% атака, +5% защита" },
+];
+const PET_RARITY_W = { common: 60, rare: 28, epic: 10, legend: 2 };
+const PET_DROP_CHANCE = tier => 0.015 + tier * 0.012; // шанс дропа питомца по тиру подземелья
+
+/* ================= СЮЖЕТНАЯ КАМПАНИЯ ================= */
+/* 12 авторских миссий. Каждая — бой с уникальным боссом и лором.
+   Побеждай по порядку, открывай следующие. Награды гарантированы. */
+const CAMPAIGN = [
+  { id: "cmp01", num: 1, name: "Пробуждение", icon: "🌅", reqLvl: 1,
+    lore: "Твои владения поднялись из пепла. Но у ворот уже виднеются тени гоблинов — они чуют слабую крепость.",
+    boss: { name: "Гоблин-главарь", icon: "👺", hp: 220, atk: 18, def: 8 },
+    reward: { gold: 400, res: { iron: 300 } }, artChance: 0.15 },
+  { id: "cmp02", num: 2, name: "Голодные волки", icon: "🐺", reqLvl: 2,
+    lore: "Стая голодных волков грызёт скот за стеной. Пока ты не прогонишь их, деревни не выйдут на поля.",
+    boss: { name: "Вожак стаи", icon: "🐺", hp: 420, atk: 28, def: 14 },
+    reward: { gold: 600, res: { food: 500 } }, artChance: 0.18 },
+  { id: "cmp03", num: 3, name: "Тень над лесом", icon: "🌲", reqLvl: 3,
+    lore: "Над Заветным лесом сгустилась тень. Гоблинский шаман поднимает мёртвых — лес умирает.",
+    boss: { name: "Шаман Пепельного леса", icon: "🧙", hp: 700, atk: 40, def: 20 },
+    reward: { gold: 900, res: { wood: 600 } }, artChance: 0.22 },
+  { id: "cmp04", num: 4, name: "Кровавый алтарь", icon: "🩸", reqLvl: 4,
+    lore: "Культисты принесли в жертву деревню. На алтаре в горах пульсирует тёмная магия — её нужно остановить.",
+    boss: { name: "Жрец культа", icon: "🧛", hp: 1050, atk: 55, def: 28 },
+    reward: { gold: 1300, res: { stone: 700 } }, artChance: 0.25 },
+  { id: "cmp05", num: 5, name: "Осада бастиона", icon: "🏰", reqLvl: 5,
+    lore: "Орды гоблинов собрались под стенами твоего бастиона. Это последняя оборона перед полным разгромом.",
+    boss: { name: "Полковник Орд", icon: "💂", hp: 1500, atk: 72, def: 38 },
+    reward: { gold: 1800, res: { iron: 900 } }, artChance: 0.28 },
+  { id: "cmp06", num: 6, name: "Подводное царство", icon: "🌊", reqLvl: 6,
+    lore: "Из глубин озера хлынули водные твари. Нептуновидный страж охраняет затонувший алтарь бури.",
+    boss: { name: "Страж глубин", icon: "🐙", hp: 2100, atk: 92, def: 48 },
+    reward: { gold: 2400, res: { food: 1200 } }, artChance: 0.32 },
+  { id: "cmp07", num: 7, name: "Пепельные кристаллы", icon: "💎", reqLvl: 7,
+    lore: "Древние кристаллы пробуждаются. Элементаль пепла яростен — его куётся в недрах вулкана.",
+    boss: { name: "Элементаль пепла", icon: "🌋", hp: 2900, atk: 115, def: 60 },
+    reward: { gold: 3200, res: { stone: 1500 } }, artChance: 0.36 },
+  { id: "cmp08", num: 8, name: "Шёпот безумия", icon: "🌀", reqLvl: 8,
+    lore: "Старшие боги шепчут из бездны. Разумный против них не устоит — только сила и воля.",
+    boss: { name: "Пожиратель разумов", icon: "👁️", hp: 3900, atk: 140, def: 74 },
+    reward: { gold: 4200, res: { gold: 1500 } }, artChance: 0.40 },
+  { id: "cmp09", num: 9, name: "Сердце вулкана", icon: "🔥", reqLvl: 9,
+    lore: "Дракон-тиран правит пепельными землями. Его чешуя — броня, пламя — приговор.",
+    boss: { name: "Дракон-тиран", icon: "🐲", hp: 5200, atk: 170, def: 90 },
+    reward: { gold: 5500, res: { iron: 2500 } }, artChance: 0.45 },
+  { id: "cmp10", num: 10, name: "Король-лич", icon: "💀", reqLvl: 10,
+    lore: "Некромант-король собрал армию мёртвых. Его трон — кость павших королей. Время финала.",
+    boss: { name: "Король-лич", icon: "👑", hp: 6800, atk: 205, def: 110 },
+    reward: { gold: 7000, res: { wood: 3000, stone: 3000 } }, artChance: 0.5 },
+  { id: "cmp11", num: 11, name: "Падший титан", icon: "⚡", reqLvl: 11,
+    lore: "Титан, падший с небес, сошёл с ума от тёмной магии. В его груди — источник первозданной силы.",
+    boss: { name: "Безумный титан", icon: "🗿", hp: 8800, atk: 245, def: 135 },
+    reward: { gold: 9000, res: { gold: 4000 } }, artChance: 0.55 },
+  { id: "cmp12", num: 12, name: "Владыка Тьмы", icon: "🌑", reqLvl: 12,
+    lore: "Финал. Владыка Тьмы — тот, кто сжёг твоё старое королевство. Последняя битва за Тайный мир.",
+    boss: { name: "Владыка Тьмы", icon: "😈", hp: 12000, atk: 300, def: 165 },
+    reward: { gold: 15000, res: { iron: 5000, stone: 5000, wood: 5000, food: 5000 } }, artChance: 1.0 },
+];
+
+/* ================= ГИЛЬДИИ ================= */
+/* Игрок вступает в одну из 5 гильдий, вкладывает ресурсы → опыт гильдии
+   → уровень → пассивный бонус. Раз в неделю — гильдийный босс. */
+const GUILDS = [
+  { id: "gd_vanguard", name: "Стальной Авангард", icon: "⚔️", color: "#c0392b", desc: "Воины и ветераны. Сила в клинке.", bonus: { atk: 0.02 } },
+  { id: "gd_harvest",  name: "Золотой Колос",     icon: "🌾", color: "#f1c40f", desc: "Земледельцы и купцы. Полные амбары.", bonus: { prod: 0.04 } },
+  { id: "gd_arcane",   name: "Арканный Круг",     icon: "🔮", color: "#9b59b6", desc: "Маги и мудрецы. Тайны познания.", bonus: { research: 0.05 } },
+  { id: "gd_merchants",name: "Гильдия Купцов",    icon: "💰", color: "#e67e22", desc: "Торговцы со всех земель. Золотой поток.", bonus: { gold: 0.05 } },
+  { id: "gd_wardens",  name: "Каменные Стражи",   icon: "🛡️", color: "#7f8c8d", desc: "Оплот и щит. Несгибаемая оборона.", bonus: { def: 0.03 } },
+];
+const GUILD_BOSS_CFG = {
+  baseHp: 15000,          // базовое HP босса (растёт с номером недели)
+  dmgPowerMul: 0.18,      // урон по боссу = playerPower * этот множитель
+  dmgVar: 0.25,           // ±25% разброс урона
+  hitCooldownH: 20,       // 1 удар в сутки (20ч кулдаун)
+  rewardGold: 4000,
+  rewardRes: { iron: 2000, stone: 2000, wood: 2000, food: 2000 },
+  artChance: 0.5,
+};
+const GUILD_XP_PER_RES = 0.1;   // 100 ресурсов = 10 XP
+const GUILD_XP_PER_LEVEL = 120; // XP для следующего уровня
+const GUILD_LVL_BONUS_MUL = 0.15;  // каждый уровень гильдии усиливает её бонус на 15%
+
+/* ================= САМОЦВЕТЫ (УЛУЧШЕНИЕ СНАРЯЖЕНИЯ) ================= */
+/* Вковываются в слоты экипировки генерала. Один и тот же самоцвет в тот же
+   слот повышает уровень вставки (макс 5). Бонус = val * lvl. */
+const GEMS = [
+  { id: "gem_ruby",     name: "Рубин",     icon: "🔴", stat: "atk",   val: 2, rarity: "common" },
+  { id: "gem_sapphire", name: "Сапфир",    icon: "🔵", stat: "def",   val: 2, rarity: "common" },
+  { id: "gem_emerald",  name: "Изумруд",   icon: "🟢", stat: "maxHp", val: 18, rarity: "common" },
+  { id: "gem_amethyst", name: "Аметист",   icon: "🟣", stat: "maxMp", val: 10, rarity: "rare" },
+  { id: "gem_topaz",    name: "Топаз",     icon: "🟡", stat: "gold",  val: 0.02, rarity: "rare" },
+  { id: "gem_diamond",  name: "Алмаз",     icon: "⚪", stat: "luck",  val: 0.02, rarity: "epic" },
+];
+const GEM_RARITY_W = { common: 62, rare: 30, epic: 8 };
+const GEM_DROP_CHANCE = tier => 0.05 + tier * 0.02; // шанс дропа самоцвета
+const GEM_MAX_LVL = 5;
+/* Карта: стат самоцвета → ключ урона/экономики */
+const GEM_STAT_KEY = { atk: "atk", def: "def", maxHp: "maxHp", maxMp: "maxMp", gold: "gold", luck: "luck" };
+const GEM_STAT_NAME = { atk: "Атака", def: "Защита", maxHp: "HP", maxMp: "Мана", gold: "Золото", luck: "Удача" };
+
+/* ================= ЕЖЕДНЕВНЫЕ / ЕЖЕНЕДЕЛЬНЫЕ ЗАДАНИЯ ================= */
+/* Метрики копятся счётчиками (сброс по дате/неделе). Пул заданий выбирается
+   детерминированно по дате/неделе. */
+const DAILY_POOL = [
+  { id: "dq_dg2",   text: "Победить в подземелье 2 раза",        metric: "dgWins",     target: 2,  reward: { gold: 300 } },
+  { id: "dq_dg4",   text: "Победить в подземелье 4 раза",        metric: "dgWins",     target: 4,  reward: { gold: 600, res: { iron: 200 } } },
+  { id: "dq_raid1", text: "Победить в набеге 1 раз",             metric: "raids",      target: 1,  reward: { gold: 400 } },
+  { id: "dq_raid2", text: "Победить в набеге 2 раза",            metric: "raids",      target: 2,  reward: { gold: 800, res: { stone: 200 } } },
+  { id: "dq_col3",  text: "Собрать ресурсы 3 раза",              metric: "collects",   target: 3,  reward: { food: 400 } },
+  { id: "dq_col5",  text: "Собрать ресурсы 5 раз",               metric: "collects",   target: 5,  reward: { food: 700, wood: 200 } },
+  { id: "dq_trn2",  text: "Нанять войско 2 раза",                metric: "trains",     target: 2,  reward: { gold: 350 } },
+  { id: "dq_bld1",  text: "Построить или улучшить 1 раз",         metric: "builds",     target: 1,  reward: { stone: 400 } },
+  { id: "dq_exp1",  text: "Отправить экспедицию 1 раз",          metric: "expeditions",target: 1,  reward: { gold: 300, res: { wood: 200 } } },
+  { id: "dq_flr2",  text: "Спуститься на 2 этажа глубже",        metric: "floors",     target: 2,  reward: { gold: 450 } },
+  { id: "dq_abs2",  text: "Использовать способность 2 раза",     metric: "abilities",  target: 2,  reward: { gold: 250 } },
+  { id: "dq_kill10",text: "Убить 10 монстров",                   metric: "kills",      target: 10, reward: { iron: 400 } },
+];
+const WEEKLY_POOL = [
+  { id: "wq_dg15",  text: "Победить в подземелье 15 раз",        metric: "dgWins",     target: 15, reward: { gold: 2500, res: { iron: 800 } } },
+  { id: "wq_raid8", text: "Победить в набеге 8 раз",             metric: "raids",      target: 8,  reward: { gold: 3000 } },
+  { id: "wq_col25", text: "Собрать ресурсы 25 раз",              metric: "collects",   target: 25, reward: { gold: 2000, res: { food: 1500 } } },
+  { id: "wq_trn15", text: "Нанять 15 воинов",                    metric: "trains",     target: 15, reward: { gold: 2200, res: { wood: 800 } } },
+  { id: "wq_flr15", text: "Спуститься на 15 этажей",             metric: "floors",     target: 15, reward: { gold: 2800 } },
+  { id: "wq_abs15", text: "Использовать способность 15 раз",    metric: "abilities",  target: 15, reward: { gold: 1800, res: { stone: 800 } } },
+];
+const DAILY_CHEST = { gold: 800, res: { iron: 300, stone: 300, wood: 300, food: 300 } };
+const WEEKLY_CHEST = { gold: 4000, res: { iron: 1500, stone: 1500, wood: 1500, food: 1500 }, artChance: 0.6 };
+
+/* ================= МЕСЯЧНЫЕ СЕЗОНЫ ================= */
+/* Каждый календарный месяц — сезон. По итогам сезона выдаётся эксклюзивный
+   титул и награда по силе владыки. */
+const SEASON_NAMES = [
+  "Сезон Оттепели", "Сезон Зелёных Ветров", "Сезон Цветения", "Сезон Гроз",
+  "Сезон Долгождя", "Сезон Зноя", "Сезон Золотой Пшеницы", "Сезон Листопада",
+  "Сезон Первых Морозов", "Сезон Долгих Вечеров", "Сезон Снегов", "Сезон Полночи",
+];
+const SEASON_TITLES = [
+  "Владыка Оттепели", "Владыка Ветров", "Владыка Цветения", "Владыка Гроз",
+  "Владыка Ливней", "Владыка Зноя", "Владыка Жатвы", "Владыка Листопада",
+  "Владыка Морозов", "Владыка Вечеров", "Владыка Снегов", "Владыка Полночи",
+];
