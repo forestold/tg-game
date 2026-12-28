@@ -1561,7 +1561,7 @@ function renderCastle(host) {
   host.innerHTML = `
     <div class="subtabs">
       <button class="subtab ${castleTab === "city" ? "act" : ""}" data-ct="city">🏙️ Город</button>
-      <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Эпоха</button>
+      <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Застройка</button>
       <button class="subtab ${castleTab === "research" ? "act" : ""}" data-ct="research">📚 Наука</button>
     </div>
     <div id="castle-body"></div>`;

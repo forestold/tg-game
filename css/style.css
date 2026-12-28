@@ -1710,8 +1710,8 @@ body::after {
 
 /* ===== V6 арт: баннеры, корабли, классы, слоты ===== */
 .v6-banner { margin: 8px 0; }
-.v6-banner .art-img { width: 100%; height: 140px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
-.v6-ship-art .art-img { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; }
+.v6-banner .art-img { display: block; width: 100%; max-width: 460px; aspect-ratio: 1; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); margin: 8px auto; }
+.v6-ship-art .art-img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
 .csk-icon .art-img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; }
 .v6-slot .art-img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
 .v6-slot.filled .vs-plus .art-img { display: none; }
