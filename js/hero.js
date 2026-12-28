@@ -2,37 +2,78 @@
    Чистая логика (без DOM). Генерал = герой. Все функции меняют g / s.
    Зависит от ARTIFACTS (data.js) — загружается после него. */
 
-/* ================= СЛОТЫ АРТЕФАКТОВ (paper-doll) ================= */
-
+/* ================= СЛОТЫ АРТЕФАКТОВ (paper-doll, как в HoMM3 SoD) ================= */
+/* 14 обычных слотов: голова, шея, торс, плечи, правая/левая рука, 2 кольца, ноги, 5 «разное».
+   accept — какой тип артефакта носится в слоте (ring → оба кольцевых, misc → все 5 ячеек разное). */
 const ARTIFACT_SLOTS = [
-  { id: "weapon",    name: "Оружие",    icon: "⚔️" },
-  { id: "armor",     name: "Доспех",    icon: "🛡️" },
-  { id: "accessory", name: "Аксессуар", icon: "💍" },
-  { id: "relic",     name: "Реликвия",  icon: "🔮" },
+  { id: "head",      name: "Голова",       icon: "🎩", accept: "head" },
+  { id: "neck",      name: "Шея",          icon: "📿", accept: "neck" },
+  { id: "torso",     name: "Торс",         icon: "🦺", accept: "torso" },
+  { id: "shoulders", name: "Плечи",        icon: "🧣", accept: "shoulders" },
+  { id: "right",     name: "Правая рука",  icon: "⚔️", accept: "right" },
+  { id: "left",      name: "Левая рука",   icon: "🛡️", accept: "left" },
+  { id: "ring1",     name: "Кольцо I",     icon: "💍", accept: "ring" },
+  { id: "ring2",     name: "Кольцо II",    icon: "💍", accept: "ring" },
+  { id: "feet",      name: "Ноги",         icon: "👢", accept: "feet" },
+  { id: "misc1",     name: "Разное I",     icon: "🔮", accept: "misc" },
+  { id: "misc2",     name: "Разное II",    icon: "🔮", accept: "misc" },
+  { id: "misc3",     name: "Разное III",   icon: "🔮", accept: "misc" },
+  { id: "misc4",     name: "Разное IV",    icon: "🔮", accept: "misc" },
+  { id: "misc5",     name: "Разное V",     icon: "🔮", accept: "misc" },
 ];
+/* Миграция старых сейвов: 4 слота прежней системы → новые. */
+const OLD_SLOT_MAP = { weapon: "right", armor: "torso", accessory: "ring1", relic: "misc1" };
 
 function artSlotsOf(g) {
-  if (!g.artSlots) g.artSlots = { weapon: null, armor: null, accessory: null, relic: null };
+  if (!g.artSlots) g.artSlots = {};
+  for (const [old, nw] of Object.entries(OLD_SLOT_MAP)) {
+    if (g.artSlots[old] !== undefined) {
+      if (!g.artSlots[nw] && g.artSlots[old]) g.artSlots[nw] = g.artSlots[old];
+      delete g.artSlots[old];
+    }
+  }
+  for (const sl of ARTIFACT_SLOTS) if (g.artSlots[sl.id] === undefined) g.artSlots[sl.id] = null;
   return g.artSlots;
 }
 
+/* Сколько копий артефакта уже надето на всех генералов (как в HoMM3 — уникальные,
+   но у нас несколько генералов, поэтому копия = один генерал). */
+function equippedCopies(s, artifactId) {
+  let n = 0;
+  for (const g of s.generals || []) {
+    for (const id of equippedArtifactIds(g)) if (id === artifactId) n++;
+  }
+  return n;
+}
+
+function slotAccepts(slot, def) {
+  return !!slot && !!def && slot.accept === def.slot;
+}
+
 /* Надеть артефакт в слот. Артефакт должен быть в коллекции (s.artifacts).
-   slotId можно не задавать (null) — тогда артефакт встанет в первый свободный слот.
+   slotId можно не задавать (null) — тогда артефакт встанет в первый свободный
+   совместимый слот (кольца — в ring1/ring2, разное — в misc1..misc5).
    Слот мог быть занят — старый артефакт просто снимается (остаётся в коллекции). */
 function equipArtifact(s, gi, slotId, artifactId) {
   const g = s.generals && s.generals[gi];
   if (!g || !g.alive) return { ok: false, why: "Герой недоступен" };
+  const def = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(a => a.id === artifactId);
+  if (!def) return { ok: false, why: "Неизвестный артефакт" };
+  if (!def.slot) return { ok: false, why: "У артефакта нет слота" };
   const slots = artSlotsOf(g);
   if (!slotId) {
-    const empty = ARTIFACT_SLOTS.find(sl => !slots[sl.id]);
-    if (!empty) return { ok: false, why: "Все слоты заняты — сначала снимите артефакт" };
+    const empty = ARTIFACT_SLOTS.find(sl => !slots[sl.id] && slotAccepts(sl, def));
+    if (!empty) return { ok: false, why: "Нет свободного слота для этого артефакта" };
     slotId = empty.id;
   }
   const slot = ARTIFACT_SLOTS.find(x => x.id === slotId);
   if (!slot) return { ok: false, why: "Нет такого слота" };
+  if (!slotAccepts(slot, def)) return { ok: false, why: `Слот «${slot.name}» не подходит этому артефакту` };
   if (!(s.artifacts && s.artifacts[artifactId] > 0)) return { ok: false, why: "Артефакта нет в коллекции" };
-  const def = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(a => a.id === artifactId);
-  if (!def) return { ok: false, why: "Неизвестный артефакт" };
+  const alreadyHere = Object.values(slots).includes(artifactId);
+  if (alreadyHere) return { ok: false, why: "Артефакт уже надет на этого героя" };
+  const copies = equippedCopies(s, artifactId);
+  if (copies >= s.artifacts[artifactId]) return { ok: false, why: "Все копии артефакта уже надеты" };
   slots[slotId] = artifactId;
   return { ok: true, slot: slotId };
 }
@@ -51,12 +92,13 @@ function equippedArtifactIds(g) {
   return ARTIFACT_SLOTS.map(sl => slots[sl.id]).filter(Boolean);
 }
 
-/* Сумма эффектов НАДЕТЫХ артефактов (основные ключи effectMult). */
+/* Сумма эффектов НАДЕТЫХ артефактов — все ключи effectMult (как в HoMM3:
+   работают только надетые артефакты, а не вся коллекция). */
 function heroEquipBonus(g) {
-  const out = { atk: 0, def: 0, prod: 0, loot: 0 };
+  const out = {};
   for (const id of equippedArtifactIds(g)) {
     const a = (typeof ARTIFACTS !== "undefined") && ARTIFACTS.find(x => x.id === id);
-    if (a && a.effect) for (const k of Object.keys(out)) if (a.effect[k]) out[k] += a.effect[k];
+    if (a && a.effect) for (const [k, v] of Object.entries(a.effect)) out[k] = (out[k] || 0) + v;
   }
   return out;
 }

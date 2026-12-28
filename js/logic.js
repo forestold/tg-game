@@ -68,11 +68,8 @@ function effectMult(s) {
   }
   // раса
   add(factionOf(s).bonus);
-  // артефакты
-  for (const [aid, n] of Object.entries(s.artifacts || {})) {
-    const a = ARTIFACTS.find(x => x.id === aid);
-    if (a) for (const k of ["atk", "def", "prod", "loot"]) if (a.effect[k]) m[k] += a.effect[k] * n;
-  }
+  // Артефакты: работают только НАДЕТЫЕ на активного героя (как в HoMM3 SoD);
+  // бонус за коллекцию убран — heroTotalBonus(g) ниже уже добавляет надетое.
   // активный генерал
   const g = activeGeneral(s);
   if (g) {

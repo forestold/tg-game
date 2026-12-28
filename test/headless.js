@@ -148,7 +148,8 @@ check("экспедиция стартовала", exp.ok === true);
 {
   check("артефакты: валидные редкости", run(`ARTIFACTS.every(a => RARITY_ORDER.includes(a.rarity))`));
   check("артефакты: уникальные id", run(`new Set(ARTIFACTS.map(a=>a.id)).size === ARTIFACTS.length`));
-  check("артефакты: эффекты только {atk,def,prod,loot}", run(`ARTIFACTS.every(a => Object.keys(a.effect).every(k => ["atk","def","prod","loot"].includes(k)))`));
+  check("артефакты: ключи эффектов известны effectMult", run(`(function(){ var m = effectMult(newState('x','kageri')); return ARTIFACTS.every(a => Object.keys(a.effect||{}).every(k => k in m)); })()`) === true);
+  check("артефакты: у каждого есть слот и иконка", run(`ARTIFACTS.every(a => a.slot && a.icon)`));
   check("редкость: common тяжелее legendary", run(`RARITY_WEIGHT.common > RARITY_WEIGHT.legendary`));
   check("редкость: веса убывают по порядку", run(`RARITY_ORDER.every((r,i,a) => i===0 || RARITY_WEIGHT[a[i-1]] > RARITY_WEIGHT[r])`));
   check("rollArtifact: всегда валидный id", run(`(function(){var ids=new Set(ARTIFACTS.map(a=>a.id)); for(var i=0;i<200;i++){if(!ids.has(rollArtifact(ARTIFACTS)))return false;} return true;})()`) === true);
@@ -158,13 +159,29 @@ check("экспедиция стартовала", exp.ok === true);
   check("пул тира 6: включает legendary", run(`artifactPoolForTier(6).some(a => a.rarity === 'legendary')`));
   const as = run(`newState('А','kageri')`);
   run(`globalThis.STATE = ${JSON.stringify(as)}`);
+  // newState не даёт генералов — добавим одного для тестов экипировки
+  run(`STATE.generals.push({ name:'Тестер', title:'И', rarity:'common', faction:'kageri', lvl:1, xp:0, alive:true, params:{atk:0,def:0,cmdAtk:0,cmdDef:0,medicine:0,career:0,war:0}, equip:{}, history:[] }); STATE.activeGeneral = 0;`);
   const lootBase = run(`effectMult(STATE).loot`);
   run(`STATE.artifacts = { chalice: 1 };`);
-  check("артефакт с loot-эффектом применяется", run(`effectMult(STATE).loot`) >= lootBase + 0.07);
-  run(`STATE.artifacts = {};`);
+  check(".collection: артефакт в коллекции сам по себе НЕ даёт бонус", Math.abs(run(`effectMult(STATE).loot`) - lootBase) < 1e-9);
+  run(`equipArtifact(STATE, 0, null, 'chalice');`);
+  check("надетый артефакт с loot-эффектом применяется", run(`effectMult(STATE).loot`) >= lootBase + 0.07);
+  run(`(function(){ var sl = Object.keys(artSlotsOf(STATE.generals[0])).find(k => artSlotsOf(STATE.generals[0])[k] === 'chalice'); unequipArtifact(STATE, 0, sl); })();`);
+  check("снятый артефакт перестаёт давать бонус", Math.abs(run(`effectMult(STATE).loot`) - lootBase) < 1e-9);
+  // 14 слотов, типы слотов, миграция старых сейвов, копии
+  check("слотов артефактов 14 (как в HoMM3 SoD)", run(`ARTIFACT_SLOTS.length`) === 14);
+  check("миграция: старые слоты weapon/armor/accessory/relic уходят в новые", run(`(function(){ var g = STATE.generals[0]; g.artSlots = { weapon:'sword', armor:'crown', accessory:'ring', relic:'orb' }; artSlotsOf(g); return g.artSlots.right==='sword' && g.artSlots.torso==='crown' && g.artSlots.ring1==='ring' && g.artSlots.misc1==='orb' && g.artSlots.weapon===undefined; })()`) === true);
+  run(`(function(){ var g = STATE.generals[0]; g.artSlots = {}; artSlotsOf(g); })();`);
   const defBase = run(`effectMult(STATE).def`);
-  run(`STATE.artifacts = { shield: 2 };`);
-  check("артефакты стакаются (shield×2 = +10% def)", run(`effectMult(STATE).def`) >= defBase + 0.09);
+  run(`STATE.artifacts = { shield: 1 };`);
+  run(`equipArtifact(STATE, 0, 'head', 'shield');`);
+  check("щит (left) НЕ встанет в слот головы", run(`equipArtifact(STATE, 0, 'head', 'shield').ok`) === false);
+  run(`equipArtifact(STATE, 0, null, 'shield');`);
+  check("щит встал в левую руку автоматически, +5% def", run(`effectMult(STATE).def`) >= defBase + 0.04 && run(`artSlotsOf(STATE.generals[0]).left`) === 'shield');
+  run(`STATE.artifacts = { ring: 1, ring_of_life: 1 }; STATE.generals[0].artSlots = {}; artSlotsOf(STATE.generals[0]);`);
+  check("кольца: авто в ring1 и ring2, повторная надевка отклоняется", run(`(function(){ var g=STATE.generals[0]; g.artSlots={}; artSlotsOf(g); var r1=equipArtifact(STATE,0,null,'ring'); var r2=equipArtifact(STATE,0,null,'ring_of_life'); var r3=equipArtifact(STATE,0,null,'ring'); return r1.ok && r1.slot==='ring1' && r2.ok && r2.slot==='ring2' && r3.ok===false && g.artSlots.ring1==='ring' && g.artSlots.ring2==='ring_of_life'; })()`) === true);
+  check("копия артефакта без запаса не надется дважды", run(`(function(){ STATE.artifacts={shield:1}; var g=STATE.generals[0]; g.artSlots={}; artSlotsOf(g); equipArtifact(STATE,0,null,'shield'); return equippedCopies(STATE,'shield')===1 && equipArtifact(STATE,0,null,'shield').ok===false; })()`) === true);
+  run(`STATE.artifacts = {};`);
   check("короткая экспедиция: артефакт не выше uncommon", run(`(function(){ for(var i=0;i<300;i++){ var r=rollLoot(2); if(r.artifact){ if(rarityRank(ARTIFACTS.find(x=>x.id===r.artifact).rarity)>1) return false; } } return true;})()`) === true);
 }
 
