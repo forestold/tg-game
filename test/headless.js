@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1425,6 +1425,48 @@ const _fs = require('fs'), _path = require('path');
 const _visualsSrc = _fs.readFileSync(_path.join(__dirname, '..', 'js', 'visuals.js'), 'utf8');
 const _dgIds = JSON.parse(run('JSON.stringify(DUNGEONS.map(d => d.id))'));
 check("v6.5: BATTLE_BG покрывает все подземелья (фон арены)", _dgIds.every(id => _visualsSrc.includes(id)));
+
+/* ---- TWWK-замок: статус-лампы и раскладка ---- */
+check("twwk: статус «строится» — оранжевая лампа у идущей стройки", run(`(() => {
+  var s = newState('Тест','kageri');
+  s.buildings.townhall = 1;
+  s.build = { id: "farm", startTime: Date.now(), endTime: Date.now() + 60000 };
+  return twwkStatus(s, bDef("farm", s.faction)) === "up";
+})()`) === true);
+check("twwk: статус «максимум» — бирюзовая лампа на прокачанном здании", run(`(() => {
+  var s = newState('Тест','kageri');
+  var b = bDef("townhall", s.faction);
+  s.buildings.townhall = b.max;
+  return twwkStatus(s, b) === "max";
+})()`) === true);
+check("twwk: статус «заблокировано» — красная лампа при нехватке ресурсов", run(`(() => {
+  var s = newState('Тест','kageri');
+  s.res.wood = 0; s.res.stone = 0; s.res.iron = 0; s.res.food = 0; s.res.gold = 0;
+  return twwkStatus(s, bDef("barracks", s.faction)) === "blocked";
+})()`) === true);
+check("twwk: статус «готово» — зелёная лампа когда строить можно", run(`(() => {
+  var s = newState('Тест','kageri');
+  return twwkStatus(s, bDef("townhall", s.faction)) === "ok";
+})()`) === true);
+check("twwk: раскладка — ратуша в центре, кольца 6+9, позиции в границах сцены", run(`(() => {
+  if (TWWK_RING1.length !== 6 || TWWK_RING2.length !== 9) return false;
+  if (TWWK_POS1.length !== 6 || TWWK_POS2.length !== 9) return false;
+  for (const p of TWWK_POS1.concat(TWWK_POS2)) if (p[0] < 5 || p[0] > 95 || p[1] < 5 || p[1] > 85) return false;
+  // все здания колец существуют в BUILDINGS
+  for (const id of TWWK_RING1.concat(TWWK_RING2)) if (!bDef(id, "kageri")) return false;
+  return true;
+})()`) === true);
+check("twwk: кольца без дубликатов и без ратуши; чипы покрывают остаток", run(`(() => {
+  var all = TWWK_RING1.concat(TWWK_RING2);
+  if (new Set(all).size !== all.length) return false;
+  if (all.indexOf("townhall") !== -1 || all.indexOf("castle") !== -1) return false;
+  var base = new Set(BUILDINGS.map(b => b.id));
+  if (!all.every(id => base.has(id))) return false;
+  // каждый базовый Building либо в кольцах, либо в чипах (дополнение) — ничего не потеряно
+  var placed = new Set(["townhall"].concat(all));
+  var chips = BUILDINGS.filter(b => !placed.has(b.id));
+  return BUILDINGS.length === placed.size - 1 + chips.length + 1;
+})()`) === true);
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

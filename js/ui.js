@@ -14,7 +14,7 @@ let mapInteracting = false;
 
 /* ---- состояние экранов ---- */
 let armyTab = "all";
-let castleTab = "city";
+let castleTab = "twwk";
 let socialTab = "events";
 let formation = null;    // { targetId, action, sel:{uid:n}, gi }
 let selBuilding = null;  // id здания в модалке
@@ -1693,6 +1693,7 @@ function renderCastle(host) {
   const f = factionOf(S);
   host.innerHTML = `
     <div class="subtabs">
+      <button class="subtab ${castleTab === "twwk" ? "act" : ""}" data-ct="twwk">🏰 Замок</button>
       <button class="subtab ${castleTab === "city" ? "act" : ""}" data-ct="city">🏙️ Город</button>
       <button class="subtab ${castleTab === "grid" ? "act" : ""}" data-ct="grid">🏛️ Эпоха</button>
       <button class="subtab ${castleTab === "research" ? "act" : ""}" data-ct="research">📚 Наука</button>
@@ -1702,7 +1703,8 @@ function renderCastle(host) {
   host.querySelectorAll("[data-ct]").forEach(b => b.onclick = () => { castleTab = b.dataset.ct; render(); });
 
   const body = $("#castle-body");
-  if (castleTab === "city") renderCastleCity(body);
+  if (castleTab === "twwk" && typeof renderTWWKCastle === "function") renderTWWKCastle(body);
+  else if (castleTab === "city") renderCastleCity(body);
   else if (castleTab === "grid" && typeof renderCityGrid === "function") renderCityGrid(body);
   else renderResearch(body);
 }
