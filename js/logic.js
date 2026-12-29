@@ -545,11 +545,16 @@ function trainGeneral(s) {
 
 function addGeneralXp(s, amount) {
   const m = effectMult(s);
+  let leveled = false;
   for (const g of s.generals) {
     if (!g.alive) continue;
+    const before = g.lvl;
     g.xp += Math.ceil(amount * (1 + g.params.career * 0.1) * (1 + m.genXp));
     g.lvl = 1 + Math.floor(g.xp / 100);
+    if (g.lvl > before) leveled = true;
   }
+  /* v6.4: звук левелапа (один раз на пачку опыта) */
+  if (leveled && typeof Snd !== "undefined") { try { Snd.levelup(); } catch (e) {} }
 }
 
 function spendXp(s, gi, param) {
@@ -2034,6 +2039,9 @@ function claimQuestChest(s, period) {
   const chest = period === "week" ? WEEKLY_CHEST : DAILY_CHEST;
   if (chest.gold) s.res.gold = (s.res.gold || 0) + chest.gold;
   for (const [k, v] of Object.entries(chest.res || {})) s.res[k] = (s.res[k] || 0) + v;
+  /* v6.4: звук сундука + вибро */
+  if (typeof Snd !== "undefined") { try { Snd.chest(); } catch (e) {} }
+  if (typeof fxHaptic === "function") { try { fxHaptic("success"); } catch (e) {} }
   if (chest.artChance && Math.random() < chest.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(3)));
   return { ok: true };
 }
@@ -2175,4 +2183,31 @@ function claimSeasonReward(s, now) {
   s.seasonTitles = s.seasonTitles || [];
   if (!s.seasonTitles.includes(info.title)) s.seasonTitles.push(info.title);
   return { ok: true, tier, title: info.title };
+}
+
+/* ================= v6.4: НАСТРОЕНИЕ И РЕЧЬ ГЕРОЯ ================= */
+/* Настроение лица советника выводится из состояния игры. */
+function heroMood(s) {
+  if (!s) return "idle";
+  if (s.starving) return "tired";
+  const e = s.energy || 0;
+  if (e >= 90) return "happy";
+  if (e <= 15) return "tired";
+  const d = s.dungeon;
+  if (d && d.gen && d.gen.hp > 0 && d.gen.maxHp && d.gen.hp / d.gen.maxHp < 0.3) return "hurt";
+  return "idle";
+}
+
+/* Реплики-облачка советника на события. */
+const HERO_REACT = {
+  levelup: ["Становлюсь сильнее!", "Чувствую прилив сил!"],
+  win: ["Победа! Заслуженно.", "Так держать — враги дрожат."],
+  lose: ["Отступаем… но вернёмся.", "Бой — это урок."],
+  chest: ["Блестящая находка!", "Сокровище наше!"],
+  discover: ["Земли открываются!", "Что там, за холмом?"],
+  build: ["Стены растут!", "Строим будущее!"],
+};
+function heroReactLine(kind) {
+  const arr = HERO_REACT[kind] || HERO_REACT.levelup;
+  return arr[Math.floor(Math.random() * arr.length)];
 }

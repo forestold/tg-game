@@ -203,6 +203,7 @@ function render() {
         </div>
       </div>
       <div class="tb-right">
+        <button class="tb-sound" data-sndtoggle="1" title="Звук">${(typeof S !== "undefined" && S && S.sound === false) ? "🔇" : "🔊"}</button>
         <button class="tb-gold" data-resdetail="1">💰 ${Math.floor(S.res.gold)}</button>
         <div class="tb-energy" title="${f.energyName}">
           <span>${f.energyIcon} ${S.energy || 0}</span>
@@ -240,8 +241,18 @@ function render() {
   else if (screen === "fleet" && typeof renderFleet === "function") renderFleet(host);
   else if (screen === "abyss" && typeof renderAbyss === "function") renderAbyss(host);
 
-  $$(".tabbar button").forEach(b => b.onclick = () => { screen = b.dataset.s; prevScreen = null; render(); });
+  $$(".tabbar button").forEach(b => b.onclick = () => {
+    const target = b.dataset.s;
+    /* v6.4: домой — мягкое затемнение-портал */
+    if (target === "home" && screen !== "home" && typeof fxPortal === "function") {
+      fxPortal("fade", () => { screen = target; prevScreen = null; render(); });
+    } else { screen = target; prevScreen = null; render(); }
+  });
   $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
+  $$("[data-sndtoggle]").forEach(el => el.onclick = () => {
+    if (typeof Snd !== "undefined") Snd.toggle();
+    render();
+  });
 
   renderModals();
 }
@@ -409,9 +420,13 @@ function dungeonPickerModal() {
   setTimeout(() => {
     w.querySelectorAll("[data-dgostart]").forEach(b => b.onclick = () => {
       const gi = +b.dataset.dgostart;
-      const res = startDungeon(S, dungeonPick, gi);
-      if (res.ok) { toast("Спуск в подземелье!"); dungeonPick = null; closeModal(); }
-      else toast(res.why);
+      /* v6.4: вихревой портал при спуске */
+      const go = () => {
+        const res = startDungeon(S, dungeonPick, gi);
+        if (res.ok) { toast("Спуск в подземелье!"); dungeonPick = null; closeModal(); }
+        else toast(res.why);
+      };
+      if (typeof fxPortal === "function") fxPortal("portal", go); else go();
     });
   }, 0);
   return w;
@@ -569,6 +584,7 @@ function renderCombat(host) {
   const fxRun = (fn, opts) => {
     const d = S.dungeon;
     const before = d ? { ehp: d.enemy ? d.enemy.hp : 0, ghp: d.gen ? d.gen.hp : 0 } : null;
+    const enemy0 = d && d.enemy ? d.enemy : null;
     const res = fn();
     if (!res.ok) { toast(res.why); return; }
     const o = Object.assign({}, opts || {});
@@ -581,6 +597,30 @@ function renderCombat(host) {
     }
     render();
     if (typeof fxCombat === "function") fxCombat(host, before, o);
+    /* v6.4: килл-детект — враг умер, даже если сразу появился следующий */
+    const killed = !!(enemy0 && (!d.enemy || d.enemy !== enemy0 || enemy0.hp <= 0));
+    /* v6.4: звук и тактильная отдача боя */
+    const dealt = before ? Math.max(0, before.ehp - (d.enemy ? d.enemy.hp : 0)) : 0;
+    const dealtKill = killed ? Math.max(dealt, enemy0.hp) : dealt;
+    const taken = (before && d.gen) ? Math.max(0, before.ghp - d.gen.hp) : 0;
+    const healed = (before && d.gen) ? Math.max(0, d.gen.hp - before.ghp) : 0;
+    if (typeof Snd !== "undefined") {
+      if (dealtKill > 0) { if (o.crit || killed) Snd.crit(); else Snd.hit(); }
+      else if (taken > 0) Snd.hurt();
+      else if (healed > 0) Snd.heal();
+    }
+    if (typeof fxHaptic === "function") fxHaptic(o.crit || killed ? "heavy" : dealtKill > 0 ? "light" : taken > 0 ? "medium" : "soft");
+    /* Добивающий удар: слоу-мо + стаг + число урона по мёртвому врагу */
+    if (killed && typeof fxFinisher === "function") {
+      fxFinisher(host);
+      let dmgTxt = null;
+      for (let i = logs.length - 1; i >= 0; i--) {
+        const t = logs[i].text || "";
+        if (/урона/.test(t)) { const mm = t.match(/(\d[\d\s]*)\s*урона/); if (mm) { dmgTxt = mm[1].replace(/\s/g, ""); break; } }
+      }
+      const liveHost = (typeof fxLive === "function") ? fxLive(host) : host;
+      if (dmgTxt && typeof fxFloat === "function" && liveHost) fxFloat(liveHost, ".cb-enemy .cb-portrait", "-" + dmgTxt, "crit");
+    }
   };
   host.querySelectorAll("[data-cba]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, b.dataset.cba)));
   host.querySelectorAll("[data-cbclass]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "classAbility"), { magic: true, magicChars: ["✨", "⭐", "💫"], magicN: 8 }));
@@ -638,6 +678,17 @@ function renderDungeonResult(host) {
   if (win && !escaped && !d._fxShown) {
     d._fxShown = true;
     if (typeof fxFireworks === "function") fxFireworks();
+    /* v6.4: фанфары + вибро + реакция героя */
+    if (typeof Snd !== "undefined") Snd.win();
+    if (typeof fxHaptic === "function") fxHaptic("success");
+    if (typeof fxHeroReact === "function") fxHeroReact("win");
+  }
+  /* v6.4: звук поражения (один раз на экран) */
+  if (d.result === "lose" && !d._fxLoseSnd) {
+    d._fxLoseSnd = true;
+    if (typeof Snd !== "undefined") Snd.lose();
+    if (typeof fxHaptic === "function") fxHaptic("error");
+    if (typeof fxHeroReact === "function") fxHeroReact("lose");
   }
   const descBtn = host.querySelector("[data-dndescend]");
   if (descBtn) descBtn.onclick = () => {
@@ -890,9 +941,13 @@ function worldPickerModal() {
   setTimeout(() => {
     w.querySelectorAll("[data-wgomap]").forEach(b => b.onclick = () => {
       const gi = +b.dataset.wgomap;
-      const res = startWorldMap(S, gi);
-      if (res.ok) { toast("🌍 Карта мира создана! Найдите выход."); worldPick = null; closeModal(); }
-      else toast(res.why);
+      /* v6.4: распахивающиеся врата при выходе на карту мира */
+      const go = () => {
+        const res = startWorldMap(S, gi);
+        if (res.ok) { toast("🌍 Карта мира создана! Найдите выход."); worldPick = null; closeModal(); }
+        else toast(res.why);
+      };
+      if (typeof fxPortal === "function") fxPortal("gate", go); else go();
     });
   }, 0);
   return w;
@@ -981,11 +1036,19 @@ function renderWorldMap(host) {
       const x = +el.dataset.wx, y = +el.dataset.wy;
       const res = worldMove(S, x, y);
       if (!res.ok) { toast(res.why); return; }
-      if (res.event === "energy") toast(`⚡ Банк энергии: +${res.amount}`);
-      else if (res.event === "equip") toast(res.loot.text);
+      if (res.event === "energy") { toast(`⚡ Банк энергии: +${res.amount}`); if (typeof Snd !== "undefined") Snd.heal(); }
+      else if (res.event === "equip") { toast(res.loot.text); if (typeof Snd !== "undefined") Snd.chest(); }
       else if (res.event === "loc") toast(res.text);
       else if (res.event === "combat") toast(`⚔️ Встреча: ${res.enemy.name}!`);
       render();
+      /* v6.4: частицы раскрытия тумана + плашка находки */
+      const map = S.worldMap;
+      if (map && !map.combat && !map.over) {
+        if (map.lastRevealed && map.lastRevealed.length && typeof fxRevealBurst === "function") fxRevealBurst(host, map.lastRevealed);
+        if (map.lastDiscoveries && map.lastDiscoveries.length && typeof fxDiscoverPlate === "function") fxDiscoverPlate(map.lastDiscoveries[0]);
+        if (res.event === "loc" && typeof fxHeroReact === "function") fxHeroReact("discover");
+      }
+      if (typeof fxHaptic === "function" && res.event !== "combat") fxHaptic("light");
     };
   });
   const exitBtn = host.querySelector("[data-wmexit]");
@@ -1047,18 +1110,30 @@ function renderWorldCombat(host) {
 
   host.querySelector("[data-wmflee]").onclick = () => { worldCombatAction(S, "flee"); render(); };
   if (typeof maybeBossIntro === "function") maybeBossIntro(combat);
-  host.querySelectorAll("[data-wmca]").forEach(b => b.onclick = () => {
-    const res = worldCombatAction(S, b.dataset.wmca);
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-wmskill]").forEach(b => b.onclick = () => {
-    const res = worldCombatAction(S, "skill", { skillId: b.dataset.wmskill });
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-wmpot]").forEach(b => b.onclick = () => {
-    const res = worldCombatAction(S, "potion", { potionId: b.dataset.wmpot });
-    if (!res.ok) toast(res.why); else render();
-  });
+  /* v6.4: обёртка боя карты мира — звук/хаптик/добивание */
+  const wmRun = (fn) => {
+    const m0 = S.worldMap;
+    const cb0 = m0 ? m0.combat : null;
+    const ehp0 = cb0 && cb0.enemy ? cb0.enemy.hp : 0;
+    const ghp0 = cb0 && cb0.gen ? cb0.gen.hp : 0;
+    const res = fn();
+    if (!res.ok) { toast(res.why); return; }
+    render();
+    const m1 = S.worldMap;
+    const cb1 = m1 ? m1.combat : null;
+    const dealt = Math.max(0, ehp0 - (cb1 && cb1.enemy ? cb1.enemy.hp : 0));
+    const taken = Math.max(0, ghp0 - (cb1 && cb1.gen ? cb1.gen.hp : 0));
+    const critHit = !!(cb1 && cb1.log && cb1.log.length && /крит/i.test(cb1.log[cb1.log.length - 1].text || ""));
+    if (typeof Snd !== "undefined") {
+      if (dealt > 0) { if (critHit) Snd.crit(); else Snd.hit(); }
+      else if (taken > 0) Snd.hurt();
+      if (dealt > 0 && cb1 && cb1.enemy && cb1.enemy.hp <= 0 && typeof fxFinisher === "function") fxFinisher(host);
+    }
+    if (typeof fxHaptic === "function") fxHaptic(dealt > 0 ? (critHit ? "heavy" : "light") : taken > 0 ? "medium" : "soft");
+  };
+  host.querySelectorAll("[data-wmca]").forEach(b => b.onclick = () => wmRun(() => worldCombatAction(S, b.dataset.wmca)));
+  host.querySelectorAll("[data-wmskill]").forEach(b => b.onclick = () => wmRun(() => worldCombatAction(S, "skill", { skillId: b.dataset.wmskill })));
+  host.querySelectorAll("[data-wmpot]").forEach(b => b.onclick = () => wmRun(() => worldCombatAction(S, "potion", { potionId: b.dataset.wmpot })));
 }
 
 // Итог полной карты мира (выход найден / генерал пал).
@@ -1485,7 +1560,11 @@ function renderHome(host) {
     ${weatherEventStrip()}
     ${streakStrip()}
     <section class="panel advisor-strip" style="--fc:${f.color}">
-      <div class="advisor-portrait">${protagonistSVG(S.faction)}</div>
+      ${(() => {
+        const hm = (typeof heroMood === "function") ? heroMood(S) : "idle";
+        const face = (typeof heroFaceSVG === "function") ? heroFaceSVG(S.faction, hm) : protagonistSVG(S.faction);
+        return `<div class="advisor-portrait" data-mood="${hm}">${face}</div>`;
+      })()}
       <div class="advisor-body">
         <div class="advisor-name">Рэн <span>· Связующий Пяти · советник</span></div>
         <div class="advisor-line">${advisorLine(S)}</div>
@@ -3037,6 +3116,9 @@ function renderGuild(body) {
     if (res.ok) {
       toast(res.killed ? `👹 БОСС ПОВЕРЖЕН! +${GUILD_BOSS_CFG.rewardGold}💰 и ресурсы!` : `⚔️ ${res.dmg.toLocaleString()} урона боссу!`);
       if (res.killed && typeof fxTriumph === "function") fxTriumph("bosskill");
+      /* v6.4: фанфары и вибро на килл гилд-босса */
+      if (res.killed && typeof Snd !== "undefined") Snd.win();
+      if (res.ok && typeof fxHaptic === "function") fxHaptic(res.killed ? "heavy" : "light");
     } else toast(res.why);
     render();
   };
@@ -3083,6 +3165,7 @@ function renderQuests(body) {
     const res = claimQuestChest(S, b.dataset.chest);
     toast(res.ok ? "🎁 Сундук открыт!" : res.why);
     if (res.ok && typeof fxTriumph === "function") fxTriumph("chest");
+    if (res.ok && typeof fxHeroReact === "function") fxHeroReact("chest");
     render();
   });
 }
@@ -3326,13 +3409,23 @@ function tick() {
   if (typeof rollWeather === "function") rollWeather(S);
   if (typeof rollWorldEvent === "function") rollWorldEvent(S);
   const newAch = (typeof checkAchievements === "function") ? checkAchievements(S) : [];
-  for (const a of newAch) { toast(`🏆 Достижение: ${a.icon} ${a.name}!`); if (typeof fxTriumph === "function") fxTriumph("achievement"); }
+  for (const a of newAch) {
+    toast(`🏆 Достижение: ${a.icon} ${a.name}!`);
+    if (typeof fxTriumph === "function") fxTriumph("achievement");
+    /* v6.4: звук и вибро достижения */
+    if (typeof Snd !== "undefined") Snd.levelup();
+    if (typeof fxHaptic === "function") fxHaptic("success");
+  }
 
   // Левелап: сравниваем с прошлым значением (playerLevel — производная от зданий)
   const curLvl = (typeof playerLevel === "function") ? playerLevel(S) : 1;
   if (S._seenLvl && curLvl > S._seenLvl) {
     chronicleAdd(S, "⭐", `Достигнут уровень ${curLvl}!`, false);
     if (typeof fxTriumph === "function") fxTriumph("levelup");
+    /* v6.4: фанфары левелапа + реакция героя */
+    if (typeof Snd !== "undefined") Snd.levelup();
+    if (typeof fxHaptic === "function") fxHaptic("success");
+    if (typeof fxHeroReact === "function") fxHeroReact("levelup");
   }
   S._seenLvl = curLvl;
 
@@ -3371,6 +3464,15 @@ function boot() {
   window.addEventListener("beforeunload", () => { if (S) save(S); });
   if (typeof fxStartFlybys === "function") fxStartFlybys();
   if (typeof fxInitHolo === "function") fxInitHolo();
+  /* v6.4: мягкий клик на все кнопки (у боевых действий свои звуки) */
+  document.addEventListener("click", (e) => {
+    try {
+      const b = (e.target && e.target.closest) ? e.target.closest("button") : null;
+      if (!b) return;
+      if (b.closest("[data-cba],[data-cbclass],[data-cbskill],[data-cbpot],[data-cbspell],[data-cbart],[data-wmca],[data-wmskill],[data-wmpot]")) return;
+      if (typeof Snd !== "undefined") Snd.click();
+    } catch (err) {}
+  });
 }
 
 document.addEventListener("DOMContentLoaded", boot);

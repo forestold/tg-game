@@ -156,6 +156,9 @@ function buildCityStruct(s, idx, structId) {
   if (!canAfford(s, st.cost)) return { ok: false, why: "Не хватает ресурсов", cost: st.cost };
   payCost(s, st.cost);
   g[idx] = st.id;
+  /* v6.4: звук постройки + вибро */
+  if (typeof Snd !== "undefined") { try { Snd.build(); } catch (e) {} }
+  if (typeof fxHaptic === "function") { try { fxHaptic("medium"); } catch (e) {} }
   return { ok: true, struct: st };
 }
 

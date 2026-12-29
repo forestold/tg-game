@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "visuals.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1205,6 +1205,62 @@ check("v6.3: зал славы — агрегаты состояния", run(`(f
   var legs = ARTIFACTS.filter(function(a){ return a.rarity === 'legendary' && (s.artifacts[a.id] || s.album[a.id]); });
   return achDone.length === 1 && s.captured.length === 2 && s.monsterKills === 42 &&
          Object.keys(s.album).length === 1 && legs.length >= 0 && s.seasonTitle === 'Хранитель';
+})()`) === true);
+
+// ============ v6.4: ощущение игры (звук/порталы/лицо героя/туман) ============
+check("v6.4: Snd определён и без AudioContext не падает", run(`(function(){
+  if (typeof Snd === "undefined") return false;
+  var methods = ["click","hit","crit","hurt","heal","sting","coin","chest","build","levelup","win","lose","discover","portal","gate","toggle","ambientStart","ambientStop","ensure","enabled"];
+  for (var i = 0; i < methods.length; i++) if (typeof Snd[methods[i]] !== "function") return false;
+  try { Snd.hit(); Snd.crit(); Snd.win(); Snd.lose(); Snd.discover(); Snd.portal(); Snd.gate(); Snd.click(); } catch (e) { return false; }
+  return true;
+})()`) === true);
+
+check("v6.4: Snd.toggle переключает S.sound", run(`(function(){
+  var s = newState('Звук','arkvel'); s.sound = true;
+  var oldS = (typeof S !== "undefined") ? S : null;
+  S = s;
+  var a = Snd.toggle(); var b = Snd.toggle();
+  S = oldS;
+  return a === false && b === true && s.sound === true;
+})()`) === true);
+
+check("v6.4: все функции эффектов определены", run(`["fxPortal","fxFinisher","fxRevealBurst","fxDiscoverPlate","fxHeroReact","fxHaptic","fxTriumph","fxFireworks","fxStartFlybys","fxInitHolo","heroFaceSVG","heroMood","heroReactLine"].every(function(n){ return typeof globalThis[n] === "function"; })`) === true);
+
+check("v6.4: эффекты headless-безопасны (no DOM — no throw)", run(`(function(){
+  try {
+    fxPortal("portal", null); fxPortal("gate"); fxPortal("fade");
+    fxFinisher(null); fxRevealBurst(null, null); fxDiscoverPlate("тест");
+    fxHeroReact("levelup"); fxHaptic("heavy"); fxTriumph("bosskill");
+    return true;
+  } catch (e) { return false; }
+})()`) === true);
+
+check("v6.4: heroFaceSVG — валидный SVG с hf-root для всех фракций и настроений", run(`(function(){
+  var moods = ["idle","happy","tired","hurt","angry"];
+  for (var i = 0; i < FACTIONS.length; i++)
+    for (var j = 0; j < moods.length; j++) {
+      var svg = heroFaceSVG(FACTIONS[i].id, moods[j]);
+      if (typeof svg !== "string" || svg.indexOf("<svg") < 0 || svg.indexOf("hf-root") < 0) return false;
+    }
+  return heroFaceSVG("kageri", "idle").indexOf("hf-lid") >= 0;
+})()`) === true);
+
+check("v6.4: heroMood валиден", run(`(function(){
+  var s = newState('Настроение','noktiri');
+  var m1 = heroMood(s);
+  return ["idle","happy","tired","hurt"].indexOf(m1) >= 0;
+})()`) === true);
+
+check("v6.4: heroReactLine — строка на все события", run(`["levelup","win","lose","chest","discover","build"].every(function(k){ var t = heroReactLine(k); return typeof t === "string" && t.length > 3; })`) === true);
+
+check("v6.4: при S.sound=false звук молчит и не бросает", run(`(function(){
+  var s = newState('Тишина','kageri'); s.sound = false;
+  var oldS = (typeof S !== "undefined") ? S : null;
+  S = s;
+  try { Snd.click(); Snd.hit(); Snd.ambientStart('kageri'); Snd.ambientStop(); return true; }
+  catch (e) { return false; }
+  finally { S = oldS; }
 })()`) === true);
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);

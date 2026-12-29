@@ -4,8 +4,17 @@
    Загружается ПЕРЕД ui.js. */
 
 /* Всплывающее число/текст над элементом sel внутри host. */
+/* Если host отсоединён от DOM (render() пересобрал экран после действия),
+   резолвим живой .screen — иначе эффекты рисуются в «призрачный» узел. */
+function fxLive(el) {
+  if (typeof document === "undefined") return el;
+  if (el && el.isConnected) return el;
+  return document.querySelector(".screen") || document.getElementById("app") || document.body;
+}
+
 function fxFloat(host, sel, text, cls) {
   if (!host) return;
+  host = fxLive(host);
   const t = host.querySelector(sel);
   if (!t) return;
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -21,7 +30,9 @@ function fxFloat(host, sel, text, cls) {
 
 /* Короткая вспышка (белый блик) на элементе. */
 function fxFlash(host, sel, ms) {
-  const t = host && host.querySelector(sel);
+  if (!host) return;
+  host = fxLive(host);
+  const t = host.querySelector(sel);
   if (!t) return;
   t.classList.add("fx-flash");
   setTimeout(() => t.classList.remove("fx-flash"), ms || 380);
@@ -39,6 +50,7 @@ function fxShake(el, ms) {
 /* Магические частицы вокруг элемента (заклинания/умения). */
 function fxBurst(host, sel, chars, n) {
   if (!host) return;
+  host = fxLive(host);
   const t = host.querySelector(sel);
   if (!t) return;
   if (getComputedStyle(host).position === "static") host.style.position = "relative";
@@ -67,6 +79,7 @@ function fxCombat(host, before, opts) {
   opts = opts || {};
   const d = (typeof S !== "undefined") ? S.dungeon : null;
   if (!d) return;
+  host = fxLive(host);
   const enemyPortrait = ".cb-enemy .cb-portrait";
   const genPortrait = ".cb-gen .cb-portrait";
 

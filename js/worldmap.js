@@ -236,6 +236,9 @@ function genWorldMap(s, gi, seed) {
     monstersTotal: monstersLeft, monstersLeft,
     seed: useSeed >>> 0,
     startedAt: Date.now(),
+    seenLocs: {},             // v6.4: впервые увиденные локации (для плашек находок)
+    lastRevealed: [],         // v6.4: клетки, раскрытые последним ходом
+    lastDiscoveries: [],      // v6.4: впервые открытые локации последним ходом
   };
   revealWorldFog(map, WORLD_FOG_RADIUS);
   return { ok: true, map };
@@ -244,13 +247,30 @@ function genWorldMap(s, gi, seed) {
 /* ================= ТУМАН ВОЙНЫ ================= */
 function revealWorldFog(map, radius) {
   radius = radius == null ? WORLD_FOG_RADIUS : radius;
+  const fresh = [];
   for (let dy = -radius; dy <= radius; dy++) {
     for (let dx = -radius; dx <= radius; dx++) {
       if (Math.abs(dx) + Math.abs(dy) > radius) continue;
       const c = wCellAt(map, map.heroX + dx, map.heroY + dy);
-      if (c) c.revealed = true;
+      if (c && !c.revealed) {
+        c.revealed = true;
+        fresh.push({ x: c.x, y: c.y, locId: c.locId || null, type: c.type });
+      }
     }
   }
+  /* v6.4: отслеживание раскрытых клеток и находок для визуального слоя */
+  map.lastRevealed = fresh;
+  map.seenLocs = map.seenLocs || {};
+  const disc = [];
+  for (const f of fresh) {
+    if (f.locId && !map.seenLocs[f.locId]) {
+      map.seenLocs[f.locId] = true;
+      const loc = (typeof worldLocById === "function") ? worldLocById(f.locId) : null;
+      disc.push(loc ? loc.name : f.locId);
+    }
+  }
+  map.lastDiscoveries = disc;
+  return fresh;
 }
 
 /* ================= ХОД ГЕРОЯ ================= */

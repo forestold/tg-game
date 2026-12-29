@@ -1128,3 +1128,125 @@ function monsterSVG(type) {
     ${art(c)}
   `, "0 0 120 120");
 }
+
+/* ================= v6.4: ЛИЦО ГЕРОЯ (СОВЕТНИК) ================= */
+/* Анимированный портрет: моргает (CSS .hf-lid), дышит, меняет настроение.
+   mood: "idle" | "happy" | "tired" | "hurt". Палитра — от расы. */
+
+const HF_STYLE = {
+  kageri:  { accent: "#c084fc", hair: "#2a1f4a", aura1: "#4c1d95", aura2: "#17133a" },
+  eizen:   { accent: "#f472b6", hair: "#4a1f33", aura1: "#831843", aura2: "#2c0f1f" },
+  arkvel:  { accent: "#60a5fa", hair: "#1f3352", aura1: "#1e3a8a", aura2: "#101c3d" },
+  noktari: { accent: "#34d399", hair: "#14322a", aura1: "#065f46", aura2: "#04211c" },
+  hikaris: { accent: "#fbbf24", hair: "#4a3316", aura1: "#92400e", aura2: "#331503" },
+};
+
+let _hfUid = 0;
+function heroFaceSVG(fid, mood) {
+  const st = HF_STYLE[fid] || HF_STYLE.kageri;
+  const m = (mood === "happy" || mood === "tired" || mood === "hurt") ? mood : "idle";
+  const uid = "hf" + (_hfUid++);
+  const skin = "#ffe3d3", skinSh = "#f0bda6", hair = st.hair, acc = st.accent;
+
+  /* Глаза по настроению */
+  let eyes = "";
+  if (m === "happy") {
+    eyes = `
+      <path d="M60,103 Q72,90 84,103" fill="none" stroke="#26324a" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M116,103 Q128,90 140,103" fill="none" stroke="#26324a" stroke-width="4.5" stroke-linecap="round"/>`;
+  } else if (m === "hurt") {
+    eyes = `
+      <path d="M63,95 L81,110 M81,95 L63,110" stroke="#26324a" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M119,95 L137,110 M137,95 L119,110" stroke="#26324a" stroke-width="3.6" stroke-linecap="round"/>`;
+  } else {
+    const ry = m === "tired" ? 8 : 14;
+    eyes = `
+      <ellipse cx="72" cy="${m === "tired" ? 105 : 102}" rx="10.5" ry="${ry}" fill="#26324a"/>
+      <ellipse cx="128" cy="${m === "tired" ? 105 : 102}" rx="10.5" ry="${ry}" fill="#26324a"/>
+      <circle cx="68" cy="${m === "tired" ? 101 : 96}" r="4" fill="#fff" opacity=".92"/>
+      <circle cx="124" cy="${m === "tired" ? 101 : 96}" r="4" fill="#fff" opacity=".92"/>
+      <circle cx="76" cy="${m === "tired" ? 108 : 108}" r="2" fill="#fff" opacity=".55"/>
+      <circle cx="132" cy="${m === "tired" ? 108 : 108}" r="2" fill="#fff" opacity=".55"/>`;
+  }
+
+  /* Веки: моргание (idle/tired) или прищур усталости (tired, статичные) */
+  let lids = "";
+  if (m === "idle" || m === "tired") {
+    const lidH = m === "tired" ? 17 : 34;
+    lids = `
+      <rect class="${m === "idle" ? "hf-lid" : ""}" x="59" y="86" width="26" height="${lidH}" rx="11" fill="${skin}"/>
+      <rect class="${m === "idle" ? "hf-lid" : ""}" x="115" y="86" width="26" height="${lidH}" rx="11" fill="${skin}"/>`;
+  }
+
+  /* Брови */
+  let brows = "";
+  if (m === "tired" || m === "hurt") {
+    brows = `<path d="M58,86 L84,80" stroke="${hair}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M116,80 L142,86" stroke="${hair}" stroke-width="4" stroke-linecap="round"/>`;
+  } else if (m === "happy") {
+    brows = `<path d="M60,82 Q72,76 84,81" fill="none" stroke="${hair}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M116,81 Q128,76 140,82" fill="none" stroke="${hair}" stroke-width="4" stroke-linecap="round"/>`;
+  } else {
+    brows = `<path d="M60,83 Q72,79 84,83" fill="none" stroke="${hair}" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M116,83 Q128,79 140,83" fill="none" stroke="${hair}" stroke-width="3.5" stroke-linecap="round"/>`;
+  }
+
+  /* Рот */
+  let mouth = "";
+  if (m === "happy") {
+    mouth = `<path d="M84,136 Q100,156 116,136 Q100,144 84,136 Z" fill="#b56576"/>
+      <path d="M92,146 Q100,151 108,146" fill="none" stroke="#e88" stroke-width="2" opacity=".6"/>`;
+  } else if (m === "tired") {
+    mouth = `<path d="M90,143 L110,143" stroke="#b56576" stroke-width="3" stroke-linecap="round"/>`;
+  } else if (m === "hurt") {
+    mouth = `<path d="M86,143 Q91,139 96,143 T106,143 T114,140" fill="none" stroke="#b56576" stroke-width="3" stroke-linecap="round"/>`;
+  } else {
+    mouth = `<path d="M88,140 Q100,149 112,140" fill="none" stroke="#b56576" stroke-width="3" stroke-linecap="round"/>`;
+  }
+
+  /* Румянец и искры для happy */
+  let extras = "";
+  if (m === "happy") {
+    extras = `
+      <ellipse cx="56" cy="124" rx="10" ry="5" fill="#fda4af" opacity=".5"/>
+      <ellipse cx="144" cy="124" rx="10" ry="5" fill="#fda4af" opacity=".5"/>
+      <text class="hf-spark s1" x="34" y="58" font-size="16" fill="${acc}">✦</text>
+      <text class="hf-spark s2" x="160" y="50" font-size="13" fill="${acc}">✧</text>
+      <text class="hf-spark s3" x="168" y="140" font-size="15" fill="${acc}">✦</text>`;
+  } else if (m === "hurt") {
+    extras = `<path d="M150,70 L158,84 M158,70 L150,84" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+      <circle cx="46" cy="132" r="3" fill="#7dd3fc" opacity=".6"/>`;
+  }
+
+  /* Причёска-чёлка (аниме-острия) + акцент-прядь */
+  const hairSVG = `
+    <path d="M40,104 Q36,42 100,36 Q164,42 160,104 Q152,72 132,64 Q142,82 133,90 Q122,58 100,56 Q78,58 67,90 Q58,82 68,64 Q48,72 40,104 Z" fill="${hair}"/>
+    <path d="M100,38 Q96,52 100,60" fill="none" stroke="${acc}" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+    <path d="M62,74 Q56,88 58,98" fill="none" stroke="${acc}" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>
+    <path d="M138,74 Q144,88 142,98" fill="none" stroke="${acc}" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`;
+
+  return svgWrap(`
+    <defs>
+      <radialGradient id="hfbg_${uid}" cx="50%" cy="42%" r="72%">
+        <stop offset="0%" stop-color="${st.aura1}"/>
+        <stop offset="100%" stop-color="${st.aura2}"/>
+      </radialGradient>
+    </defs>
+    <rect width="200" height="200" rx="18" fill="url(#hfbg_${uid})"/>
+    <g class="hf-root">
+      <path d="M52,200 Q58,168 100,166 Q142,168 148,200 Z" fill="${hair}"/>
+      <path d="M84,168 Q100,176 116,168 L116,158 L84,158 Z" fill="${skinSh}"/>
+      <circle cx="41" cy="110" r="8" fill="${skin}"/>
+      <circle cx="159" cy="110" r="8" fill="${skin}"/>
+      <circle cx="100" cy="106" r="59" fill="${skin}"/>
+      <path d="M100,165 Q88,158 84,150 L116,150 Q112,158 100,165 Z" fill="${skinSh}" opacity=".5"/>
+      ${hairSVG}
+      ${brows}
+      ${eyes}
+      ${lids}
+      <path d="M98,118 Q100,122 102,118" fill="none" stroke="${skinSh}" stroke-width="2" stroke-linecap="round"/>
+      ${mouth}
+      ${extras}
+    </g>
+  `);
+}

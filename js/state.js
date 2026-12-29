@@ -177,6 +177,7 @@ function newState(nickname, factionId) {
     artifacts: {},
   spells: {},
   album: {},
+    sound: true,              // v6.4: звук вкл/выкл (процедурный WebAudio)
     generals: [],
     activeGeneral: null,
     expeditions: [],

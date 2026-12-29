@@ -383,3 +383,147 @@ function waterLifeSVG() {
   return `<g class="map-water" aria-hidden="true">${waves}${ships}</g>${shadows}`;
 }
 
+/* ================= v6.4: ОЩУЩЕНИЕ ИГРЫ ================= */
+/* 7. Портальные переходы между экранами
+   8. Добивание (слоу-мо финального удара)
+   9. Тактильная отдача (Telegram HapticFeedback)
+   10. Раскрытие тумана: частицы + плашка находок
+   11. Реакции лица советника-героя                        */
+
+/* Вибро-отклик Telegram. type: light|medium|heavy|rigid|soft|success|error|warning.
+   Безопасен в браузере без Telegram (TG.haptic сам no-op при отсутствии WebApp). */
+function fxHaptic(type) {
+  if (typeof document === "undefined") return;
+  try {
+    if (typeof TG !== "undefined" && TG && typeof TG.haptic === "function") TG.haptic(type || "light");
+  } catch (e) {}
+}
+
+function fxReducedMotion() {
+  try {
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (e) { return false; }
+}
+
+/* Портальный переход: kind = "portal" (вихрь) | "gate" (врата) | "fade" (затемнение).
+   cb() вызывается на пике занавеса — там переключается экран. */
+let _fxPortalBusy = false;
+function fxPortal(kind, cb) {
+  if (typeof document === "undefined" || !document.body) { if (cb) cb(); return; }
+  if (fxReducedMotion() || _fxPortalBusy) { if (cb) cb(); return; }
+  _fxPortalBusy = true;
+  try {
+    if (typeof Snd !== "undefined") {
+      if (kind === "gate") Snd.gate(); else if (kind !== "fade") Snd.portal();
+    }
+  } catch (e) {}
+  const ov = document.createElement("div");
+  ov.className = "fx-portal fx-portal-" + (kind || "fade");
+  if (kind === "portal") {
+    ov.innerHTML = `<div class="fx-portal-vortex"></div><div class="fx-portal-eye">🌀</div>`;
+  } else if (kind === "gate") {
+    ov.innerHTML = `<div class="fx-gate-half gl"></div><div class="fx-gate-half gr"></div><div class="fx-gate-seam"></div>`;
+  }
+  document.body.appendChild(ov);
+  const cover = kind === "fade" ? 240 : 300;
+  setTimeout(() => {
+    try { if (cb) cb(); } catch (e) {}
+    ov.classList.add("fx-portal-out");
+    setTimeout(() => { ov.remove(); _fxPortalBusy = false; }, 460);
+  }, cover);
+  /* Страховка: если cb так и не отработал, оверлей не должен висеть вечно. */
+  setTimeout(() => { if (ov.isConnected) { ov.remove(); _fxPortalBusy = false; } }, cover + 1600);
+}
+
+/* Добивающий удар: золотая вуаль + слоу-мо зум арены + стаг. */
+function fxFinisher(host) {
+  if (typeof document === "undefined" || !document.body) return;
+  if (fxReducedMotion()) return;
+  const veil = document.createElement("div");
+  veil.className = "fx-finisher";
+  veil.innerHTML = `<div class="fx-finisher-txt">💥 ДОБИВАНИЕ!</div>`;
+  document.body.appendChild(veil);
+  const arenaEl = (typeof fxLive === "function") ? fxLive(host) : host;
+  const arena = arenaEl && arenaEl.querySelector ? arenaEl.querySelector(".cb-arena") : null;
+  if (arena) arena.classList.add("fx-slowmo");
+  try { if (typeof Snd !== "undefined") Snd.sting(); } catch (e) {}
+  setTimeout(() => veil.classList.add("fx-finisher-out"), 560);
+  setTimeout(() => {
+    veil.remove();
+    if (arena) arena.classList.remove("fx-slowmo");
+  }, 950);
+}
+
+/* Частицы раскрытия на новых клетках карты мира (после render()). */
+function fxRevealBurst(host, cells) {
+  if (typeof document === "undefined" || !host || !host.querySelector || !cells || !cells.length) return;
+  const chars = ["✦", "✧", "⋆", "✨", "❋"];
+  for (const cell of cells) {
+    const el = host.querySelector(`[data-wx="${cell.x}"][data-wy="${cell.y}"]`);
+    if (!el) continue;
+    el.classList.add("wm-revealing");
+    for (let i = 0; i < 6; i++) {
+      const p = document.createElement("span");
+      p.className = "wm-reveal-p";
+      p.textContent = chars[i % chars.length];
+      const ang = (Math.PI * 2 * i) / 6 + Math.random() * 0.8;
+      const dist = 14 + Math.random() * 16;
+      p.style.setProperty("--dx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      p.style.setProperty("--dy", (Math.sin(ang) * dist).toFixed(1) + "px");
+      p.style.animationDelay = (i * 0.04) + "s";
+      el.appendChild(p);
+      setTimeout(() => p.remove(), 900);
+    }
+    setTimeout(() => el.classList.remove("wm-revealing"), 1000);
+  }
+}
+
+/* Плашка «Открыто: …» сверху экрана + звук + вибро. */
+function fxDiscoverPlate(text) {
+  if (typeof document === "undefined" || !document.body) return;
+  const old = document.querySelector(".fx-discover");
+  if (old) old.remove();
+  const pl = document.createElement("div");
+  pl.className = "fx-discover";
+  pl.innerHTML = `<span class="fx-discover-ic">🧭</span><span>Открыто: <b>${text}</b></span>`;
+  document.body.appendChild(pl);
+  try { if (typeof Snd !== "undefined") Snd.discover(); } catch (e) {}
+  fxHaptic("medium");
+  setTimeout(() => pl.classList.add("fx-discover-out"), 1900);
+  setTimeout(() => pl.remove(), 2400);
+}
+
+/* Реакция лица советника: смена настроения + реплика-облачко на 6 секунд.
+   kind: levelup|win|lose|chest|discover|build. Безопасен вне экрана дома. */
+let _heroReactT = null;
+function fxHeroReact(kind) {
+  if (typeof document === "undefined") return;
+  const wrap = document.querySelector(".advisor-portrait");
+  const line = document.querySelector(".advisor-line");
+  if (!wrap || !line) return;
+  let mood = "idle";
+  if (kind === "lose") mood = "tired";
+  else if (kind === "win" || kind === "levelup" || kind === "chest") mood = "happy";
+  try {
+    if (typeof S !== "undefined" && S && typeof heroFaceSVG === "function" && typeof factionOf === "function") {
+      wrap.innerHTML = heroFaceSVG(factionOf(S).id, mood);
+      wrap.dataset.mood = mood;
+    }
+    if (typeof heroReactLine === "function") {
+      const txt = heroReactLine(kind);
+      if (txt) {
+        line.textContent = txt;
+        line.classList.remove("hero-line-pop");
+        void line.offsetWidth;
+        line.classList.add("hero-line-pop");
+      }
+    }
+  } catch (e) {}
+  if (_heroReactT) clearTimeout(_heroReactT);
+  _heroReactT = setTimeout(() => {
+    try {
+      if (typeof screen !== "undefined" && screen === "home" && typeof render === "function") render();
+    } catch (e) {}
+  }, 6000);
+}
+
