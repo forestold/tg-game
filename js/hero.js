@@ -208,6 +208,13 @@ function grantArtifact(s, artifactId, n) {
   s.album = s.album || {};
   s.artifacts[artifactId] = (s.artifacts[artifactId] || 0) + n;
   s.album[artifactId] = true;
+  // Эпические артефакты — в летопись (остальные слишком частые, засорят)
+  try {
+    if (typeof ARTIFACTS !== "undefined" && typeof chronicleAdd === "function") {
+      const a = ARTIFACTS.find(x => x.id === artifactId);
+      if (a && a.rarity === "epic") chronicleAdd(s, "💎", `Получен эпический артефакт: ${a.name}`, true);
+    }
+  } catch (e) { /* летопись не ломает игру */ }
   return s.artifacts[artifactId];
 }
 

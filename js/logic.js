@@ -422,6 +422,7 @@ function attackObject(s, targetId) {
     // руины: разовый грабёж, шанс артефакта
     if (win) {
       s.captured.push(targetId);
+      chronicleAdd(s, "🏛️", `Разграблены руины «${o.name}»`, true);
       const loot = { wood: 200 + o.level * 150, stone: 200 + o.level * 150, iron: 100 + o.level * 100, food: 200 + o.level * 150, gold: 15 + o.level * 10 };
       for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
       let artifact = null;
@@ -440,6 +441,7 @@ function attackObject(s, targetId) {
     const rate = clamp(0.15 + (o.guard / (my * roll)) * 0.2, 0.1, 0.5) * hos;
     const lost = applyLosses(s, rate);
     s.captured.push(targetId);
+    chronicleAdd(s, "🚩", `Захвачен объект «${o.name}»`, true);
     addGeneralXp(s, 10 + o.level * 5);
     const loot = { ...o.loot };
     for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + m.loot));
@@ -715,6 +717,7 @@ function resolveMarch(s, m) {
       s.hunted = s.hunted || {};
       s.hunted[o.id] = Date.now();
       addGeneralXp(s, 18 + o.level * 7);
+      chronicleAdd(s, "🩸", `Логово «${o.name}» зачищено`, true);
       let txt = `🩸 «${o.name}» повержено! Трофеи: ${costStr(loot)}`;
       if (Math.random() < (mon.artChance || 0)) {
         const a = rollArtifact(artifactPoolForTier(mon.tier));
@@ -756,6 +759,7 @@ function resolveMarch(s, m) {
     for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * (1 + effectMult(s).loot));
     for (const [r, v] of Object.entries(loot)) s.res[r] = (s.res[r] || 0) + v;
     let txt = `Захвачен «${o.name}»! Трофеи: ${costStr(loot)}`;
+    chronicleAdd(s, "🚩", `Захвачен «${o.name}»`, true);
     if (o.type === "ruin" && Math.random() < 0.4) {
       const a = rollArtifact(ARTIFACTS);
       grantArtifact(s, a);
@@ -1093,6 +1097,7 @@ function finishDungeonWin(s, d, log) {
   d.canDescend = (d.floor || 1) < (d.maxFloors || 1);
   s.depthRecord = Math.max(s.depthRecord || 0, d.floor || 1);
   d.over = true; d.result = "win"; d.rewards = rewards;
+  chronicleAdd(s, "🏆", `Пройдено подземелье «${dg.name}» · этаж ${d.floor}`, true);
   log.push({ who: "sys", text: "🏆 Подземелье пройдено! Награды получены." });
   d.log = log;
   return { ok: true, result: "win", rewards };
@@ -1724,9 +1729,25 @@ function checkAchievements(s) {
     if (s.ach[a.id]) continue;
     let ok = false;
     try { ok = !!a.check(s); } catch (e) { ok = false; }
-    if (ok) { s.ach[a.id] = Date.now(); fresh.push(a); }
+    if (ok) { s.ach[a.id] = Date.now(); fresh.push(a); chronicleAdd(s, a.icon, `Достижение: ${a.name}`, false); }
   }
   return fresh;
+}
+
+/* ================= ЛЕТОПИСЬ =================
+   Журналы великих дел: захваты, боссы, достижения, артефакты, уровень.
+   Пишется чистым стейтом (без DOM), показывается книжной модалкой (visuals.js). */
+function chronicleAdd(s, icon, text, major) {
+  if (!s) return;
+  s.chronicle = s.chronicle || [];
+  s.chronicle.push({
+    icon: icon || "📜",
+    text: text || "",
+    major: !!major,
+    ts: Date.now(),
+    date: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "short" }),
+  });
+  if (s.chronicle.length > 80) s.chronicle = s.chronicle.slice(-80);
 }
 
 /* Сумма бонусов выполненных достижений (для effectMult). */
@@ -1933,6 +1954,7 @@ function guildBossHit(s) {
     for (const [k, v] of Object.entries(GUILD_BOSS_CFG.rewardRes)) s.res[k] = (s.res[k] || 0) + v;
     if (Math.random() < GUILD_BOSS_CFG.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(3)));
     bumpCounter(s, "guildBoss", 1);
+    chronicleAdd(s, "⚔️", "Гильдейский босс повержен!", true);
   }
   return out;
 }
@@ -2097,6 +2119,7 @@ function campaignComplete(s, idx) {
   for (const [k, v] of Object.entries(m.reward.res || {})) s.res[k] = (s.res[k] || 0) + v;
   if (Math.random() < m.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(Math.min(6, 1 + Math.floor(idx / 3)))));
   bumpCounter(s, "campaignWins", 1);
+  chronicleAdd(s, "🏅", `Миссия «${m.name}» пройдена`, true);
 }
 
 /* ---------- Сезон ---------- */

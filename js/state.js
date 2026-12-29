@@ -181,6 +181,7 @@ function newState(nickname, factionId) {
     activeGeneral: null,
     expeditions: [],
     captured: [],
+    chronicle: [],          // летопись великих дел (визуалы v6.3)
     hunted: {},           // логова: { lairId: timestamp последней охоты }
     monsterKills: 0,      // total monster kills
     marches: [],        // армии в походе на карту

@@ -521,7 +521,8 @@ function mapObjectSVG(obj, captured, opts) {
       <text x="${obj.x}" y="${obj.y + 6}" text-anchor="middle" font-size="${r}">${icon}</text>
       ${isLair ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="10" fill="${color}" font-weight="bold">★${obj.level}</text>` : ""}
       ${isLoc && !hidden ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="9" fill="${color}" font-weight="bold">⚔${obj.tier}</text>` : ""}
-      ${captured ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="14">✅</text>` : ""}
+      ${captured ? `<text x="${obj.x}" y="${obj.y - r - 4}" text-anchor="middle" font-size="14">✅</text>
+      <g class="map-flag"><line x1="${obj.x + r - 2}" y1="${obj.y - r + 2}" x2="${obj.x + r - 2}" y2="${obj.y - r - 16}" stroke="#8a6a42" stroke-width="2"/><path class="map-flag-cloth" d="M ${obj.x + r - 2} ${obj.y - r - 16} l 14 4 l -14 4 z" fill="#ef4444"/></g>` : ""}
     </g>`;
 }
 

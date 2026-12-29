@@ -114,6 +114,7 @@ function showOnboarding() {
   let picked = null;
   function draw() {
     app.innerHTML = `
+      ${parallaxSceneHTML(picked || "kagari")}
       <div class="onboard">
         <div class="ob-title">
           <div class="ob-logo">⚔️</div>
@@ -148,8 +149,10 @@ function showOnboarding() {
         picked = card.dataset.f;
         $$(".faction-card").forEach(c => c.classList.toggle("picked", c === card));
         $("#ob-go").disabled = false;
+        if (typeof fxSetSceneTheme === "function") fxSetSceneTheme(picked);
       }
     });
+    if (typeof fxBindParallax === "function") fxBindParallax();
     $("#ob-go").onclick = () => {
       const nick = ($("#nick").value.trim() || "Владыка").slice(0, 16);
       S = newState(nick, picked);
@@ -488,7 +491,8 @@ function renderCombat(host) {
       <div class="cb-room">${dg.icon} ${dg.name} · Этаж ${d.floor || 1}/${d.maxFloors || 1} · Комната ${d.room}/${d.totalRooms}</div>
     </div>
 
-    <div class="cb-arena">
+    <div class="cb-arena cb-arena-bg">
+      ${battleBgHTML(d.dungeonId, S.weather)}
       <div class="cb-side cb-gen">
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
@@ -558,6 +562,8 @@ function renderCombat(host) {
 
   const fleeBtn = host.querySelector("[data-flee]");
   if (fleeBtn) fleeBtn.onclick = () => { dungeonAction(S, "flee"); render(); };
+  /* Катсцена босса: показывается один раз на бой с боссом. */
+  if (typeof maybeBossIntro === "function") maybeBossIntro(S.dungeon);
   /* Обёртка действий с визуальными эффектами (fx.js): числа урона, вспышки, тряска, частицы. */
   const fxRun = (fn, opts) => {
     const d = S.dungeon;
@@ -627,6 +633,11 @@ function renderDungeonResult(host) {
     </div>`;
 
   host.querySelector("[data-dnclose]").onclick = () => { dungeonClose(S); screen = "dungeons"; render(); };
+  /* Момент триумфа: фейерверк при победе (один раз на экран). */
+  if (win && !escaped && !d._fxShown) {
+    d._fxShown = true;
+    if (typeof fxFireworks === "function") fxFireworks();
+  }
   const descBtn = host.querySelector("[data-dndescend]");
   if (descBtn) descBtn.onclick = () => {
     const res = dungeonDescend(S);
@@ -755,7 +766,8 @@ function renderSpatialCombat(host) {
       <button class="cb-flee" data-smflee="1">🏃 Отступить</button>
       <div class="cb-room">${dg.icon} ${dg.name} · Встреча на карте</div>
     </div>
-    <div class="cb-arena">
+    <div class="cb-arena cb-arena-bg">
+      ${battleBgHTML(map.dungeonId, S.weather)}
       <div class="cb-side cb-gen">
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
@@ -790,6 +802,7 @@ function renderSpatialCombat(host) {
     </div>`;
 
   host.querySelector("[data-smflee]").onclick = () => { mapCombatAction(S, "flee"); render(); };
+  if (typeof maybeBossIntro === "function") maybeBossIntro(combat);
   host.querySelectorAll("[data-smca]").forEach(b => b.onclick = () => {
     const res = mapCombatAction(S, b.dataset.smca);
     if (!res.ok) toast(res.why); else render();
@@ -980,7 +993,8 @@ function renderWorldCombat(host) {
       <button class="cb-flee" data-wmflee="1">🏃 Отступить</button>
       <div class="cb-room">🌍 Карта мира · Встреча</div>
     </div>
-    <div class="cb-arena">
+    <div class="cb-arena cb-arena-bg">
+      ${battleBgHTML("wild", S.weather)}
       <div class="cb-side cb-gen">
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
@@ -1015,6 +1029,7 @@ function renderWorldCombat(host) {
     </div>`;
 
   host.querySelector("[data-wmflee]").onclick = () => { worldCombatAction(S, "flee"); render(); };
+  if (typeof maybeBossIntro === "function") maybeBossIntro(combat);
   host.querySelectorAll("[data-wmca]").forEach(b => b.onclick = () => {
     const res = worldCombatAction(S, b.dataset.wmca);
     if (!res.ok) toast(res.why); else render();
@@ -1318,7 +1333,8 @@ function renderAdventureCombat(host) {
       <button class="cb-flee" data-advflee="1">🏃 Отступить</button>
       <div class="cb-room">🗺️ Карта приключений · Бой</div>
     </div>
-    <div class="cb-arena">
+    <div class="cb-arena cb-arena-bg">
+      ${battleBgHTML("wild", S.weather)}
       <div class="cb-side cb-gen">
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
@@ -1353,6 +1369,7 @@ function renderAdventureCombat(host) {
     </div>`;
 
   host.querySelector("[data-advflee]").onclick = () => { const r = advCombatAction(S, "flee"); if (!r.ok) toast(r.why); advStopWalk(); render(); };
+  if (typeof maybeBossIntro === "function") maybeBossIntro(combat);
   host.querySelectorAll("[data-advca]").forEach(b => b.onclick = () => {
     const r = advCombatAction(S, b.dataset.advca);
     if (!r.ok) toast(r.why);
@@ -1527,6 +1544,7 @@ function renderHome(host) {
         <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
         <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
         <button class="quick-btn" data-go="social">📜<span>События</span></button>
+        <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
       </div>
     </section>
 
@@ -1541,6 +1559,8 @@ function renderHome(host) {
     </section>`;
 
   host.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { screen = b.dataset.go; prevScreen = screen === "campaign" ? null : prevScreen; render(); });
+  const chrBtn = host.querySelector("[data-chronicle]");
+  if (chrBtn) chrBtn.onclick = () => { if (typeof openChronicle === "function") openChronicle(); };
   const scBtn = host.querySelector("[data-seasonclaim]");
   if (scBtn) scBtn.onclick = () => {
     const res = claimSeasonReward(S);
@@ -2164,7 +2184,8 @@ function renderWorld(host) {
     const a = ACTIONS[m.action] || { icon: "⚔️" };
     const color = m.action === "reinforce" ? "#22c55e" : m.action === "raid" ? "#fbbf24" : "#ef4444";
     return `
-      <line x1="${home.x}" y1="${home.y}" x2="${o.x}" y2="${o.y}" stroke="${color}" stroke-width="2" stroke-dasharray="6 6" opacity=".5"/>
+      <line class="march-route" x1="${home.x}" y1="${home.y}" x2="${o.x}" y2="${o.y}" stroke="${color}" stroke-width="2" stroke-dasharray="6 6" opacity=".5"/>
+      ${typeof marchTroopsSVG === "function" ? marchTroopsSVG(x, y, color, m.action) : ""}
       <g class="march-marker" data-mid="${m.id}">
         <circle cx="${x}" cy="${y}" r="11" fill="${color}" stroke="#fff" stroke-width="2"/>
         <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11">${a.icon}</text>
@@ -2931,6 +2952,7 @@ function renderGuild(body) {
     const res = guildBossHit(S);
     if (res.ok) {
       toast(res.killed ? `👹 БОСС ПОВЕРЖЕН! +${GUILD_BOSS_CFG.rewardGold}💰 и ресурсы!` : `⚔️ ${res.dmg.toLocaleString()} урона боссу!`);
+      if (res.killed && typeof fxTriumph === "function") fxTriumph("bosskill");
     } else toast(res.why);
     render();
   };
@@ -2976,6 +2998,7 @@ function renderQuests(body) {
   body.querySelectorAll("[data-chest]").forEach(b => b.onclick = () => {
     const res = claimQuestChest(S, b.dataset.chest);
     toast(res.ok ? "🎁 Сундук открыт!" : res.why);
+    if (res.ok && typeof fxTriumph === "function") fxTriumph("chest");
     render();
   });
 }
@@ -3219,7 +3242,15 @@ function tick() {
   if (typeof rollWeather === "function") rollWeather(S);
   if (typeof rollWorldEvent === "function") rollWorldEvent(S);
   const newAch = (typeof checkAchievements === "function") ? checkAchievements(S) : [];
-  for (const a of newAch) toast(`🏆 Достижение: ${a.icon} ${a.name}!`);
+  for (const a of newAch) { toast(`🏆 Достижение: ${a.icon} ${a.name}!`); if (typeof fxTriumph === "function") fxTriumph("achievement"); }
+
+  // Левелап: сравниваем с прошлым значением (playerLevel — производная от зданий)
+  const curLvl = (typeof playerLevel === "function") ? playerLevel(S) : 1;
+  if (S._seenLvl && curLvl > S._seenLvl) {
+    chronicleAdd(S, "⭐", `Достигнут уровень ${curLvl}!`, false);
+    if (typeof fxTriumph === "function") fxTriumph("levelup");
+  }
+  S._seenLvl = curLvl;
 
   // бой из странствия: автопереход на экран подземелий
   if (S.dungeon && !S.dungeon.over && S.dungeon.fromJourney && screen !== "dungeons" && !mapInteracting) {

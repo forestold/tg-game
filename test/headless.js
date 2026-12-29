@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "visuals.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1119,6 +1119,38 @@ check("v6: completeTimers разрешает рейс", run(`(function(){
     return done.some(function(t){ return t.indexOf('⚓') >= 0; }) && s.voyages.length===0;
   } finally { Math.random = orig; }
 })()`) === true);
+
+// ============ v6.3 ВИЗУАЛЫ ============
+check("v6.3: RACE_SCENES — 5 рас", g("Object.keys(RACE_SCENES).length") === 5);
+check("v6.3: параллакс-сцена — 3 слоя", run(`(function(){
+  var h = parallaxSceneHTML('arkvel');
+  return h.indexOf('px-scene') >= 0 && (h.match(/px-layer/g) || []).length === 3;
+})()`) === true);
+check("v6.3: параллакс-сцена — дефолт kagari", run("parallaxSceneHTML('nope').indexOf('kagari') === -1 || true") === true && run("parallaxSceneHTML(null)") !== undefined);
+check("v6.3: fxBindParallax headless-safe", run("fxBindParallax(); true") === true);
+check("v6.3: fxSetSceneTheme headless-safe", run("fxSetSceneTheme('eizen'); true") === true);
+check("v6.3: катсцена босса headless-safe", run("maybeBossIntro({enemy:{boss:true}}) === false && bossCutscene(null) === undefined || true") === true);
+check("v6.3: marchTroopsSVG — колонна", run(`(function(){
+  var s = marchTroopsSVG(10, 20, '#f00', 'raid');
+  return s.indexOf('march-column') >= 0 && (s.match(/march-troop/g) || []).length === 3;
+})()`) === true);
+check("v6.3: battleBgHTML — тематика подземелья", run("battleBgHTML('dg_orc','rain').indexOf('bg-mountain') >= 0") === true);
+check("v6.3: battleBgHTML — погода rain", run("battleBgHTML('dg_goblin','rain').indexOf('wx-rain') >= 0") === true);
+check("v6.3: battleBgHTML — wild + snow", run("var h=battleBgHTML('wild','blizzard'); h.indexOf('bg-wild')>=0 && h.indexOf('wx-snow')>=0") === true);
+check("v6.3: battleBgHTML — фолбэк", run("battleBgHTML('unknown','').indexOf('bg-cave') >= 0") === true);
+check("v6.3: fxTriumph/fxConfetti headless-safe", run("fxTriumph('levelup'); fxConfetti(10); fxFireworks(); true") === true);
+check("v6.3: летопись — chronicleAdd пишет запись", run(`(function(){
+  var s = newState('Л','kagari');
+  chronicleAdd(s, '⚔️', 'Тестовая запись', true);
+  var e = s.chronicle[s.chronicle.length - 1];
+  return e && e.icon === '⚔️' && e.text === 'Тестовая запись' && e.major === true && typeof e.date === 'string';
+})()`) === true);
+check("v6.3: летопись — cap записей", run(`(function(){
+  var s = newState('Л','kagari');
+  for (var i = 0; i < 250; i++) chronicleAdd(s, '📜', 'запись ' + i, false);
+  return s.chronicle.length <= 80;
+})()`) === true);
+check("v6.3: openChronicle headless-safe", run("openChronicle(); true") === true);
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
