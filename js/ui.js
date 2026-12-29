@@ -940,7 +940,10 @@ function renderWorldMap(host) {
       </div>
       <div class="wm-sub">Найди выход 🚪. Шаг ⚡${MAP_STEP_COST}. На клетках — чудовища (иконка видна заранее), локации, ⚡-банки и 🎁-тайники. Туман войны раскрывается по мере хода.</div>
     </div>
-    <div class="wm-grid" style="--gw:${map.w}">${cells}</div>
+    <div class="wm-stage ${typeof cityDayPhase === "function" ? cityDayPhase() : "day"}">
+      <div class="wm-grid" style="--gw:${map.w}">${cells}</div>
+      <div class="wm-fx" aria-hidden="true"><span class="wm-cloud c1"></span><span class="wm-cloud c2"></span><span class="wm-cloud c3"></span></div>
+    </div>
     <div class="wm-log">${(map.log || []).slice(-6).map(l => `<div class="wm-log-line ${l.who}">${l.text}</div>`).join("")}</div>`;
 
   host.querySelectorAll("[data-wmcell]").forEach(el => {
