@@ -1883,3 +1883,44 @@ body::after {
 .plot[data-bs="banner"] .plot-art { transform-origin: 50% 92%; animation: fx-flag 2.6s ease-in-out infinite; }
 @keyframes fx-flag { 0%, 100% { transform: skewX(0deg) rotate(0deg); } 50% { transform: skewX(-5deg) rotate(-1.5deg); } }
 .plot[data-bs="tower"] .plot-art { transform-origin: 50% 100%; }
+
+
+/* ================= v6.1: БОЕВЫЕ ЭФФЕКТЫ (fx.js) ================= */
+.fx-float {
+  position: absolute; z-index: 60; pointer-events: none;
+  font-weight: 900; font-size: 20px; color: #ff8787;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .65), 0 0 2px rgba(0, 0, 0, .8);
+  animation: fx-rise 1s ease-out forwards;
+  white-space: nowrap;
+}
+.fx-float.crit { font-size: 29px; color: #ffd166; }
+.fx-float.hurt { color: #ff6b6b; }
+.fx-float.heal { color: #69db7c; }
+@keyframes fx-rise {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(.7); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -48px) scale(1); }
+}
+.fx-flash { animation: fx-flashanim .38s ease-out; }
+@keyframes fx-flashanim {
+  0% { filter: brightness(2.6) saturate(.35); transform: scale(1.06); }
+  100% { filter: none; transform: scale(1); }
+}
+.fx-shake { animation: fx-shakeanim .42s ease-in-out; }
+@keyframes fx-shakeanim {
+  0%, 100% { transform: translate(0, 0); }
+  18% { transform: translate(-6px, 3px); }
+  38% { transform: translate(5px, -3px); }
+  58% { transform: translate(-4px, 2px); }
+  78% { transform: translate(3px, -1px); }
+}
+.fx-part {
+  position: absolute; z-index: 61; pointer-events: none; font-size: 15px;
+  transform: translate(-50%, -50%);
+  animation: fx-partanim .85s ease-out forwards;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, .5));
+}
+@keyframes fx-partanim {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.5); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 20px)), calc(-50% + var(--dy, -20px))) scale(1.35); }
+}

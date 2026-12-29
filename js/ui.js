@@ -558,30 +558,29 @@ function renderCombat(host) {
 
   const fleeBtn = host.querySelector("[data-flee]");
   if (fleeBtn) fleeBtn.onclick = () => { dungeonAction(S, "flee"); render(); };
-  host.querySelectorAll("[data-cba]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, b.dataset.cba);
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-cbclass]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, "classAbility");
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-cbskill]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, "skill", { skillId: b.dataset.cbskill });
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-cbpot]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, "potion", { potionId: b.dataset.cbpot });
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-cbspell]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, "castSpell", { spellId: b.dataset.cbspell });
-    if (!res.ok) toast(res.why); else render();
-  });
-  host.querySelectorAll("[data-cbart]").forEach(b => b.onclick = () => {
-    const res = dungeonAction(S, "useArtifact", { artifactId: b.dataset.cbart });
-    if (!res.ok) toast(res.why); else render();
-  });
+  /* Обёртка действий с визуальными эффектами (fx.js): числа урона, вспышки, тряска, частицы. */
+  const fxRun = (fn, opts) => {
+    const d = S.dungeon;
+    const before = d ? { ehp: d.enemy ? d.enemy.hp : 0, ghp: d.gen ? d.gen.hp : 0 } : null;
+    const res = fn();
+    if (!res.ok) { toast(res.why); return; }
+    const o = Object.assign({}, opts || {});
+    const logs = d.log || [];
+    const last = logs[logs.length - 1];
+    if (last) {
+      if (/крит/i.test(last.text)) o.crit = true;
+      if (!o.magic && /урона/i.test(last.text)) { o.magic = true; o.magicChars = ["✦", "✧", "⋆"]; o.magicN = 6; }
+      if (!o.magic && /HP|маны/i.test(last.text)) { o.magic = true; o.magicChars = ["💚", "🔷"]; o.magicN = 5; o.magicTarget = "gen"; }
+    }
+    render();
+    if (typeof fxCombat === "function") fxCombat(host, before, o);
+  };
+  host.querySelectorAll("[data-cba]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, b.dataset.cba)));
+  host.querySelectorAll("[data-cbclass]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "classAbility"), { magic: true, magicChars: ["✨", "⭐", "💫"], magicN: 8 }));
+  host.querySelectorAll("[data-cbskill]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "skill", { skillId: b.dataset.cbskill })));
+  host.querySelectorAll("[data-cbpot]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "potion", { potionId: b.dataset.cbpot })));
+  host.querySelectorAll("[data-cbspell]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "castSpell", { spellId: b.dataset.cbspell }), { magic: true, magicChars: ["🔮", "✨", "⚡", "❄"], magicN: 9 }));
+  host.querySelectorAll("[data-cbart]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "useArtifact", { artifactId: b.dataset.cbart })));
 }
 
 function renderDungeonResult(host) {
