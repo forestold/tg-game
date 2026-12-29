@@ -336,7 +336,7 @@ function renderDungeons(host) {
     <div class="dng-head" style="--fc:${f.color}">
       <div class="dng-title">🕳️ Подземелья генералов</div>
       <div class="dng-sub">Спускай генералов под землю: трать энергию, сражайся с врагами, кастуй умения и получай снаряжение с артефактами.</div>
-      <div class="dng-stats">Спусков: <b>${dgStats.runs}</b> · Побед: <b>${dgStats.wins}</b> · 🧪${potions.hp || 0} 🔷${potions.mp || 0}</div>
+      <div class="dng-stats">Спусков: <b>${dgStats.runs || 0}</b> · Побед: <b>${dgStats.wins || 0}</b> · 🧪${potions.hp || 0} 🔷${potions.mp || 0}</div>
       ${S.journey ? (() => {
         const g = S.generals[S.journey.gi];
         const o = objById(S, S.journey.toId);
@@ -3151,7 +3151,7 @@ function renderQuests(body) {
     const complete = prog >= q.target;
     return `<div class="qrow ${complete ? "done" : ""}">
       <span>${claimed ? "✅" : complete ? "🎁" : "⬜"} ${q.icon || ""} ${q.text} <b>${prog}/${q.target}</b></span>
-      <span class="q-reward">${claimed ? "получено" : complete ? `<button class="btn ghost sm" data-claim="${q.id}" data-period="${period}">Забрать</button>` : Object.entries(q.reward).map(([r, v]) => r === "gold" ? `💰${v}` : `${RES_ICON[r] || ""}${v}`).join(" ")}</span>
+      <span class="q-reward">${claimed ? "получено" : complete ? `<button class="btn ghost sm" data-claim="${q.id}" data-period="${period}">Забрать</button>` : rewardHTML(q.reward)}</span>
     </div>`;
   };
   body.innerHTML = `
@@ -3561,7 +3561,7 @@ function weatherEventStrip() {
   if (!w && !ev) return "";
   const chips = [];
   if (w) chips.push(`<span class="chip">${w.icon} ${w.name}${w.dmgMul !== 1 ? ` · урон ×${w.dmgMul.toFixed(2)}` : ""}</span>`);
-  if (ev) chips.push(`<span class="chip" style="${ev.bad ? "color:#f87171" : "color:#4ade80"}">${ev.icon} ${ev.name}: ${ev.desc} · ещё ${fmtTime(Math.max(0, ev.until - now))}</span>`);
+  if (ev) { const evLeft = Math.max(0, ((S.worldEvent || {}).until || 0) - now); chips.push(`<span class="chip" style="${ev.bad ? "color:#f87171" : "color:#4ade80"}">${ev.icon} ${ev.name}: ${ev.desc} · ещё ${fmtTime(evLeft)}</span>`); }
   return `<section class="panel" style="padding:8px 12px"><div class="hh-chips">${chips.join("")}</div></section>`;
 }
 

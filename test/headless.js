@@ -1332,5 +1332,28 @@ check("v6.5: quest_all цель = длина QUESTS", run(`(function(){
   return p[1] === QUESTS.length && p[0] === QUESTS.filter(q => (s.quests||{})[q.id]).length;
 })()`) === true);
 
+check("v6.5: EFFECT_NAME покрывает все ключи бонусов гильдий/питомцев/достижений", run(`(function(){
+  var keys = new Set();
+  for (const g of GUILDS) Object.keys(g.bonus || {}).forEach(k => keys.add(k));
+  for (const p of PETS) Object.keys(p.bonus || {}).forEach(k => keys.add(k));
+  for (const a of ACHIEVEMENTS) Object.keys(a.bonus || {}).forEach(k => keys.add(k));
+  for (const k of keys) if (!EFFECT_NAME[k]) return false;
+  return keys.size >= 10;
+})()`) === true);
+
+check("v6.5: rewardHTML разворачивает вложенный res и не печатает [object Object]", run(`(function(){
+  var h1 = rewardHTML({ gold: 2000, res: { food: 1500 } });
+  if (h1.indexOf('[object') !== -1) return false;
+  if (h1.indexOf('2000') === -1 || h1.indexOf('1500') === -1) return false;
+  var h2 = rewardHTML({ wood: 100 });
+  if (h2.indexOf('100') === -1) return false;
+  return rewardHTML(null) === '' && rewardHTML({}) === '';
+})()`) === true);
+
+check("v6.5: все награды дневных/недельных квестов рендерятся без [object Object]", run(`(function(){
+  var all = DAILY_POOL.concat(WEEKLY_POOL);
+  return all.every(q => { var h = rewardHTML(q.reward); return h.indexOf('[object') === -1 && h.length > 0; });
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

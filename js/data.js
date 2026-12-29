@@ -10,6 +10,31 @@ const GAME_TITLE = "Королевства";
 
 const RES = ["wood", "stone", "iron", "food"];
 const RES_ICON = { wood: "🪵", stone: "🪨", iron: "⛏️", food: "🍖", gold: "💰" };
+
+/* v6.5: человеческие имена EFFECT-ключей (гильдии, питомцы, достижения, постройки).
+   Без этой карты рендер гильдии падал с ReferenceError: EFFECT_NAME is not defined. */
+const EFFECT_NAME = {
+  atk: "Атака", def: "Защита", gold: "Золото", wood: "Дерево", stone: "Камень",
+  iron: "Железо", food: "Еда", prod: "Добыча", loot: "Добыча", losses: "Потери",
+  buildSpeed: "Скорость стройки", trainSpeed: "Скорость найма", research: "Исследования",
+  skillPower: "Сила навыков", energyRegen: "Восстановление энергии", genXp: "Опыт генералов",
+  luck: "Удача", popCap: "Вместимость", hp: "Здоровье", mp: "Мана", speed: "Скорость", xp: "Опыт",
+  morale: "Боевой дух",
+};
+
+/* v6.5: рендер наград квестов/сундуков с вложенным res: {gold: 2000, res: {food: 1500}}.
+   Прямой Object.entries печатал «[object Object]». */
+function rewardHTML(reward) {
+  const parts = [];
+  for (const [r, v] of Object.entries(reward || {})) {
+    if (r === "res" && v && typeof v === "object") {
+      for (const [rr, vv] of Object.entries(v)) parts.push(`${RES_ICON[rr] || ""}${vv}`);
+    } else {
+      parts.push(`${RES_ICON[r] || ""}${v}`);
+    }
+  }
+  return parts.join(" ");
+}
 const RES_NAME = { wood: "Дерево", stone: "Камень", iron: "Железо", food: "Продовольствие", gold: "Золото" };
 
 /* ================= ФРАКЦИИ И РАСЫ ================= */
