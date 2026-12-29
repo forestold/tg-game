@@ -638,3 +638,17 @@ function ensureV6(s) {
   }
   return s;
 }
+
+/* Жизнь города: детерминированные оживления застроенного участка.
+   Чистая функция (HTML-фрагмент) — тестируется headless. */
+function townLifeHTML(st, dh, justBuilt) {
+  if (!st) return "";
+  let life = "";
+  if (dh % 3 === 0) life += `<span class="plot-smoke" aria-hidden="true"><i></i><i></i><i></i></span>`;
+  if (st.id === "tower") life += `<span class="plot-spark" aria-hidden="true">✨</span>`;
+  if (st.id === "garden") life += `<span class="plot-flutter" aria-hidden="true">🦋</span>`;
+  if (st.id === "gate") life += `<span class="plot-lantern" aria-hidden="true"></span>`;
+  if (st.id === "moat") life += `<span class="plot-glimmer" aria-hidden="true"></span>`;
+  if (justBuilt) life += `<span class="plot-burst" aria-hidden="true">✨🎉</span>`;
+  return life;
+}

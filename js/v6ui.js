@@ -207,6 +207,7 @@ function renderAbyss(host) {
 /* ================= ЗАСТРОЙКА ГОРОДА + ЭПОХИ ================= */
 
 let v6GridSel = -1; // выбранная ячейка сетки (-1 = нет)
+let v6LastBuild = { i: -1, t: 0 }; // последний построенный участок (для всплеска ✨🎉)
 
 /* ================= ГОРОД: ВИЗУАЛЬНАЯ КАРТА =================
    Ратуша в центре (2×2), вокруг — 60 участков застройки.
@@ -289,10 +290,13 @@ function renderTownMap(host) {
     const terr = villageTerrain(i);
     const decor = st ? null : villageDecor(i, terr);
     const dh = villageHash(i ^ 0x51ed270b);
+    // Жизнь города: дым, искры, бабочки, фонари — детерминированно по участку
+    const life = townLifeHTML(st, dh, v6LastBuild.i === i && Date.now() - v6LastBuild.t < 2500);
     html += `<button class="plot v-${terr} ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" data-bs="${st ? st.id : ""}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
       <span class="plot-ico">${st ? st.icon : ""}</span>
       ${aUrl ? `<img class="plot-art" src="${aUrl}" alt="" loading="lazy" onerror="this.remove()">` : ""}
       ${decor ? `<span class="plot-decor ${decor.cls}" style="left:${8 + (dh % 3) * 30}%;bottom:${4 + (dh % 2) * 8}%">${decor.e}</span>` : ""}
+      ${life}
       ${st ? "" : `<span class="plot-plus">+</span>`}
     </button>`;
   }
@@ -330,6 +334,7 @@ function renderTownMap(host) {
   });
   host.querySelectorAll("[data-abuild]").forEach(b => b.onclick = () => {
     const r = buildCityStruct(S, v6GridSel, b.dataset.abuild);
+    if (r.ok) v6LastBuild = { i: v6GridSel, t: Date.now() };
     toast(r.ok ? "🏗️ Построено!" : (r.why || "Не хватает ресурсов"));
     v6GridSel = -1;
     render();

@@ -235,6 +235,7 @@ function render() {
   else if (screen === "raid") renderRaids(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
+  else if (screen === "hall") renderHall(host);
   else if (screen === "campaign") renderCampaign(host);
   else if (screen === "fleet" && typeof renderFleet === "function") renderFleet(host);
   else if (screen === "abyss" && typeof renderAbyss === "function") renderAbyss(host);
@@ -902,10 +903,22 @@ function worldCellHtml(map, x, y) {
   const c = wCellAt(map, x, y);
   if (!c) return "";
   const isHero = (x === map.heroX && y === map.heroY);
+  const moved = map.prevX !== undefined && (map.prevX !== map.heroX || map.prevY !== map.heroY);
+  const isFootprint = !isHero && moved && x === map.prevX && y === map.prevY;
   if (!c.revealed) return `<div class="wm-cell fog" data-wmcell="1" data-wx="${x}" data-wy="${y}"></div>`;
   let cls = "wm-cell " + (c.terrain || "plains");
   let icon = "";
-  if (isHero) { icon = "🧝"; cls += " hero"; }
+  if (isHero) {
+    icon = "🧝"; cls += " hero";
+    if (map._stepAnim) {
+      // шаг из прошлой клетки: CSS-анимация скольжения
+      const sx = (map.prevX - x) * 100, sy = (map.prevY - y) * 100;
+      cls += " step";
+      icon = `<span class="hero-body">${icon}</span>`;
+      return `<div class="${cls}" data-wmcell="1" data-wx="${x}" data-wy="${y}" style="--sx:${sx}%;--sy:${sy}%">${icon}</div>`;
+    }
+  }
+  else if (isFootprint) { icon = "👣"; cls += " hero-foot"; }
   else if (c.type === "exit") { icon = "🚪"; cls += " exit"; }
   else if (c.type === "start") { icon = "🚩"; cls += " start"; }
   else if (c.type === "monster") {
@@ -939,6 +952,10 @@ function renderWorldMap(host) {
   const f = factionOf(S);
 
   let cells = "";
+  // Анимация шага — только один раз на реальное перемещение (сетка перерисовывается по тикру).
+  const stepKey = `${map.heroX},${map.heroY}`;
+  map._stepAnim = map._lastStepKey !== stepKey;
+  map._lastStepKey = stepKey;
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) cells += worldCellHtml(map, x, y);
 
   host.innerHTML = `
@@ -1544,6 +1561,7 @@ function renderHome(host) {
         <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
         <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
         <button class="quick-btn" data-go="social">📜<span>События</span></button>
+        <button class="quick-btn" data-go="hall">🏆<span>Зал славы</span></button>
         <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
       </div>
     </section>
@@ -1897,7 +1915,8 @@ function renderUnitList(body) {
           const avail = unitAvailable(S, u);
           const c = canTrain(S, u.id, 1);
           const cls = UNIT_CLASSES[u.cls];
-          return `<div class="ucard ${avail ? "" : "locked"}" data-ucard="${u.id}">
+          const holo = /_u8$/.test(u.id) ? " holo-card holo-legend" : /_u7$/.test(u.id) ? " holo-card holo-epic" : "";
+          return `<div class="ucard ${avail ? "" : "locked"}${holo}" data-ucard="${u.id}">
             <div class="uart">${unitArtSVG(S.faction, u.cls, u.id)}</div>
             <div class="uc-info">
               <div class="uc-top"><b>${u.name}</b><span class="uc-cls">${cls.icon} ${cls.name}</span></div>
@@ -2231,6 +2250,7 @@ function renderWorld(host) {
           <rect width="1000" height="700" fill="url(#mapbg)"/>
           <g id="worldG" transform="translate(${worldView.x},${worldView.y}) scale(${worldView.s})">
             <image class="map-world-art" href="assets/art/screens/map_world.webp" x="0" y="0" width="1000" height="700" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>
+            ${waterLifeSVG()}
             ${territoriesSVG()}
             ${TERRITORIES.map(t => {
               const fc = factionById(t.id);
@@ -2847,7 +2867,8 @@ function albumModal() {
         ${ARTIFACTS.map(a => {
           const seen = !!album[a.id];
           const cnt = owned[a.id] || 0;
-          return `<div class="alb-card ${seen ? "own r-" + a.rarity : "lock"}" title="${a.desc}">
+          const holo = seen && (a.rarity === "legendary" || a.rarity === "epic") ? " holo-card" : "";
+          return `<div class="alb-card ${seen ? "own r-" + a.rarity : "lock"}${holo}" title="${a.desc}">
             <div class="alb-ic">${seen ? a.icon : "❓"}</div>
             <div class="alb-nm">${seen ? a.name : "???"}</div>
             <div class="alb-rar" style="color:${RARITY_COLOR[a.rarity]}">${RARITY_NAME[a.rarity]}</div>
@@ -2857,6 +2878,11 @@ function albumModal() {
       </div>
     </div>`;
   const w = modalWrap(inner, "alb-modal");
+  // Самовставка: кнопка «Альбом» зовёт albumModal() и не получает DOM-узел
+  const closeBtn = w.querySelector("[data-close]");
+  if (closeBtn) closeBtn.onclick = () => w.remove();
+  w.addEventListener("click", (e) => { if (e.target === w) w.remove(); });
+  document.body.appendChild(w);
   setTimeout(() => {
     w.querySelectorAll("[data-compose]").forEach(b => b.onclick = () => {
       const res = composeSet(S, b.dataset.compose);
@@ -2868,6 +2894,64 @@ function albumModal() {
     });
   }, 0);
   return w;
+}
+
+/* ---------- Зал славы ---------- */
+function renderHall(host) {
+  const ach = S.ach || {};
+  const achDone = ACHIEVEMENTS.filter(a => ach[a.id]);
+  const album = S.album || {};
+  const owned = S.artifacts || {};
+  const legendaries = ARTIFACTS.filter(a => a.rarity === "legendary" && (owned[a.id] || album[a.id]));
+  const f = factionOf(S);
+  const castleLvl = (S.buildings || {}).castle || 1;
+  const records = [
+    { icon: "🏰", name: "Цитадель", val: `ур. ${castleLvl}` },
+    { icon: "🗺️", name: "Захваты", val: (S.captured || []).length },
+    { icon: "⚔️", name: "Убито чудовищ", val: S.monsterKills || 0 },
+    { icon: "📖", name: "Альбом", val: `${Object.keys(album).length}/${ARTIFACTS.length}` },
+    { icon: "🏆", name: "Достижения", val: `${achDone.length}/${ACHIEVEMENTS.length}` },
+    { icon: "🎖️", name: "Титул сезона", val: S.seasonTitle || "—" },
+  ];
+  host.innerHTML = `
+    <section class="panel hall-panel">
+      <div class="hall-crest">
+        <div class="hall-laurel">🏆</div>
+        <div class="hall-crest-info">
+          <b>${f.name}</b>
+          <span>${f.title || ""} · цитадель ур. ${castleLvl}</span>
+        </div>
+      </div>
+      <div class="hall-records">
+        ${records.map(r => `<div class="hall-rec"><span class="hr-ic">${r.icon}</span><b>${r.val}</b><span class="hr-nm">${r.name}</span></div>`).join("")}
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">✨ Легендарные реликвии <span class="head-note">${legendaries.length} в коллекции</span></div>
+      <div class="hall-legs">
+        ${legendaries.length ? legendaries.slice(0, 6).map(a => `
+          <div class="holo-card hall-pedestal" title="${a.desc}">
+            <div class="hp-ic">${a.icon}</div><div class="hp-nm">${a.name}</div>
+          </div>`).join("") : `<p class="empty">Легендарные реликвии ещё не найдены. Альбом ждёт.</p>`}
+      </div>
+      <div class="ip-actions"><button class="btn ghost" data-hallalbum="1">📖 Открыть альбом артефактов</button></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">🏅 Достижения <span class="head-note">${achDone.length}/${ACHIEVEMENTS.length}</span></div>
+      <div class="hall-ach">
+        ${ACHIEVEMENTS.map(a => {
+          const done = !!ach[a.id];
+          return `<div class="hall-ach-card ${done ? "on" : ""}" title="${a.desc}">
+            <span class="ha-ic">${done ? a.icon : "🔒"}</span>
+            <b>${a.name}</b>
+            <span class="ha-desc">${a.desc}</span>
+            ${a.title ? `<span class="ha-title">«${a.title}»</span>` : ""}
+          </div>`;
+        }).join("")}
+      </div>
+    </section>`;
+  const albBtn = host.querySelector("[data-hallalbum]");
+  if (albBtn) albBtn.onclick = () => albumModal();
 }
 
 /* ---------- Социум ---------- */
@@ -3285,6 +3369,8 @@ function boot() {
   showOnboarding();
   setInterval(tick, 1000);
   window.addEventListener("beforeunload", () => { if (S) save(S); });
+  if (typeof fxStartFlybys === "function") fxStartFlybys();
+  if (typeof fxInitHolo === "function") fxInitHolo();
 }
 
 document.addEventListener("DOMContentLoaded", boot);

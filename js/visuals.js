@@ -280,3 +280,106 @@ function openChronicle() {
     if (e.target.closest("[data-close]") || e.target === w) w.remove();
   });
 }
+
+/* ================= v6.3: Живой мир — пролёты, голо-карты ================= */
+
+/* Пролёт монстра: тень дракона/птицы изредка скользит по экрану.
+   Фоновая жизнь мира: запуск из boot, случайный интервал 40–90с. */
+let flybyTimer = null;
+function fxStartFlybys() {
+  if (flybyTimer || typeof document === "undefined" || !document.body) return;
+  const loop = () => {
+    flybyTimer = setTimeout(() => {
+      try { fxMonsterFlyby(); } catch (e) { /* headless/ошибка — гасим */ }
+      loop();
+    }, 40000 + Math.random() * 50000);
+  };
+  loop();
+}
+function fxStopFlybys() {
+  if (flybyTimer) { clearTimeout(flybyTimer); flybyTimer = null; }
+}
+
+/* Разовый пролёт. opts.dir: 1 (слева направо) / -1. Возвращает true если запущен. */
+function fxMonsterFlyby(opts) {
+  if (typeof document === "undefined" || !document.body) return false;
+  if (document.querySelector(".monster-flyby")) return false;
+  const o = opts || {};
+  const dir = o.dir || (Math.random() < 0.5 ? 1 : -1);
+  const icons = ["🐉", "🦅", "🦇", "🐲"];
+  const icon = o.icon || icons[Math.floor(Math.random() * icons.length)];
+  const layer = document.createElement("div");
+  layer.className = "monster-flyby" + (dir < 0 ? " rev" : "");
+  layer.innerHTML = `<span class="flyby-shadow">${icon}</span>`;
+  document.body.appendChild(layer);
+  const remove = () => { if (layer.parentNode) layer.remove(); };
+  layer.addEventListener("animationend", remove);
+  setTimeout(remove, 12000); // страховка
+  return true;
+}
+
+/* Голо-карты: 3D-наклон + перелив от курсора/пальца.
+   Один делегированный слушатель на все .holo-card. */
+let holoRaf = 0;
+function fxInitHolo() {
+  if (typeof document === "undefined" || !document.body) return;
+  if (document.documentElement.dataset.holoBound === "1") return;
+  document.documentElement.dataset.holoBound = "1";
+  let pending = null;
+  const apply = () => {
+    holoRaf = 0;
+    if (!pending) return;
+    const { el, x, y } = pending;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const px = Math.min(1, Math.max(0, (x - r.left) / r.width));
+    const py = Math.min(1, Math.max(0, (y - r.top) / r.height));
+    el.style.setProperty("--hx", (px * 100).toFixed(1) + "%");
+    el.style.setProperty("--hy", (py * 100).toFixed(1) + "%");
+    el.style.setProperty("--rx", ((0.5 - py) * 14).toFixed(2) + "deg");
+    el.style.setProperty("--ry", ((px - 0.5) * 14).toFixed(2) + "deg");
+  };
+  document.addEventListener("pointermove", (e) => {
+    const el = e.target.closest ? e.target.closest(".holo-card") : null;
+    if (!el) return;
+    pending = { el, x: e.clientX, y: e.clientY };
+    if (!holoRaf) holoRaf = requestAnimationFrame(apply);
+  }, { passive: true });
+  document.addEventListener("pointerleave", (e) => {
+    const el = e.target.closest ? e.target.closest(".holo-card") : null;
+    if (el) { el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg"); }
+  }, true);
+}
+
+/* Живая вода карты: волны в акваториях, покачивающиеся корабли,
+   плывущие тени облаков. Позиции — по реальным водам арта map_world.webp. */
+function waterLifeSVG() {
+  const wavePath = (x, y, w) => {
+    let d = `M${x},${y}`;
+    for (let i = 0; i < w / 40; i++) d += " q10,-7 20,0 q10,7 20,0";
+    return d;
+  };
+  const bands = [
+    { x: 10, y: 120, w: 100, dur: 7 },   // западное море
+    { x: 10, y: 260, w: 100, dur: 9 },
+    { x: 600, y: 90, w: 160, dur: 8 },   // северо-восточное море
+    { x: 760, y: 190, w: 140, dur: 10 },
+    { x: 150, y: 540, w: 100, dur: 11 }, // южное озеро
+  ];
+  const waves = bands.map(b => `
+    <g class="wave-band" style="animation-duration:${b.dur}s">
+      <path d="${wavePath(b.x, b.y, b.w)}" fill="none" stroke="#7dd3fc" stroke-width="2" opacity=".35" stroke-linecap="round"/>
+      <path d="${wavePath(b.x + 14, b.y + 12, b.w - 20)}" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity=".22" stroke-linecap="round"/>
+    </g>`).join("");
+  const ships = `
+    <g class="map-ship" transform="translate(70,165)"><g class="ship-bob"><text text-anchor="middle" font-size="22">⛵</text></g></g>
+    <g class="map-ship s2" transform="translate(830,120)"><g class="ship-bob"><text text-anchor="middle" font-size="26">🚢</text></g></g>
+    <g class="map-ship s3" transform="translate(205,548)"><g class="ship-bob"><text text-anchor="middle" font-size="16">🛶</text></g></g>`;
+  const shadows = `
+    <g class="map-cloudshadows">
+      <ellipse class="cshadow" cx="0" cy="180" rx="170" ry="38"/>
+      <ellipse class="cshadow cs2" cx="0" cy="430" rx="130" ry="30"/>
+    </g>`;
+  return `<g class="map-water" aria-hidden="true">${waves}${ships}</g>${shadows}`;
+}
+

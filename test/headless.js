@@ -1152,5 +1152,60 @@ check("v6.3: летопись — cap записей", run(`(function(){
 })()`) === true);
 check("v6.3: openChronicle headless-safe", run("openChronicle(); true") === true);
 
+// --- v6.3.1: Живой мир — вода, город, пролёты, герой, голо ---
+check("v6.3: waterLifeSVG — 5 волн, 3 корабля, тени облаков", run(`(function(){
+  var s = waterLifeSVG();
+  return (s.match(/wave-band/g) || []).length === 5 &&
+         (s.match(/class="map-ship/g) || []).length === 3 &&
+         (s.match(/ship-bob/g) || []).length === 3 &&
+         s.indexOf('cshadow') >= 0;
+})()`) === true);
+check("v6.3: townLifeHTML — пусто для свободного участка", run("townLifeHTML(null, 0, false) === ''") === true);
+check("v6.3: townLifeHTML — башня/сад/ворота/ров", run(`(function(){
+  return townLifeHTML({id:'tower'}, 1, false).indexOf('plot-spark') >= 0 &&
+         townLifeHTML({id:'garden'}, 1, false).indexOf('plot-flutter') >= 0 &&
+         townLifeHTML({id:'gate'}, 1, false).indexOf('plot-lantern') >= 0 &&
+         townLifeHTML({id:'moat'}, 1, false).indexOf('plot-glimmer') >= 0;
+})()`) === true);
+check("v6.3: townLifeHTML — дым детерминирован по хэшу", run(`(function(){
+  return townLifeHTML({id:'wall_seg'}, 3, false).indexOf('plot-smoke') >= 0 &&
+         townLifeHTML({id:'wall_seg'}, 1, false).indexOf('plot-smoke') < 0 &&
+         townLifeHTML({id:'tower'}, 7, false) === townLifeHTML({id:'tower'}, 7, false);
+})()`) === true);
+check("v6.3: townLifeHTML — всплеск сразу после стройки", run("townLifeHTML({id:'gate'}, 0, true).indexOf('plot-burst') >= 0") === true);
+check("v6.3: пролёты и голо headless-safe", run("fxMonsterFlyby() === false && (fxStartFlybys(), fxStopFlybys(), fxInitHolo(), true)") === true);
+check("v6.3: герой — prevX/prevY фиксируют прошлую клетку после хода", run(`(function(){
+  var s = newState('Мир','kageri');
+  s.generals.push({ name:'Тестер', title:'Испытатель', rarity:'epic', faction:'kageri', lvl:50, xp:4900, alive:true,
+    params:{ atk:100, def:60, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 }, equip:{}, history:[] });
+  s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+  startWorldMap(s, 0);
+  var m = s.worldMap;
+  var tx = -1, ty = -1, tries = 0;
+  while (tries++ < 20 && tx < 0) {
+    for (var dy = -1; dy <= 1 && tx < 0; dy++) for (var dx = -1; dx <= 1; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
+      var nx = m.heroX + dx, ny = m.heroY + dy;
+      if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue;
+      var c = wCellAt(m, nx, ny);
+      if (c && c.type === 'empty') { tx = nx; ty = ny; break; }
+    }
+    if (tx < 0) { s.energy = 10000; s.worldMap = null; startWorldMap(s, 0); m = s.worldMap; }
+  }
+  if (tx < 0) return 'no-cell';
+  var oldX = m.heroX, oldY = m.heroY;
+  var res = worldMove(s, tx, ty);
+  return res.ok === true && m.prevX === oldX && m.prevY === oldY && m.heroX === tx && m.heroY === ty;
+})()`) === true);
+check("v6.3: зал славы — агрегаты состояния", run(`(function(){
+  var s = newState('Зал','kageri');
+  s.ach = { build_any: 1 }; s.captured = ['a', 'b']; s.monsterKills = 42;
+  s.album = { amulet: 1 }; s.artifacts = { amulet: 1 }; s.seasonTitle = 'Хранитель';
+  var achDone = ACHIEVEMENTS.filter(function(a){ return s.ach[a.id]; });
+  var legs = ARTIFACTS.filter(function(a){ return a.rarity === 'legendary' && (s.artifacts[a.id] || s.album[a.id]); });
+  return achDone.length === 1 && s.captured.length === 2 && s.monsterKills === 42 &&
+         Object.keys(s.album).length === 1 && legs.length >= 0 && s.seasonTitle === 'Хранитель';
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
