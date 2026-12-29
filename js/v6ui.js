@@ -420,9 +420,15 @@ function renderCards(host) {
     render();
   });
   host.querySelectorAll("[data-avlvl]").forEach(b => b.onclick = () => {
-    const r = cardLevelUp(S, b.dataset.avlvl);
-    toast(r.ok ? `⬆️ Карта ${unitDef(b.dataset.avlvl).name}: уровень ${r.lvl}!` : r.why);
+    const uid = b.dataset.avlvl;
+    const r = cardLevelUp(S, uid);
+    toast(r.ok ? `⬆️ Карта ${unitDef(uid).name}: уровень ${r.lvl}!` : r.why);
     render();
+    /* Искры при повышении уровня карты */
+    if (r.ok && typeof fxBurst === "function") {
+      const el = document.querySelector(`[data-avlvl="${uid}"]`);
+      if (el) fxBurst(host, `[data-avlvl="${uid}"]`, ["⬆️", "✨", "⭐"], 6);
+    }
   });
 
   // пикер слота
@@ -443,10 +449,20 @@ function renderCards(host) {
     picker.querySelectorAll("[data-apick]").forEach(b => b.onclick = () => {
       const val = b.dataset.apick;
       if (val === "-1") { v6SlotPick = -1; render(); return; }
+      const slotIdx = v6SlotPick;
       const r = deckSet(S, v6SlotPick, val || null);
       toast(r.ok ? "🃏 Колода обновлена" : r.why);
       v6SlotPick = -1;
       render();
+      /* Раскрытие: флип слота + искры при успешной установке карты */
+      if (r.ok && val) {
+        const el = document.querySelector(`[data-aslot="${slotIdx}"]`);
+        if (el) {
+          el.classList.add("fx-flip");
+          setTimeout(() => el.classList.remove("fx-flip"), 750);
+          if (typeof fxBurst === "function") fxBurst(host, `[data-aslot="${slotIdx}"]`, ["✦", "🃏", "✨", "⭐"], 7);
+        }
+      }
     });
   }
 }
