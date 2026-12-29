@@ -998,6 +998,9 @@ function startDungeon(s, dungeonId, gi) {
   };
   s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
   s.dungeonStats.runs++;
+  s.dungeonStats.per = s.dungeonStats.per || {};
+  const per = s.dungeonStats.per[dg.id] = s.dungeonStats.per[dg.id] || { runs: 0, wins: 0 };
+  per.runs++;
   return { ok: true };
 }
 
@@ -1109,6 +1112,9 @@ function finishDungeonWin(s, d, log) {
 
   s.dungeonStats = s.dungeonStats || { runs: 0, wins: 0 };
   s.dungeonStats.wins++;
+  s.dungeonStats.per = s.dungeonStats.per || {};
+  const perW = s.dungeonStats.per[dg.id] = s.dungeonStats.per[dg.id] || { runs: 0, wins: 0 };
+  perW.wins++;
   g.history = g.history || [];
   g.history.push({ text: dg.kind === "combat" ? `Зачищена локация: ${dg.name}` : `Пройдено подземелье: ${dg.name}`, ts: Date.now() });
 

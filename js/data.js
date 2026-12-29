@@ -1261,6 +1261,7 @@ const ACHIEVEMENTS = [
   { id: "dg_first", name: "Первый спуск", icon: "🕳️", desc: "Победи в подземелье", check: s => (s.dungeonStats || {}).wins >= 1, bonus: { loot: 0.01 }, title: "Искатель" },
   { id: "dg_10", name: "Подземный исследователь", icon: "🔦", desc: "10 побед в подземельях", check: s => (s.dungeonStats || {}).wins >= 10, bonus: { loot: 0.02 }, title: "Искатель глубин" },
   { id: "dg_50", name: "Повелитель глубин", icon: "🌋", desc: "50 побед в подземельях", check: s => (s.dungeonStats || {}).wins >= 50, bonus: { loot: 0.05 }, title: "Повелитель глубин" },
+  { id: "dg_all5", name: "Покоритель пяти бездн", icon: "🌌", desc: "Пройди все 5 подземелий (⭐ на карточках)", check: s => DUNGEONS.every(d => (s.cleared || {})[d.id]), bonus: { loot: 0.05 }, title: "Покоритель бездн" },
   { id: "depth_5", name: "Глубже!", icon: "⬇️", desc: "Достигни 5 этажа подземелья", check: s => (s.depthRecord || 0) >= 5, bonus: { atk: 0.01 }, title: "Родокопатель" },
   { id: "depth_8", name: "Бездна зовёт", icon: "🌀", desc: "Достигни 8 этажа подземелья", check: s => (s.depthRecord || 0) >= 8, bonus: { atk: 0.03 }, title: "Ходящая бездна" },
   { id: "kills_100", name: "Охотник", icon: "🏹", desc: "Убей 100 чудовищ", check: s => (s.monsterKills || 0) + Object.values(s.kills || {}).reduce((a, b) => a + b, 0) >= 100, bonus: { loot: 0.02 }, title: "Охотник" },

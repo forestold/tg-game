@@ -318,6 +318,25 @@ check("экспедиция стартовала", exp.ok === true);
   check("dungeon: первое прохождение ×2 золото", JSON.parse(fcRes).g1 === 240);
   check("dungeon: повтор без бонуса", JSON.parse(fcRes).g2 === 120 && !JSON.parse(fcRes).fc2);
   check("dungeon: отметка cleared + флаг firstClear", JSON.parse(fcRes).cleared && JSON.parse(fcRes).fc1);
+  // per-dungeon статистика + достижение «Покоритель пяти бездн»
+  var perRes = run(`
+    var s = newState('ТестПер','noktari');
+    var f = factionOf(s); var t = f.generals[0];
+    s.generals.push({name:t.name,title:t.title,rarity:t.rarity,faction:f.id,lvl:20,xp:0,alive:true,params:Object.assign({},t.params),equip:{},cls:null,history:[]});
+    s.energy = 100;
+    startDungeon(s, 'dg_goblin', 0);
+    finishDungeonWin(s, {dungeonId:'dg_orc', gi:0, floor:1}, []);
+    JSON.stringify({ gr: s.dungeonStats.per.dg_goblin.runs, ow: s.dungeonStats.per.dg_orc.wins });
+  `);
+  check("dungeon: per-dungeon статистика (runs/wins)", JSON.parse(perRes).gr === 1 && JSON.parse(perRes).ow === 1);
+  var achRes = run(`
+    var a = ACHIEVEMENTS.find(x => x.id === 'dg_all5');
+    var s1 = newState('ТестАч1','noktari');
+    var s2 = newState('ТестАч2','noktari');
+    s2.cleared = {}; DUNGEONS.forEach(d => s2.cleared[d.id] = 1);
+    JSON.stringify({ neg: a.check(s1), pos: a.check(s2), title: a.title });
+  `);
+  check("достижение: Покоритель пяти бездн", !JSON.parse(achRes).neg && JSON.parse(achRes).pos && JSON.parse(achRes).title === "Покоритель бездн");
   check("подземелье: у каждого враги и босс", run(`DUNGEONS.every(d => DUNGEON_ENEMIES[d.tier] && DUNGEON_BOSSES[d.tier])`));
   check("подземелье: награды валидны", run(`DUNGEONS.every(d => d.reward.gold[0] <= d.reward.gold[1] && d.reward.xp > 0 && d.rooms >= 3)`));
   check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));

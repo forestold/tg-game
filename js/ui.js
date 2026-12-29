@@ -369,6 +369,7 @@ function renderDungeons(host) {
             <span>${resStr}</span>
             <span>✨${dg.reward.xp} XP</span>
             <span>🎁 ${Math.round(dg.reward.artChance * 100)}%</span>
+            ${(S.dungeonStats && S.dungeonStats.per && S.dungeonStats.per[dg.id] && S.dungeonStats.per[dg.id].runs) ? `<span title="Побег / всего">🏆 ${S.dungeonStats.per[dg.id].wins}/${S.dungeonStats.per[dg.id].runs}</span>` : ""}
             ${S.cleared && S.cleared[dg.id] ? "" : `<span class="dng-fc" title="Первое прохождение — двойное золото">⭐×2</span>`}
           </div>
           <div class="dng-card-foot">
