@@ -1298,5 +1298,39 @@ check("v6.5: fxHaptic уважает выключенную хаптику и н
   finally { S = oldS; }
 })()`) === true);
 
+check("v6.5: ACH_PROG покрывает измеримые достижения и не бросает", run(`(function(){
+  var s = newState('Прогресс','eizen');
+  var withProg = ACHIEVEMENTS.filter(a => a.prog).length;
+  if (withProg < 30) return false;
+  for (const a of ACHIEVEMENTS) {
+    if (!a.prog) continue;
+    var p = a.prog(s);
+    if (!Array.isArray(p) || p.length !== 2) return false;
+    if (!Number.isFinite(p[0]) || p[0] < 0) return false;
+    if (!Number.isFinite(p[1]) || p[1] <= 0) return false;
+  }
+  return true;
+})()`) === true);
+
+check("v6.5: булевы достижения не имеют прогресса", run(`(function(){
+  var ids = ['art_legend','set_first','spec_any'];
+  return ids.every(id => { var a = ACHIEVEMENTS.find(x => x.id === id); return a && !a.prog; });
+})()`) === true);
+
+check("v6.5: прогресс движется от состояния", run(`(function(){
+  var s = newState('Прогресс','eizen');
+  s.dungeonStats = { wins: 4 }; s.depthRecord = 6; s.raidWins = 2;
+  var dg10 = ACHIEVEMENTS.find(a => a.id === 'dg_10').prog(s);
+  var d5 = ACHIEVEMENTS.find(a => a.id === 'depth_5').prog(s);
+  var raid = ACHIEVEMENTS.find(a => a.id === 'raid_10').prog(s);
+  return dg10[0] === 4 && dg10[1] === 10 && d5[0] === 6 && raid[0] === 2;
+})()`) === true);
+
+check("v6.5: quest_all цель = длина QUESTS", run(`(function(){
+  var s = newState('Прогресс','eizen');
+  var p = ACHIEVEMENTS.find(a => a.id === 'quest_all').prog(s);
+  return p[1] === QUESTS.length && p[0] === QUESTS.filter(q => (s.quests||{})[q.id]).length;
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

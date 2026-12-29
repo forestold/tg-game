@@ -1254,6 +1254,48 @@ const ACHIEVEMENTS = [
   { id: "bestiary_half", name: "Знаток тварей", icon: "📖", desc: "Заполни половину бестиария", check: s => Object.entries(s.kills || {}).filter(([id, n]) => n > 0 && monsterDef(id)).length >= Math.ceil(MONSTERS.length / 2), bonus: { loot: 0.03 }, title: "Бестиарий" },
 ];
 
+/* v6.5: прогресс достижений — [текущее, цель] для баров в UI.
+   Булевы достижения (легендарка, сет, специализация) прогресса не имеют. */
+const _achBuilds = s => Object.values(s.buildings || {}).filter(l => l > 0).length;
+const _achTrained = s => Object.values(s.trainedTotal || {}).reduce((a, b) => a + b, 0);
+const ACH_PROG = {
+  build_any: s => [_achBuilds(s), 5],
+  build_10: s => [_achBuilds(s), 10],
+  build_20: s => [_achBuilds(s), 16],
+  townhall3: s => [(s.buildings || {}).townhall || 0, 3],
+  market2: s => [(s.buildings || {}).market || 0, 2],
+  guild3: s => [(s.buildings || {}).mage_guild || 0, 3],
+  wall3: s => [(s.buildings || {}).wall || 0, 3],
+  army_20: s => [_achTrained(s), 20],
+  army_100: s => [_achTrained(s), 100],
+  army_500: s => [_achTrained(s), 500],
+  power_800: s => { const p = armyPower(s); return [p.atk + p.def, 800]; },
+  dg_first: s => [(s.dungeonStats || {}).wins || 0, 1],
+  dg_10: s => [(s.dungeonStats || {}).wins || 0, 10],
+  dg_50: s => [(s.dungeonStats || {}).wins || 0, 50],
+  depth_5: s => [s.depthRecord || 0, 5],
+  depth_8: s => [s.depthRecord || 0, 8],
+  kills_100: s => [(s.monsterKills || 0) + Object.values(s.kills || {}).reduce((a, b) => a + b, 0), 100],
+  art_10: s => [Object.keys(s.artifacts || {}).length, 10],
+  art_30: s => [Object.keys(s.artifacts || {}).length, 30],
+  cap_3: s => [(s.captured || []).length, 3],
+  cap_10: s => [(s.captured || []).length, 10],
+  scout_5: s => [(s.scouted || []).length, 5],
+  quest_all: s => [QUESTS.filter(q => (s.quests || {})[q.id]).length, QUESTS.length],
+  research_5: s => [(s.researchDone || []).length, 5],
+  research_10: s => [(s.researchDone || []).length, 10],
+  gold_10k: s => [s.res ? s.res.gold || 0 : 0, 10000],
+  res_5k: s => [Math.max(0, ...Object.values(s.res || {})), 5000],
+  rate_50: s => [rates(s).gold, 50],
+  raid_first: s => [s.raidWins || 0, 1],
+  raid_10: s => [s.raidWins || 0, 10],
+  streak_7: s => [(s.streak || {}).count || 0, 7],
+  streak_30: s => [(s.streak || {}).count || 0, 30],
+  spells_3: s => [Object.keys(s.spells || {}).length, 3],
+  bestiary_half: s => [Object.entries(s.kills || {}).filter(([id, n]) => n > 0 && monsterDef(id)).length, Math.ceil(MONSTERS.length / 2)],
+};
+for (const a of ACHIEVEMENTS) if (ACH_PROG[a.id]) a.prog = ACH_PROG[a.id];
+
 const STREAK_REWARDS = [
   { gold: 200 },
   { gold: 400, wood: 300 },

@@ -3031,10 +3031,13 @@ function renderHall(host) {
       <div class="hall-ach">
         ${ACHIEVEMENTS.map(a => {
           const done = !!ach[a.id];
+          const pr = !done && a.prog ? a.prog(S) : null;
+          const pct = pr ? Math.max(0, Math.min(100, Math.round(pr[0] / pr[1] * 100))) : 0;
           return `<div class="hall-ach-card ${done ? "on" : ""}" title="${a.desc}">
             <span class="ha-ic">${done ? a.icon : "🔒"}</span>
             <b>${a.name}</b>
             <span class="ha-desc">${a.desc}</span>
+            ${pr ? `<span class="ha-prog"><i style="width:${pct}%"></i><em>${pr[0].toLocaleString("ru-RU")}/${pr[1].toLocaleString("ru-RU")}</em></span>` : ""}
             ${a.title ? `<span class="ha-title">«${a.title}»</span>` : ""}
           </div>`;
         }).join("")}
@@ -3331,9 +3334,11 @@ function renderEvents(body) {
       <div class="qlist">
         ${ACHIEVEMENTS.map(a => {
           const done = !!(S.ach || {})[a.id];
+          const pr = !done && a.prog ? a.prog(S) : null;
+          const pct = pr ? Math.max(0, Math.min(100, Math.round(pr[0] / pr[1] * 100))) : 0;
           return `<div class="qrow ${done ? "done" : ""}">
-            <span>${done ? "✅" : "⬜"} ${a.icon} <b>${a.name}</b> — ${a.desc}</span>
-            <span class="q-reward">${done ? `«${a.title}»` : "—"}</span>
+            <span>${done ? "✅" : "⬜"} ${a.icon} <b>${a.name}</b> — ${a.desc}${pr ? ` <b class="q-prog">${pr[0].toLocaleString("ru-RU")}/${pr[1].toLocaleString("ru-RU")}</b>` : ""}</span>
+            <span class="q-reward">${done ? `«${a.title}»` : (pr ? `<span class="ha-prog sm"><i style="width:${pct}%"></i></span>` : "—")}</span>
           </div>`;
         }).join("")}
       </div>
