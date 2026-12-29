@@ -1263,5 +1263,40 @@ check("v6.4: при S.sound=false звук молчит и не бросает",
   finally { S = oldS; }
 })()`) === true);
 
+/* ---- v6.5: хадптики, экспорт/импорт сейва ---- */
+
+check("v6.5: haptics по умолчанию включены", run(`newState('Т','kageri').haptics === true`) === true);
+
+check("v6.5: exportSave/importSave — круговой прогон", run(`(function(){
+  var s = newState('Копия','eizen');
+  s.gold = 777; s.generals = [];
+  var code = exportSave(s);
+  var res = importSave(code);
+  return res.ok && res.s.nickname === 'Копия' && res.s.gold === 777;
+})()`) === true);
+
+check("v6.5: importSave отклоняет мусор", run(`!importSave('{broken').ok && !importSave('{"version":99}').ok && !importSave('null').ok`) === true);
+
+check("v6.5: load() достраивает haptics в старых сейвах", run(`(function(){
+  var s = newState('Старик','arkvel');
+  delete s.haptics;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  var l = load();
+  var ok1 = l && l.haptics === true;
+  s.haptics = false;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  var l2 = load();
+  return ok1 && l2 && l2.haptics === false;
+})()`) === true);
+
+check("v6.5: fxHaptic уважает выключенную хаптику и не бросает", run(`(function(){
+  var s = newState('Тихий','noktari'); s.haptics = false;
+  var oldS = (typeof S !== "undefined") ? S : null;
+  S = s;
+  try { fxHaptic('light'); fxHaptic('heavy'); return true; }
+  catch (e) { return false; }
+  finally { S = oldS; }
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -395,6 +395,8 @@ function waterLifeSVG() {
 function fxHaptic(type) {
   if (typeof document === "undefined") return;
   try {
+    /* v6.5: увааем переключатель хаптики */
+    if (typeof S !== "undefined" && S && S.haptics === false) return;
     if (typeof TG !== "undefined" && TG && typeof TG.haptic === "function") TG.haptic(type || "light");
   } catch (e) {}
 }

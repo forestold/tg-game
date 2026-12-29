@@ -21,8 +21,11 @@ const TG = (() => {
       }).forEach(([k, v]) => v && root.style.setProperty(k, v));
     };
     applyTheme();
-    webapp.onThemeChanged(applyTheme);
-    webapp.BackButton.onClick(() => { if (window.appBack) window.appBack(); else webapp.close(); });
+    /* Guard: onThemeChanged/BackButton есть не во всех версиях SDK WebView */
+    if (typeof webapp.onThemeChanged === "function") webapp.onThemeChanged(applyTheme);
+    if (webapp.BackButton && typeof webapp.BackButton.onClick === "function") {
+      webapp.BackButton.onClick(() => { if (window.appBack) window.appBack(); else webapp.close(); });
+    }
   };
 
   const haptic = (type = "light") => {

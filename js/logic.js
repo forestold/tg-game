@@ -959,7 +959,7 @@ function makeEnemy(dg, room, floor) {
     base = isBoss ? DUNGEON_BOSSES[dg.tier] : pool[Math.floor(Math.random() * pool.length)];
   }
   const scale = 1 + (room - 1) * 0.06;
-  const floorScale = 1 + ((floor || 1) - 1) * 0.22; // каждый этаж глубже — враги сильнее
+  const floorScale = 1 + ((floor || 1) - 1) * 0.12; // каждый этаж глубже — враги сильнее (v6.5: было 0.22 — тир 4 стал непроходимым)
   return {
     id: base.id, name: base.name, icon: base.icon, boss: !!base.boss, wild: dg.kind === "combat",
     maxHp: Math.round(base.hp * scale * floorScale), hp: Math.round(base.hp * scale * floorScale),

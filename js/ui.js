@@ -204,6 +204,7 @@ function render() {
       </div>
       <div class="tb-right">
         <button class="tb-sound" data-sndtoggle="1" title="Звук">${(typeof S !== "undefined" && S && S.sound === false) ? "🔇" : "🔊"}</button>
+        <button class="tb-sound" data-hptoggle="1" title="Вибрация">${(typeof S !== "undefined" && S && S.haptics === false) ? "📴" : "📳"}</button>
         <button class="tb-gold" data-resdetail="1">💰 ${Math.floor(S.res.gold)}</button>
         <div class="tb-energy" title="${f.energyName}">
           <span>${f.energyIcon} ${S.energy || 0}</span>
@@ -251,6 +252,14 @@ function render() {
   $$("[data-resdetail]").forEach(el => el.onclick = () => { showResDetail = true; render(); });
   $$("[data-sndtoggle]").forEach(el => el.onclick = () => {
     if (typeof Snd !== "undefined") Snd.toggle();
+    render();
+  });
+  /* v6.5: переключатель вибрации */
+  $$("[data-hptoggle]").forEach(el => el.onclick = () => {
+    S.haptics = S.haptics === false;
+    save(S);
+    if (S.haptics && typeof fxHaptic === "function") fxHaptic("medium");
+    toast(S.haptics ? "📳 Вибрация включена" : "📴 Вибрация выключена");
     render();
   });
 
@@ -3335,10 +3344,60 @@ function renderSettings(body) {
     <section class="panel">
       <div class="panel-head">⚙️ Настройки</div>
       <div class="set-row">
+        <button class="btn" data-exp="1">💾 Экспорт сейва</button>
+        <button class="btn" data-imp="1">📥 Импорт сейва</button>
+      </div>
+      <p class="empty">Экспорт сохраняет ваш мир в текст — вставьте его на другом устройстве, чтобы продолжить. Защита от очистки кэша Telegram.</p>
+      <div class="set-row">
         <button class="btn danger" data-reset="1">🗑️ Начать заново (удалить мир)</button>
       </div>
       <p class="empty">v3 · Королевства — Anime Fantasy Strategy MMO.<br>Пять рас: Кагэри, Эйдзэн, Арквель, Ноктари, Хикарис.</p>
     </section>`;
+
+  /* v6.5: экспорт — код сейва в модалке + копирование */
+  body.querySelector("[data-exp]").onclick = () => {
+    const code = exportSave(S) || "";
+    const w = modalWrap(`
+      <p class="empty">Скопируйте весь код и сохраните его (в заметки, в чат «Избранное»):</p>
+      <textarea id="exp-code" readonly style="width:100%;height:160px;font-size:10px;word-break:break-all;"></textarea>
+      <div class="set-row">
+        <button class="btn primary" data-expcopy="1">📋 Копировать</button>
+        <button class="btn ghost" data-close="1">Закрыть</button>
+      </div>`, "exp-modal");
+    const ta = w.querySelector("#exp-code");
+    ta.value = code;
+    w.querySelector("[data-expcopy]").onclick = () => {
+      ta.select();
+      const done = () => { toast("💾 Сейв скопирован"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done).catch(() => { try { document.execCommand("copy"); } catch (e) {} done(); });
+      } else { try { document.execCommand("copy"); } catch (e) {} done(); }
+    };
+  };
+
+  /* v6.5: импорт — вставка кода + валидация */
+  body.querySelector("[data-imp]").onclick = () => {
+    const w = modalWrap(`
+      <p class="empty">Вставьте код сейва и нажмите «Загрузить». Текущий прогресс будет заменён.</p>
+      <textarea id="imp-code" placeholder="Вставьте код…" style="width:100%;height:160px;font-size:10px;word-break:break-all;"></textarea>
+      <div class="set-row">
+        <button class="btn primary" data-impgo="1">📥 Загрузить</button>
+        <button class="btn ghost" data-close="1">Отмена</button>
+      </div>`, "imp-modal");
+    w.querySelector("[data-impgo]").onclick = () => {
+      const raw = (w.querySelector("#imp-code").value || "").trim();
+      const res = importSave(raw);
+      if (!res.ok) { toast("❌ " + res.why); return; }
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(res.s)); } catch (e) {}
+      const s2 = load();
+      if (!s2) { toast("❌ Сейв не загрузился"); return; }
+      S = s2;
+      closeModal();
+      screen = "home";
+      render();
+      toast(`📥 Мир восстановлен: ${S.nickname} · ${factionOf(S).name}`);
+    };
+  };
 
   body.querySelector("[data-reset]").onclick = () => {
     confirmBox("Удалить весь прогресс и начать заново?", () => {

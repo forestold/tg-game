@@ -178,6 +178,7 @@ function newState(nickname, factionId) {
   spells: {},
   album: {},
     sound: true,              // v6.4: звук вкл/выкл (процедурный WebAudio)
+    haptics: true,            // v6.5: вибро-отклик вкл/выкл
     generals: [],
     activeGeneral: null,
     expeditions: [],
@@ -251,12 +252,28 @@ function save(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* quota */ }
 }
 
+/* v6.5: экспорт/импорт — защита от потери прогресса (очистка кэша WebView) */
+function exportSave(s) {
+  try { return JSON.stringify(s || S); } catch (e) { return null; }
+}
+function importSave(raw) {
+  try {
+    const s = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!s || typeof s !== "object") return { ok: false, why: "Пустой сейв" };
+    if (s.version !== VERSION) return { ok: false, why: "Сейв другой версии игры" };
+    if (!s.nickname || !s.faction) return { ok: false, why: "Сейв повреждён" };
+    return { ok: true, s };
+  } catch (e) { return { ok: false, why: "Некорректный JSON" }; }
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || s.version !== VERSION) return null; // миграция со старой версии — новая игра
+    /* v6.5: экспорт/импорт сейва */
+    s.haptics = s.haptics !== false;
     // достраиваем поля, которых может не быть
     s.research = s.research || [];
     s.researchDone = s.researchDone || [];

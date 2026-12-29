@@ -875,8 +875,8 @@ const DUNGEON_ENEMIES = {
 const DUNGEON_BOSSES = {
   1: { id: "goblin_king", name: "Король гоблинов", icon: "👺", hp: 170, atk: 22, def: 8, boss: true },
   2: { id: "orc_warlord", name: "Орк-полководец", icon: "👹", hp: 340, atk: 38, def: 16, boss: true },
-  3: { id: "bone_dragon", name: "Костяной дракон", icon: "☠️", hp: 600, atk: 52, def: 26, boss: true },
-  4: { id: "abyssal_lord", name: "Повелитель бездны", icon: "🔥", hp: 880, atk: 68, def: 32, boss: true },
+  3: { id: "bone_dragon", name: "Костяной дракон", icon: "☠️", hp: 540, atk: 52, def: 26, boss: true },
+  4: { id: "abyssal_lord", name: "Повелитель бездны", icon: "🔥", hp: 780, atk: 60, def: 32, boss: true },
 };
 
 /* Четыре подземелья. Вход — за энергию. reqLvl — уровень генерала.
