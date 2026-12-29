@@ -142,7 +142,8 @@ function showOnboarding() {
           <input id="nick" maxlength="16" placeholder="Твоё имя">
           <button class="btn primary big" id="ob-go" ${picked ? "" : "disabled"}>Начать путь</button>
           <button class="btn ghost" id="ob-imp" style="margin-top:8px">📥 У меня есть код сейва</button>
-        </div>`;
+        </div>
+      </div>`;
     app.addEventListener("click", (e) => {
       const card = e.target.closest(".faction-card");
       if (card) {
