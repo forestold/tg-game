@@ -1025,10 +1025,13 @@ function finishDungeonWin(s, d, log) {
   const dg = dungeonById(d.dungeonId);
   const g = s.generals[d.gi];
   const r = dg.reward;
+  s.cleared = s.cleared || {};
+  // первое прохождение подземелья (не дикой земли) — двойное золото
+  const firstClear = dg.kind !== "combat" && !s.cleared[dg.id];
   const floorMul = 1 + ((d.floor || 1) - 1) * 0.35; // глубже — жирнее добыча
   const rewards = { gold: 0, res: {}, xp: 0, potions: {}, artifact: null, equip: null };
 
-  rewards.gold = Math.round((r.gold[0] + Math.floor(Math.random() * (r.gold[1] - r.gold[0] + 1))) * floorMul);
+  rewards.gold = Math.round((r.gold[0] + Math.floor(Math.random() * (r.gold[1] - r.gold[0] + 1))) * floorMul * (firstClear ? 2 : 1));
   s.res.gold = (s.res.gold || 0) + rewards.gold;
 
   for (const [k, v] of Object.entries(r.res)) { const amt = Math.round(v * floorMul); s.res[k] = (s.res[k] || 0) + amt; rewards.res[k] = amt; }
@@ -1077,6 +1080,16 @@ function finishDungeonWin(s, d, log) {
       grantArtifact(s, aid);
       if (!rewards.artifact) rewards.artifact = aid;
       else rewards.firstArtifact = aid;
+    }
+  }
+
+  // Отметка прохождения обычных подземелий + бонус за первое
+  if (dg.kind !== "combat") {
+    s.cleared[dg.id] = Date.now();
+    if (firstClear) {
+      rewards.firstClear = true;
+      chronicleAdd(s, "⭐", `Первое прохождение «${dg.name}» — двойное золото!`, true);
+      log.push({ who: "sys", text: `⭐ ПЕРВОЕ ПРОХОЖДЕНИЕ «${dg.name}»! Золото получено ×2.` });
     }
   }
 

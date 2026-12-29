@@ -359,7 +359,7 @@ function renderDungeons(host) {
           <div class="dng-card-head">
             <span class="dng-icon">${dg.icon}</span>
             <div class="dng-head-txt">
-              <div class="dng-name">${dg.name}</div>
+              <div class="dng-name">${dg.name}${S.cleared && S.cleared[dg.id] ? " ⭐" : ""}</div>
               <div class="dng-tier">Тир ${dg.tier} · ${dg.rooms} комн. · ${dg.floors || 1} эт. · ${"👑".repeat(1)}</div>
             </div>
           </div>
@@ -369,6 +369,7 @@ function renderDungeons(host) {
             <span>${resStr}</span>
             <span>✨${dg.reward.xp} XP</span>
             <span>🎁 ${Math.round(dg.reward.artChance * 100)}%</span>
+            ${S.cleared && S.cleared[dg.id] ? "" : `<span class="dng-fc" title="Первое прохождение — двойное золото">⭐×2</span>`}
           </div>
           <div class="dng-card-foot">
             <span class="dng-req ${canEnter ? "ok" : "no"}">Генерал ур. ${dg.reqLvl}+</span>
@@ -656,6 +657,7 @@ function renderDungeonResult(host) {
     const eq = r.equip ? EQUIP_ITEMS.find(x => x.id === r.equip) : null;
     rewardHtml = `
       <div class="dr-rewards">
+        ${r.firstClear ? `<div class="dr-row" style="color:#fbbf24">⭐ ПЕРВОЕ ПРОХОЖДЕНИЕ! Золото ×2</div>` : ""}
         <div class="dr-row">💰 Золото: <b>+${r.gold}</b></div>
         ${Object.entries(r.res).map(([k, v]) => `<div class="dr-row">${RES_ICON[k] || ""} ${RES_NAME[k] || k}: <b>+${v}</b></div>`).join("")}
         ${r.xp ? `<div class="dr-row">✨ Опыт: <b>+${r.xp}</b> · теперь ур. ${g.lvl}</div>` : ""}

@@ -301,6 +301,23 @@ check("экспедиция стартовала", exp.ok === true);
 
   // --- E. Баланс и структура данных подземелий ---
   check("подземелья: определены 5", run(`DUNGEONS.length`) === 5);
+  // первое прохождение: ×2 золото, отметка cleared, повтор без бонуса
+  var fcRes = run(`
+    var s = newState('ТестFC','noktari');
+    var f = factionOf(s); var t = f.generals[0];
+    s.generals.push({name:t.name,title:t.title,rarity:t.rarity,faction:f.id,lvl:20,xp:0,alive:true,params:Object.assign({},t.params),equip:{},cls:null,history:[]});
+    s.energy = 100;
+    var origR = Math.random; Math.random = function(){ return 0; };
+    var d1 = {dungeonId:'dg_goblin', gi:0, floor:1};
+    var d2 = {dungeonId:'dg_goblin', gi:0, floor:1};
+    finishDungeonWin(s, d1, []);
+    finishDungeonWin(s, d2, []);
+    Math.random = origR;
+    JSON.stringify({ g1: d1.rewards.gold, g2: d2.rewards.gold, fc1: !!d1.rewards.firstClear, fc2: !!d2.rewards.firstClear, cleared: !!s.cleared.dg_goblin });
+  `);
+  check("dungeon: первое прохождение ×2 золото", JSON.parse(fcRes).g1 === 240);
+  check("dungeon: повтор без бонуса", JSON.parse(fcRes).g2 === 120 && !JSON.parse(fcRes).fc2);
+  check("dungeon: отметка cleared + флаг firstClear", JSON.parse(fcRes).cleared && JSON.parse(fcRes).fc1);
   check("подземелье: у каждого враги и босс", run(`DUNGEONS.every(d => DUNGEON_ENEMIES[d.tier] && DUNGEON_BOSSES[d.tier])`));
   check("подземелье: награды валидны", run(`DUNGEONS.every(d => d.reward.gold[0] <= d.reward.gold[1] && d.reward.xp > 0 && d.rooms >= 3)`));
   check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));
