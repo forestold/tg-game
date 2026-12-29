@@ -2186,6 +2186,7 @@ body::after {
 .bg-mountain .bb-sky { background: linear-gradient(180deg, #241018 0%, #3a1c14 50%, #120a08 100%); }
 .bg-sky .bb-sky { background: linear-gradient(180deg, #101c34 0%, #24405e 55%, #0c1424 100%); }
 .bg-abyss .bb-sky { background: linear-gradient(180deg, #200810 0%, #3c0f1c 50%, #100408 100%); }
+.bg-void .bb-sky { background: linear-gradient(180deg, #0d0620 0%, #241242 50%, #08041a 100%); }
 .bg-wild .bb-sky { background: linear-gradient(180deg, #0e2014 0%, #1e3a22 55%, #0a140c 100%); }
 .bb-sils { position: absolute; bottom: 0; left: 0; right: 0; height: 55%; }
 .bb-sil {

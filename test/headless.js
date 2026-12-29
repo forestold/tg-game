@@ -300,7 +300,7 @@ check("экспедиция стартовала", exp.ok === true);
   check("зелья: количество выросло", D.potionGrew === true);
 
   // --- E. Баланс и структура данных подземелий ---
-  check("подземелья: определены 4", run(`DUNGEONS.length`) === 4);
+  check("подземелья: определены 5", run(`DUNGEONS.length`) === 5);
   check("подземелье: у каждого враги и босс", run(`DUNGEONS.every(d => DUNGEON_ENEMIES[d.tier] && DUNGEON_BOSSES[d.tier])`));
   check("подземелье: награды валидны", run(`DUNGEONS.every(d => d.reward.gold[0] <= d.reward.gold[1] && d.reward.xp > 0 && d.rooms >= 3)`));
   check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));
@@ -1354,6 +1354,30 @@ check("v6.5: все награды дневных/недельных квест�
   var all = DAILY_POOL.concat(WEEKLY_POOL);
   return all.every(q => { var h = rewardHTML(q.reward); return h.indexOf('[object') === -1 && h.length > 0; });
 })()`) === true);
+
+check("v6.5: подземелье 5-го тира существует и сбалансировано", run(`(function(){
+  var d = DUNGEONS.find(x => x.id === 'dg_void');
+  if (!d) return false;
+  if (d.tier !== 5 || d.energy !== 45 || d.reqLvl !== 15 || d.rooms !== 5) return false;
+  if (DUNGEON_ENEMIES[5].length !== 3) return false;
+  if (!DUNGEON_BOSSES[5] || DUNGEON_BOSSES[5].hp <= DUNGEON_BOSSES[4].hp) return false;
+  // тир 5 в среднем сильнее тира 4 по всем статам
+  var avg = a => a.reduce((s, e) => s + e, 0) / a.length;
+  var t4 = DUNGEON_ENEMIES[4], t5 = DUNGEON_ENEMIES[5];
+  if (avg(t5.map(e => e.hp)) <= avg(t4.map(e => e.hp))) return false;
+  if (avg(t5.map(e => e.atk)) <= avg(t4.map(e => e.atk))) return false;
+  if (avg(t5.map(e => e.def)) <= avg(t4.map(e => e.def))) return false;
+  // награды 5-го тира больше наград 4-го
+  var r5 = d.reward, r4 = DUNGEONS.find(x => x.tier === 4).reward;
+  if (r5.gold[0] <= r4.gold[0] || r5.xp <= r4.xp) return false;
+  // энергия влезает в максимум
+  return d.energy <= 100;
+})()`) === true);
+
+const _fs = require('fs'), _path = require('path');
+const _visualsSrc = _fs.readFileSync(_path.join(__dirname, '..', 'js', 'visuals.js'), 'utf8');
+const _dgIds = JSON.parse(run('JSON.stringify(DUNGEONS.map(d => d.id))'));
+check("v6.5: BATTLE_BG покрывает все подземелья (фон арены)", _dgIds.every(id => _visualsSrc.includes(id)));
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

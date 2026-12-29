@@ -894,6 +894,11 @@ const DUNGEON_ENEMIES = {
     { id: "demon", name: "Демон бездны", icon: "😈", hp: 480, atk: 56, def: 22 },
     { id: "drake_d", name: "Дракон-мученик", icon: "🐲", hp: 520, atk: 50, def: 28 },
   ],
+  5: [
+    { id: "tengu_d", name: "Тэнгу-небесный воин", icon: "🐦‍⬛", hp: 570, atk: 61, def: 27 },
+    { id: "hydra_d", name: "Гидра из топей", icon: "🐉", hp: 630, atk: 57, def: 30 },
+    { id: "lich_d", name: "Лич-архимаг", icon: "🧙", hp: 545, atk: 65, def: 25 },
+  ],
 };
 
 /* Боссы — последняя комната каждого подземелья. */
@@ -902,9 +907,10 @@ const DUNGEON_BOSSES = {
   2: { id: "orc_warlord", name: "Орк-полководец", icon: "👹", hp: 340, atk: 38, def: 16, boss: true },
   3: { id: "bone_dragon", name: "Костяной дракон", icon: "☠️", hp: 540, atk: 52, def: 26, boss: true },
   4: { id: "abyssal_lord", name: "Повелитель бездны", icon: "🔥", hp: 780, atk: 60, def: 32, boss: true },
+  5: { id: "void_king", name: "Король Пустоты", icon: "🌑", hp: 900, atk: 68, def: 32, boss: true },
 };
 
-/* Четыре подземелья. Вход — за энергию. reqLvl — уровень генерала.
+/* Пять подземелий. Вход — за энергию. reqLvl — уровень генерала.
    reward.gold — [min,max]; res — ресурсы; xp — опыт генералу; potions — зелья;
    artTier — тир пула артефактов; artChance/equipChance — шансы дропа. */
 const DUNGEONS = [
@@ -931,6 +937,12 @@ const DUNGEONS = [
     energy: 32, reqLvl: 10, rooms: 4, floors: 10,
     desc: "Разлом к бездне. Демоны охраняют древний маятник, качающий миры.",
     reward: { gold: [900, 1400], res: { iron: 1200, gold: 200 }, xp: 520, potions: { hp: 2, mp: 2 }, artTier: 4, artChance: 0.50, equipChance: 0.60 },
+  },
+  {
+    id: "dg_void", name: "Трон Пустотного Короля", icon: "🌌", tier: 5,
+    energy: 45, reqLvl: 15, rooms: 5, floors: 12,
+    desc: "Трон на краю реальностей. Король Пустоты сплетёт миры из костей павших героев.",
+    reward: { gold: [1600, 2400], res: { iron: 1800, crystal: 400 }, xp: 950, potions: { hp: 3, mp: 3 }, artTier: 5, artChance: 0.65, equipChance: 0.75 },
   },
 ];
 

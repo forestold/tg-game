@@ -140,6 +140,7 @@ const BATTLE_BG = {
   dg_orc:    { cls: "bg-mountain", sil: ["⛰️", "🔥", "⛰️", "🗿", "⛰️"], tint: "#241a1a" },
   dg_wyvern: { cls: "bg-sky", sil: ["☁️", "🐉", "☁️", "⛰️", "☁️"], tint: "#1a2438" },
   dg_beacon: { cls: "bg-abyss", sil: ["🔥", "🌀", "🔥", "👁️", "🔥"], tint: "#2a0f14" },
+  dg_void:   { cls: "bg-void",  sil: ["🌌", "🌑", "✨", "🌌", "💫"], tint: "#160f2a" },
   wild:      { cls: "bg-wild", sil: ["🌲", "⛰️", "🌲", "🏕️", "🌲"], tint: "#16281a" },
 };
 /* Погодные частицы боя: id погоды из WEATHER → конфиг частиц. */
