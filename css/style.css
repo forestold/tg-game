@@ -1881,7 +1881,10 @@ body::after {
 
 /* --- Знамёна колышутся --- */
 .plot[data-bs="banner"] .plot-art { transform-origin: 50% 92%; animation: fx-flag 2.6s ease-in-out infinite; }
-@keyframes fx-flag { 0%, 100% { transform: skewX(0deg) rotate(0deg); } 50% { transform: skewX(-5deg) rotate(-1.5deg); } }
+@keyframes fx-flag {
+  0%, 100% { transform: rotateZ(-45deg) rotateX(-55deg) skewX(0deg); }
+  50% { transform: rotateZ(-45deg) rotateX(-55deg) skewX(-5deg); }
+}
 .plot[data-bs="tower"] .plot-art { transform-origin: 50% 100%; }
 
 
@@ -1989,3 +1992,44 @@ body::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: radial-gradient(115% 100% at 50% 45%, transparent 68%, rgba(0, 0, 0, .30) 100%);
 }
+
+
+/* ================= v6.1: ИЗОМЕТРИЧЕСКИЙ ГОРОД — 2.5D-перспектива ================= */
+/* Поле города повёрнуто в изометрию: rotateX(55°) + rotateZ(45°) — классическая
+   изометрическая проекция. Постройки — биллборды: контр-поворот + origin снизу,
+   поэтому стоят «вертикально» на клетке, как в HoMM3. */
+.town-map {
+  transform: rotateX(55deg) rotateZ(45deg) scale(.74);
+  transform-style: preserve-3d;
+  margin: 62px auto;
+}
+.plot {
+  overflow: visible;                 /* здания встают выше клетки */
+  transform-style: preserve-3d;      /* 3D-дети не сплющиваются */
+}
+.plot-art {
+  transform: rotateZ(-45deg) rotateX(-55deg);
+  transform-origin: 50% 100%;
+  border-radius: 6px;
+  filter: drop-shadow(0 10px 7px rgba(0, 0, 0, .45));
+}
+.plot-ico { transform: rotateZ(-45deg) rotateX(-55deg); transform-origin: 50% 100%; }
+/* Ратуша: доминирует — выше и с мощным свечением */
+.town-hall {
+  overflow: visible;
+  transform-style: preserve-3d;
+  border-width: 3px;
+  box-shadow: 0 0 22px rgba(255, 209, 102, .5);
+}
+.town-hall img {
+  transform: rotateZ(-45deg) rotateX(-55deg) scale(1.12);
+  transform-origin: 50% 100%;
+  border-radius: 8px;
+  filter: drop-shadow(0 14px 10px rgba(0, 0, 0, .5));
+}
+.town-hall-ico { transform: rotateZ(-45deg) rotateX(-55deg); }
+.town-hall-name { transform: rotateZ(-45deg) rotateX(-55deg); transform-origin: 50% 100%; }
+/* Пустые клетки: знак «+» остаётся на земле (маркер, не здание) */
+.plot-plus { opacity: .5; }
+/* Ночью ратуша светит ярче */
+.town-wrap.night .town-hall { box-shadow: 0 0 30px rgba(255, 209, 102, .75), inset 0 0 14px rgba(255, 180, 60, .3); }
