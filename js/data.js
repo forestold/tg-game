@@ -942,7 +942,7 @@ const DUNGEONS = [
     id: "dg_void", name: "Трон Пустотного Короля", icon: "🌌", tier: 5,
     energy: 45, reqLvl: 15, rooms: 5, floors: 12,
     desc: "Трон на краю реальностей. Король Пустоты сплетёт миры из костей павших героев.",
-    reward: { gold: [1600, 2400], res: { iron: 1800, crystal: 400 }, xp: 950, potions: { hp: 3, mp: 3 }, artTier: 5, artChance: 0.65, equipChance: 0.75 },
+    reward: { gold: [1600, 2400], res: { iron: 1800, gold: 350 }, xp: 950, potions: { hp: 3, mp: 3 }, artTier: 5, artChance: 0.65, equipChance: 0.75 },
   },
 ];
 

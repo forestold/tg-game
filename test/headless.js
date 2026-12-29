@@ -1367,9 +1367,11 @@ check("v6.5: подземелье 5-го тира существует и сба
   if (avg(t5.map(e => e.hp)) <= avg(t4.map(e => e.hp))) return false;
   if (avg(t5.map(e => e.atk)) <= avg(t4.map(e => e.atk))) return false;
   if (avg(t5.map(e => e.def)) <= avg(t4.map(e => e.def))) return false;
-  // награды 5-го тира больше наград 4-го
+  // награды 5-го тира больше наград 4-го; все ресурсы — только реальные ключи
   var r5 = d.reward, r4 = DUNGEONS.find(x => x.tier === 4).reward;
   if (r5.gold[0] <= r4.gold[0] || r5.xp <= r4.xp) return false;
+  var REAL_RES = ['wood', 'stone', 'iron', 'food', 'gold'];
+  for (const k of Object.keys(r5.res || {})) if (REAL_RES.indexOf(k) === -1) return false;
   // энергия влезает в максимум
   return d.energy <= 100;
 })()`) === true);
