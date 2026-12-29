@@ -233,6 +233,40 @@ if (typeof window !== "undefined" && !window.__cityFxTimer) {
   }, 60000);
 }
 
+/* === v6.2: Деревня — детерминированный ландшафт, дороги, декор ===
+   Площадь вокруг ратуши, четыре avenues-просеки к краям карты, лоскутные
+   поля (трава/цветы/земля) и деревенские декорации. Всё стабильно
+   между рендерами (hash от индекса клетки), логика застройки не меняется. */
+function villageHash(i) {
+  let h = Math.imul(i + 1, 2654435761) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+const VILLAGE_PLAZA = new Set([19, 20, 26, 29, 34, 37, 43, 44]); // кольцо вокруг ратуши
+function villageTerrain(i) {
+  const row = Math.floor(i / 8), col = i % 8;
+  if (VILLAGE_PLAZA.has(i)) return "plaza";
+  if (col === 3 || col === 4 || row === 3 || row === 4) return "path"; // просеки-дороги
+  const m = villageHash(i) % 10;
+  if (m < 5) return "grass-a";
+  if (m < 8) return "grass-b";
+  if (m === 8) return "flowers";
+  return "dirt";
+}
+const VILLAGE_DECOR = ["🌲", "🌳", "🪨", "🌾", "🍄", "🌼"];
+function villageDecor(i, terr) {
+  if (terr === "plaza") {
+    if (i === 19 || i === 44) return { e: "🏮", cls: "lamp" };   // фонари у площади
+    if (i === 26 || i === 37) return { e: "🌸", cls: "" };       // цветочные клумбы
+    return "";
+  }
+  if (terr === "path") return "";
+  const h = villageHash(i ^ 0x9e3779b9);
+  if (h % 100 >= 34) return "";                                   // ~1/3 участков с декором
+  const e = VILLAGE_DECOR[h % VILLAGE_DECOR.length];
+  return { e, cls: (e === "🌲" || e === "🌳") ? "tall" : "" };
+}
+
 function renderTownMap(host) {
   const grid = cityGrid(S);
   const builtCount = grid.filter((c, i) => c && !isTownHallCell(i)).length;
@@ -252,9 +286,13 @@ function renderTownMap(host) {
     const st = cityStructById(grid[i]);
     const artId = st ? CITY_STRUCT_ART[st.id] : null;
     const aUrl = artId ? artUrl(artId) : null;
-    html += `<button class="plot ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" data-bs="${st ? st.id : ""}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
+    const terr = villageTerrain(i);
+    const decor = st ? null : villageDecor(i, terr);
+    const dh = villageHash(i ^ 0x51ed270b);
+    html += `<button class="plot v-${terr} ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" data-bs="${st ? st.id : ""}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
       <span class="plot-ico">${st ? st.icon : ""}</span>
       ${aUrl ? `<img class="plot-art" src="${aUrl}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+      ${decor ? `<span class="plot-decor ${decor.cls}" style="left:${8 + (dh % 3) * 30}%;bottom:${4 + (dh % 2) * 8}%">${decor.e}</span>` : ""}
       ${st ? "" : `<span class="plot-plus">+</span>`}
     </button>`;
   }
