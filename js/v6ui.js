@@ -214,6 +214,25 @@ let v6GridSel = -1; // выбранная ячейка сетки (-1 = нет)
 
 const CITY_STRUCT_ART = { wall_seg: "city_wall", tower: "city_tower", moat: "city_moat", gate: "city_gate", banner: "city_banner", garden: "city_garden" };
 
+/* Живой город: фаза дня/ночи + погода поверх карты города. */
+function cityDayPhase() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 8) return "dawn";
+  if (h >= 8 && h < 18) return "day";
+  if (h >= 18 && h < 21) return "dusk";
+  return "night";
+}
+function cityWeatherId() {
+  return (typeof S !== "undefined" && S && S.weather) || "clear";
+}
+function cityFxClass() { return cityDayPhase() + " w-" + cityWeatherId(); }
+if (typeof window !== "undefined" && !window.__cityFxTimer) {
+  window.__cityFxTimer = setInterval(() => {
+    const w = document.querySelector(".town-wrap");
+    if (w) w.className = "town-wrap " + cityFxClass();
+  }, 60000);
+}
+
 function renderTownMap(host) {
   const grid = cityGrid(S);
   const builtCount = grid.filter((c, i) => c && !isTownHallCell(i)).length;
@@ -221,7 +240,7 @@ function renderTownMap(host) {
   const era = ageProgress(S).cur;
   const thUrl = artUrl(townHallArtId(S));
 
-  let html = `<div class="town-wrap">
+  let html = `<div class="town-wrap ${typeof cityFxClass === "function" ? cityFxClass() : ""}">
     <div class="town-map">
       <div class="town-hall" title="Ратуша — сердце города">
         ${thUrl ? `<img src="${thUrl}" alt="ратуша" loading="lazy" onerror="this.remove()">` : ""}
@@ -233,7 +252,7 @@ function renderTownMap(host) {
     const st = cityStructById(grid[i]);
     const artId = st ? CITY_STRUCT_ART[st.id] : null;
     const aUrl = artId ? artUrl(artId) : null;
-    html += `<button class="plot ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
+    html += `<button class="plot ${st ? "built" : ""} ${v6GridSel === i ? "sel" : ""}" data-agrid="${i}" data-bs="${st ? st.id : ""}" title="${st ? st.name + " — " + st.desc : "Свободный участок"}">
       <span class="plot-ico">${st ? st.icon : ""}</span>
       ${aUrl ? `<img class="plot-art" src="${aUrl}" alt="" loading="lazy" onerror="this.remove()">` : ""}
       ${st ? "" : `<span class="plot-plus">+</span>`}
@@ -264,7 +283,7 @@ function renderTownMap(host) {
       </div></div>`;
     }
   }
-  html += `</div>`;
+  html += `<div class="town-fx" aria-hidden="true"></div></div>`;
 
   host.innerHTML = html;
   host.querySelectorAll("[data-agrid]").forEach(b => b.onclick = () => {
