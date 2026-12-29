@@ -1451,6 +1451,8 @@ const GEMS = [
   { id: "gem_diamond",  name: "Алмаз",     icon: "⚪", stat: "luck",  val: 0.02, rarity: "epic" },
 ];
 const GEM_RARITY_W = { common: 62, rare: 30, epic: 8 };
+// кап уровня генерала: тир 5 подземелья требует ур. 15, +10 уровней запаса на эндшпиль
+const MAX_GEN_LVL = 25;
 const GEM_DROP_CHANCE = tier => 0.05 + tier * 0.02; // шанс дропа самоцвета
 const GEM_MAX_LVL = 5;
 /* Карта: стат самоцвета → ключ урона/экономики */

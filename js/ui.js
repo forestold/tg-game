@@ -423,7 +423,7 @@ function dungeonPickerModal() {
           <div class="dgp-info">
             <b>${g.name}</b>
             <span>${g.title}</span>
-            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
+            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${lvlMax(g)}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
           </div>
           <button class="btn primary sm" data-dgostart="${gi}" ${ok ? "" : "disabled"}>Спуск</button>
         </div>`;
@@ -467,7 +467,7 @@ function journeyPickerModal() {
           <div class="dgp-info">
             <b>${g.name}</b>
             <span>${g.title}</span>
-            <span class="dgp-lvl ok">Ур. ${g.lvl} · путь ${fmtTime(ms)}</span>
+            <span class="dgp-lvl ok">Ур. ${g.lvl}${lvlMax(g)} · путь ${fmtTime(ms)}</span>
           </div>
           <button class="btn primary sm" data-jostart="${gi}" ${busy ? "disabled" : ""}>В путь</button>
         </div>`;
@@ -734,7 +734,7 @@ function spatialPickerModal() {
           <div class="dgp-info">
             <b>${g.name}</b>
             <span>${g.title}</span>
-            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
+            <span class="dgp-lvl ${ok ? "ok" : "no"}">Ур. ${g.lvl}${lvlMax(g)}${ok ? "" : ` · нужен ${dg.reqLvl}`}</span>
           </div>
           <button class="btn primary sm" data-sgostart="${gi}" ${ok ? "" : "disabled"}>На карту</button>
         </div>`;
@@ -946,7 +946,7 @@ function worldPickerModal() {
         <div class="dgp-info">
           <b>${g.name}</b>
           <span>${g.title}</span>
-          <span class="dgp-lvl ok">Ур. ${g.lvl}</span>
+          <span class="dgp-lvl ok">Ур. ${g.lvl}${lvlMax(g)}</span>
         </div>
         <button class="btn primary sm" data-wgomap="${gi}">На карту</button>
       </div>`).join("") : `<p class="empty">Нет живых генералов.</p>`}

@@ -550,12 +550,14 @@ function addGeneralXp(s, amount) {
     if (!g.alive) continue;
     const before = g.lvl;
     g.xp += Math.ceil(amount * (1 + g.params.career * 0.1) * (1 + m.genXp));
-    g.lvl = 1 + Math.floor(g.xp / 100);
+    g.lvl = Math.min(MAX_GEN_LVL, 1 + Math.floor(g.xp / 100));
     if (g.lvl > before) leveled = true;
   }
   /* v6.4: звук левелапа (один раз на пачку опыта) */
   if (leveled && typeof Snd !== "undefined") { try { Snd.levelup(); } catch (e) {} }
 }
+
+function lvlMax(g) { return g && g.lvl >= MAX_GEN_LVL ? " МАКС" : ""; }
 
 function spendXp(s, gi, param) {
   const g = s.generals[gi];

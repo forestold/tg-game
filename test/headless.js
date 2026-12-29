@@ -337,6 +337,15 @@ check("экспедиция стартовала", exp.ok === true);
     JSON.stringify({ neg: a.check(s1), pos: a.check(s2), title: a.title });
   `);
   check("достижение: Покоритель пяти бездн", !JSON.parse(achRes).neg && JSON.parse(achRes).pos && JSON.parse(achRes).title === "Покоритель бездн");
+  // кап уровня генерала
+  check("уровень: кап MAX_GEN_LVL=25", run(`
+    var s = newState('ТестКап','noktari');
+    var f = factionOf(s); var t = f.generals[0];
+    s.generals.push({name:t.name,title:t.title,rarity:t.rarity,faction:f.id,lvl:1,xp:0,alive:true,params:Object.assign({},t.params),equip:{},cls:null,history:[]});
+    addGeneralXp(s, 100000);
+    s.generals[0].lvl;
+  `) === 25);
+  check("уровень: индикатор МАКС", run(`lvlMax({lvl:25}) === " МАКС" && lvlMax({lvl:24}) === ""`));
   check("подземелье: у каждого враги и босс", run(`DUNGEONS.every(d => DUNGEON_ENEMIES[d.tier] && DUNGEON_BOSSES[d.tier])`));
   check("подземелье: награды валидны", run(`DUNGEONS.every(d => d.reward.gold[0] <= d.reward.gold[1] && d.reward.xp > 0 && d.rooms >= 3)`));
   check("умения: у каждой фракции по 3", run(`Object.values(DUNGEON_SKILLS).every(sk => sk.length === 3)`));
