@@ -141,8 +141,8 @@ function showOnboarding() {
         <div class="ob-start">
           <input id="nick" maxlength="16" placeholder="Твоё имя">
           <button class="btn primary big" id="ob-go" ${picked ? "" : "disabled"}>Начать путь</button>
-        </div>
-      </div>`;
+          <button class="btn ghost" id="ob-imp" style="margin-top:8px">📥 У меня есть код сейва</button>
+        </div>`;
     app.addEventListener("click", (e) => {
       const card = e.target.closest(".faction-card");
       if (card) {
@@ -153,6 +153,7 @@ function showOnboarding() {
       }
     });
     if (typeof fxBindParallax === "function") fxBindParallax();
+    $("#ob-imp").onclick = () => openImportModal();
     $("#ob-go").onclick = () => {
       const nick = ($("#nick").value.trim() || "Владыка").slice(0, 16);
       S = newState(nick, picked);
@@ -3339,6 +3340,33 @@ function renderEvents(body) {
     </section>`;
 }
 
+/* v6.5: модалка импорта сейва — общая для экрана настроек и онбординга
+   (на свежем устройстве до настроек не дойти, поэтому импорт и там). */
+function openImportModal() {
+  const w = modalWrap(`
+    <p class="empty">Вставьте код сейва и нажмите «Загрузить». Текущий прогресс будет заменён.</p>
+    <textarea id="imp-code" placeholder="Вставьте код…" style="width:100%;height:160px;font-size:10px;word-break:break-all;"></textarea>
+    <div class="set-row">
+      <button class="btn primary" data-impgo="1">📥 Загрузить</button>
+      <button class="btn ghost" data-close="1">Отмена</button>
+    </div>`, "imp-modal");
+  document.body.appendChild(w);
+  w.querySelector("[data-close]").onclick = () => w.remove();
+  w.querySelector("[data-impgo]").onclick = () => {
+    const raw = (w.querySelector("#imp-code").value || "").trim();
+    const res = importSave(raw);
+    if (!res.ok) { toast("❌ " + res.why); return; }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(res.s)); } catch (e) {}
+    const s2 = load();
+    if (!s2) { toast("❌ Сейв не загрузился"); return; }
+    S = s2;
+    w.remove();
+    screen = "home";
+    render();
+    toast(`📥 Мир восстановлен: ${S.nickname} · ${factionOf(S).name}`);
+  };
+}
+
 function renderSettings(body) {
   body.innerHTML = `
     <section class="panel">
@@ -3377,31 +3405,8 @@ function renderSettings(body) {
     };
   };
 
-  /* v6.5: импорт — вставка кода + валидация */
-  body.querySelector("[data-imp]").onclick = () => {
-    const w = modalWrap(`
-      <p class="empty">Вставьте код сейва и нажмите «Загрузить». Текущий прогресс будет заменён.</p>
-      <textarea id="imp-code" placeholder="Вставьте код…" style="width:100%;height:160px;font-size:10px;word-break:break-all;"></textarea>
-      <div class="set-row">
-        <button class="btn primary" data-impgo="1">📥 Загрузить</button>
-        <button class="btn ghost" data-close="1">Отмена</button>
-      </div>`, "imp-modal");
-    document.body.appendChild(w);
-    w.querySelector("[data-close]").onclick = () => w.remove();
-    w.querySelector("[data-impgo]").onclick = () => {
-      const raw = (w.querySelector("#imp-code").value || "").trim();
-      const res = importSave(raw);
-      if (!res.ok) { toast("❌ " + res.why); return; }
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(res.s)); } catch (e) {}
-      const s2 = load();
-      if (!s2) { toast("❌ Сейв не загрузился"); return; }
-      S = s2;
-      w.remove();
-      screen = "home";
-      render();
-      toast(`📥 Мир восстановлен: ${S.nickname} · ${factionOf(S).name}`);
-    };
-  };
+  /* v6.5: импорт — вставка кода + валидация (общая для настроек и онбординга) */
+  body.querySelector("[data-imp]").onclick = () => openImportModal();
 
   body.querySelector("[data-reset]").onclick = () => {
     confirmBox("Удалить весь прогресс и начать заново?", () => {
