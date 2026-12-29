@@ -3364,8 +3364,10 @@ function renderSettings(body) {
         <button class="btn primary" data-expcopy="1">📋 Копировать</button>
         <button class="btn ghost" data-close="1">Закрыть</button>
       </div>`, "exp-modal");
+    document.body.appendChild(w);
     const ta = w.querySelector("#exp-code");
     ta.value = code;
+    w.querySelector("[data-close]").onclick = () => w.remove();
     w.querySelector("[data-expcopy]").onclick = () => {
       ta.select();
       const done = () => { toast("💾 Сейв скопирован"); };
@@ -3384,6 +3386,8 @@ function renderSettings(body) {
         <button class="btn primary" data-impgo="1">📥 Загрузить</button>
         <button class="btn ghost" data-close="1">Отмена</button>
       </div>`, "imp-modal");
+    document.body.appendChild(w);
+    w.querySelector("[data-close]").onclick = () => w.remove();
     w.querySelector("[data-impgo]").onclick = () => {
       const raw = (w.querySelector("#imp-code").value || "").trim();
       const res = importSave(raw);
@@ -3392,7 +3396,7 @@ function renderSettings(body) {
       const s2 = load();
       if (!s2) { toast("❌ Сейв не загрузился"); return; }
       S = s2;
-      closeModal();
+      w.remove();
       screen = "home";
       render();
       toast(`📥 Мир восстановлен: ${S.nickname} · ${factionOf(S).name}`);
