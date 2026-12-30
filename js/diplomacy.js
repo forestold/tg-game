@@ -106,6 +106,7 @@ function renderDiplomacy(host) {
 
   let html = `<div class="dip-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>⚖️ Дипломатия</b><span class="head-note">${merc.active ? `🛡️ наёмники: ⚔️+${merc.atk} 🛡️+${merc.def}` : "наёмников нет"}</span></div>
+    ${featureBanner("dip_hall", "⚖️ Дипломатия", "🤝")}
 
     <section class="panel">
       <div class="panel-head">🏛️ Пять земель</div>

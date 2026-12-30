@@ -182,6 +182,7 @@ function renderCastleDefense(host) {
 
   let html = `<div class="cd-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🛡️ Оборона замка</b><span class="head-note">побед: ${cd.wins} · поражений: ${cd.losses}</span></div>
+    ${featureBanner("cd_defense", "🛡️ Оборона замка", "🛡️")}
 
     <section class="panel">
       <div class="panel-head">🌙 Ночной набег</div>

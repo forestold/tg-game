@@ -236,6 +236,7 @@ function renderNeighbors(body) {
 
   let html = `<div class="nb-wrap">
     <div class="nb-title">👥 Соседи и клан</div>
+    ${featureBanner("nb_clan", "👥 Соседи и клан", "👥")}
 
     <section class="panel"><div class="panel-head">🏰 Соседние владыки</div><div class="nb-list">`;
   for (const p of nbs) {

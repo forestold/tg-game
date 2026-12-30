@@ -100,6 +100,7 @@ function renderSpies(host) {
 
   let html = `<div class="sp-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🕵️ Шпионская сеть</b><span class="head-note">ур.${sp.level} · миссий: ${sp.done} · провалов: ${sp.caught}</span></div>
+    ${featureBanner("spy_net", "🕵️ Шпионская сеть", "🕵️")}
 
     <section class="panel">
       <div class="panel-head">🎯 Шпиона</div>

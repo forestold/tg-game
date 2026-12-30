@@ -97,6 +97,7 @@ function renderDragons(host) {
 
   let html = `<div class="dr-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🐲 Логово драконов</b><span class="head-note">воздушная поддержка: +${Math.round(bonus.atkPct * 100)}% ⚔️</span></div>
+    ${featureBanner("dr_lair", "🐲 Логово драконов", "🐉")}
 
     ${eggList.length ? `<section class="panel"><div class="panel-head">🥚 Яйца</div>
       ${eggList.map(([spId, n]) => {

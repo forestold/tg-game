@@ -258,7 +258,8 @@ function renderRaidParty(host) {
   const rp = rpStatus(s);
   let html = `<div class="rp-wrap">
     <div class="rp-topbar"><button class="btn ghost sm" data-back="1">← Назад</button></div>
-    <div class="rp-title">🐲 Рейд отряда</div>`;
+    <div class="rp-title">🐲 Рейд отряда</div>
+    ${featureBanner("rp_raid", "🐲 Рейд отряда", "🐉")}`;
   if (!rp) {
     const st = rpPartyStats(s);
     html += `<div class="rp-sub">Генералов в отряде: ${st.members} · HP ${st.hp} · ATK ${st.atk} · DEF ${st.def}</div>

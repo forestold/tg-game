@@ -121,7 +121,8 @@ function renderWorldBoss(host) {
   const boss = wbCurrent(s, now);
 
   let html = `<div class="wb-wrap">
-    <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🌋 Мировой босс</b><span class="head-note">атак: ${wb.attacks}</span></div>`;
+    <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🌋 Мировой босс</b><span class="head-note">атак: ${wb.attacks}</span></div>
+    ${featureBanner("wb_boss", "🌋 Мировой босс", "👹")}`;
 
   if (!boss) {
     const dead = wb.bossIdx >= 0 && wb.hpLeft <= 0 && wb.claimedTier < WB_TIERS.length;

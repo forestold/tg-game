@@ -124,14 +124,22 @@ function showOnboarding() {
   }
 
   let picked = null;
+  function artOrEmpty(id) {
+    try {
+      if (typeof artImg === "function" && typeof ART !== "undefined" && ART[id]) return artImg(id, "");
+    } catch (e) { /* без арта */ }
+    return "";
+  }
   function draw() {
     app.innerHTML = `
+      <div class="onb-art-bg">${artOrEmpty("cover_main")}</div>
       ${parallaxSceneHTML(picked || "kagari")}
       <div class="onboard">
         <div class="ob-title">
           <div class="ob-logo">⚔️</div>
           <h1 class="game-title">КОРОЛЕВСТВА</h1>
           <p class="onboard-sub">Пять рас. Пять судеб. Выбери свой народ.</p>
+          <div class="onb-story-thumbs">${artOrEmpty("onb_1")}${artOrEmpty("onb_2")}</div>
         </div>
         <div class="faction-grid">
           ${FACTIONS.map(f => `
@@ -679,6 +687,12 @@ function renderCombat(host) {
   host.querySelectorAll("[data-cbart]").forEach(b => b.onclick = () => fxRun(() => dungeonAction(S, "useArtifact", { artifactId: b.dataset.cbart })));
 }
 
+/* v7.3: арт экрана результата (ev_victory/ev_defeat, авто-фолбэк на эмодзи). */
+function resultArtHTML(win, fallback) {
+  const id = win ? "ev_victory" : "ev_defeat";
+  if (typeof artImg === "function" && typeof ART !== "undefined" && ART[id]) return artImg(id, fallback);
+  return fallback;
+}
 function renderDungeonResult(host) {
   const d = S.dungeon;
   const dg = dungeonById(d.dungeonId);
@@ -713,7 +727,7 @@ function renderDungeonResult(host) {
 
   host.innerHTML = `
     <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
-      <div class="dr-art">${win && !escaped ? "🏆" : escaped ? "👼" : d.result === "lose" ? "💀" : "🏃"}</div>
+      <div class="dr-art art-result">${win && !escaped ? resultArtHTML(true, "🏆") : escaped ? "👼" : d.result === "lose" ? resultArtHTML(false, "💀") : "🏃"}</div>
       <div class="dr-title">${win && !escaped ? "Победа!" : escaped ? "Побег!" : d.result === "lose" ? "Поражение" : "Отступление"}</div>
       <div class="dr-sub">${dg.icon} ${dg.name}</div>
       ${rewardHtml}
@@ -947,7 +961,7 @@ function renderSpatialResult(host) {
 
   host.innerHTML = `
     <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
-      <div class="dr-art">${win ? "🏆" : "💀"}</div>
+      <div class="dr-art art-result">${win ? resultArtHTML(true, "🏆") : resultArtHTML(false, "💀")}</div>
       <div class="dr-title">${win ? "Выход найден!" : "Поражение"}</div>
       <div class="dr-sub">${dg.icon} ${dg.name} · Карта</div>
       ${rewardHtml}
@@ -1213,7 +1227,7 @@ function renderWorldResult(host) {
 
   host.innerHTML = `
     <div class="dr-screen ${win ? "win" : "fail"}" style="--fc:${f.color}">
-      <div class="dr-art">${win ? "🏆" : "💀"}</div>
+      <div class="dr-art art-result">${win ? resultArtHTML(true, "🏆") : resultArtHTML(false, "💀")}</div>
       <div class="dr-title">${win ? "Выход найден!" : "Поражение"}</div>
       <div class="dr-sub">🌍 Полноценная карта мира</div>
       ${rewardHtml}
@@ -3293,6 +3307,7 @@ function renderCampaign(host) {
       <button class="btn ghost sm" data-back="1">← Назад</button>
       <b>📜 Кампания · ${st.done.length}/${CAMPAIGN.length}${typeof cmpFame === "function" ? ` · 🏅 ${cmpFame(S).title}` : ""}</b>
     </div>
+    ${featureBanner("cmp2_banner", "📜 Кампания", "📜")}
     ${typeof activeGeneral === "function" && !activeGeneral(S) ? `<p class="empty">⚔️ Для миссий нужен генерал — постройте «Зал генералов» и наймите воина.</p>` : ""}
     <section class="panel">
       <div class="panel-head">📖 Сюжетные миссии</div>

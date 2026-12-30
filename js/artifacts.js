@@ -101,6 +101,7 @@ function renderForge(host) {
 
   let html = `<div class="af-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>⚒️ Кузница артефактов</b><span class="head-note">выковано: ${af.owned.length}/${FORGE_ARTS.length}</span></div>
+    ${featureBanner("af_forge", "⚒️ Кузница артефактов", "⚒️")}
 
     <section class="panel">
       <div class="panel-head">🔥 Горн</div>

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "dr_lair",
+    "prompt": "A majestic anime dragon coiled around a treasure hoard inside a glowing lava cave, hatching dragon eggs, warm orange and gold light, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "wb_boss",
+    "prompt": "A colossal demon world boss towering over a burning fantasy landscape, tiny army of knights facing it, storm clouds, red and purple lightning, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "dip_hall",
+    "prompt": "A grand diplomacy hall with a round table, five colorful faction banners hanging, ambassadors in fantasy armor exchanging scrolls, warm candlelight, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "spy_net",
+    "prompt": "A masked anime spy assassin crouching on a rooftop at night, glowing lanterns, secret network of paper cranes flying over a fantasy city, moonlight, purple and teal tones, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "af_forge",
+    "prompt": "A magical artifact forge with a glowing rune anvil, floating enchanted artifacts, sparks of golden magic, a stern anime blacksmith, molten gold light, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "cd_defense",
+    "prompt": "Anime knights and mages defending a castle wall at night against a siege, catapults and demons outside, torches and magic shields glowing, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "tac_arena",
+    "prompt": "Two fantasy armies clashing in a circular tactical arena, anime warriors charging, dust and magic effects, spectators on stands, dramatic lighting, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "rp_raid",
+    "prompt": "A raid party of anime heroes marching toward a distant dragon lair at sunset, general leading with a glowing banner, epic scale, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "nb_clan",
+    "prompt": "A cluster of fantasy castle villages with neighboring lord banners flying, clan meeting under a giant tree, warm evening light, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, wide panoramic banner, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  },
+  {
+    "id": "cmp2_banner",
+    "prompt": "An epic anime hero standing on a cliff overlooking five fantasy lands, journey map with flags, sunset clouds, sense of adventure and fame, wide panoramic banner, anime fantasy game art, cel shading, vibrant colors, dark background #0d0b16, high quality, no text, no watermark, no logo",
+    "size": [1024, 342]
+  }
+]

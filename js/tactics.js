@@ -153,7 +153,8 @@ function renderTacticsArena(host) {
   let html = `<div class="tac-wrap">
     <div class="tac-topbar"><button class="btn ghost sm" data-back="1">← Назад</button></div>
     <div class="tac-title">⚔️ Тактическая арена</div>
-    <div class="tac-sub">Отряды сходятся насмерть. Цена боя: ⚡${TAC_ENERGY_COST}. Победа — золото и ресурсы.</div>`;
+    <div class="tac-sub">Отряды сходятся насмерть. Цена боя: ⚡${TAC_ENERGY_COST}. Победа — золото и ресурсы.</div>
+    ${featureBanner("tac_arena", "⚔️ Тактическая арена", "⚔️")}`;
   if (t && t.done && t.sim) {
     const win = t.won;
     html += `<div class="tac-result ${win ? "tac-win" : "tac-lose"}">
