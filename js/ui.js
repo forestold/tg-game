@@ -151,7 +151,7 @@ function showOnboarding() {
               </div>
               <h2>${f.name}</h2>
               <div class="fc-title">${f.title}</div>
-              <div class="fc-race">Раса: ${f.race} · Столица: ${f.capital}</div>
+              <div class="fc-race">Столица: ${f.capital}</div>
               <p class="fc-lore">${f.lore}</p>
               <div class="fc-energy">${f.energyIcon} ${f.energyName}</div>
               <div class="fc-bonus">✔ ${f.bonusText}</div>
@@ -225,9 +225,9 @@ function render() {
         </div>
       </div>
       <div class="tb-right">
-        <button class="tb-sound" data-sndtoggle="1" title="Звук">${(typeof S !== "undefined" && S && S.sound === false) ? "🔇" : "🔊"}</button>
-        <button class="tb-sound" data-hptoggle="1" title="Вибрация">${(typeof S !== "undefined" && S && S.haptics === false) ? "📴" : "📳"}</button>
-        <button class="tb-gold" data-resdetail="1" data-rk="gold">💰 ${Math.floor(S.res.gold)}</button>
+        <button class="tb-sound" data-sndtoggle="1" title="Звук">${(typeof S !== "undefined" && S && S.sound === false) ? ICON("sound-off") : ICON("sound-on")}</button>
+        <button class="tb-sound" data-hptoggle="1" title="Вибрация">${(typeof S !== "undefined" && S && S.haptics === false) ? ICON("haptics-off") : ICON("haptics-on")}</button>
+        <button class="tb-gold" data-resdetail="1" data-rk="gold">${ICON("gold")} ${Math.floor(S.res.gold)}</button>
         <div class="tb-energy" title="${f.energyName}">
           <span>${f.energyIcon} ${S.energy || 0}</span>
           <div class="energy-bar"><div style="width:${(S.energy || 0)}%"></div></div>
@@ -237,14 +237,14 @@ function render() {
     ${buffActive ? `<div class="buff-bar" style="--fc:${f.color}">${S.buff.name} активна · ещё ${fmtTime(buffLeft)}</div>` : ""}
     <div class="resbar" data-resdetail="1">
       ${RES.map(res => `<div class="res-item" title="${RES_NAME[res]}: +${r[res]}/ч">
-        <span class="ri-icon">${RES_ICON[res]}</span>
+        <span class="ri-icon">${ICON(res)}</span>
         <span class="ri-val" data-rk="${res}">${Math.floor(S.res[res])}</span>
         <span class="ri-rate">+${r[res]}/ч</span>
       </div>`).join("")}
     </div>
     <main id="screen" class="screen"></main>
     <nav class="tabbar">
-      ${TABS.map(t => `<button data-s="${t.id}" class="${screen === t.id ? "act" : ""}">${t.icon}<span>${t.name}</span>${t.id === "dungeons" && S.dungeon && !S.dungeon.over ? `<span class="tab-dot"></span>` : ""}</button>`).join("")}
+      ${TABS.map(t => `<button data-s="${t.id}" class="${screen === t.id ? "act" : ""}">${ICON(t.id)}<span>${t.name}</span>${t.id === "dungeons" && S.dungeon && !S.dungeon.over ? `<span class="tab-dot"></span>` : ""}</button>`).join("")}
     </nav>
     <div id="modal-root"></div>`;
 
@@ -1597,10 +1597,10 @@ function renderHome(host) {
   const marches = S.marches || [];
 
   const cityIndicators = [
-    { icon: "⚔️", label: "Сила армии", val: p.atk },
-    { icon: "🛡️", label: "Защита", val: p.def },
-    { icon: "👥", label: "Население", val: `${armyPop(S)}/${r.popCap}` },
-    { icon: "🍖", label: "Содержание", val: `−${upkeep}/ч` },
+    { icon: ICON("atk"), label: "Сила армии", val: p.atk },
+    { icon: ICON("def"), label: "Защита", val: p.def },
+    { icon: ICON("pop"), label: "Население", val: `${armyPop(S)}/${r.popCap}` },
+    { icon: ICON("upkeep"), label: "Содержание", val: `−${upkeep}/ч` },
   ];
 
   host.innerHTML = `
@@ -1616,7 +1616,7 @@ function renderHome(host) {
           ${cityIndicators.map(c => `<span class="chip">${c.icon} ${c.label}: <b>${c.val}</b></span>`).join("")}
         </div>
         <div class="hh-general">
-          ${g ? `🎖️ Генерал столицы: <b>${g.name}</b> «${g.title}»` : `🎖️ Генерал не назначен`}
+          ${g ? `${ICON("general")} Генерал столицы: <b>${g.name}</b> «${g.title}»` : `${ICON("general")} <button class="link-btn" data-go="generals">Генерал не назначен — выбрать</button>`}
         </div>
         ${S.starving ? `<div class="hh-warn">⚠️ Голод! Армия без продовольствия слабеет.</div>` : ""}
       </div>
@@ -1680,7 +1680,7 @@ function renderHome(host) {
           const can = canUseAbility(S, a.id).ok;
           const active = S.buff && S.buff.id === a.id;
           return `<button class="ability-btn ${active ? "active" : ""} ${can ? "" : "dis"}" data-ab="${a.id}" style="--fc:${f.color}">
-            <span class="ab-icon">${a.icon}</span>
+            <span class="ab-icon">${a.icon === "🌫️" ? ICON("fog") : a.icon}</span>
             <span class="ab-name">${a.name}</span>
             <span class="ab-cost">⚡${a.energy}</span>
           </button>`;
@@ -1698,31 +1698,41 @@ function renderHome(host) {
 
     <section class="panel">
       <div class="panel-head">⚡ Быстрые действия</div>
+      <div class="qgroup"><div class="qgroup-head">Замок и армия</div>
       <div class="quick-grid">
         <button class="quick-btn" data-go="castle">🔨<span>Строить</span></button>
         <button class="quick-btn" data-go="army">🎯<span>Тренировать</span></button>
         <button class="quick-btn" data-go="army">⚔️<span>Армия</span></button>
-        <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
         <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
-        <button class="quick-btn" data-go="social">📜<span>События</span></button>
-        <button class="quick-btn" data-go="hall">🏆<span>Зал славы</span></button>
-        <button class="quick-btn" data-go="arena">🏟️<span>Арена</span></button>
-        <button class="quick-btn" data-go="party">🎒<span>Рейд-отряд</span></button>
-        <button class="quick-btn" data-go="campaign">📜<span>Кампания${(typeof campaignState === "function" && campaignState(S).done.length) ? ` (${campaignState(S).done.length}/${(typeof CAMPAIGN !== "undefined" ? CAMPAIGN.length : 0)})` : ""}</span></button>
         <button class="quick-btn" data-go="defense">🛡️<span>Оборона</span></button>
         <button class="quick-btn" data-go="forge">⚒️<span>Кузница</span></button>
-        <button class="quick-btn" data-go="dragons">🐲<span>Логово</span></button>
+      </div></div>
+      <div class="qgroup"><div class="qgroup-head">Мир и разведка</div>
+      <div class="quick-grid">
+        <button class="quick-btn" data-go="world">🗺️<span>Карта мира</span></button>
+        <button class="quick-btn" data-go="social">📜<span>События</span></button>
         <button class="quick-btn" data-go="spies">🕵️<span>Шпионы</span></button>
-        <button class="quick-btn" data-go="worldboss">🌋<span>Мир. босс</span></button>
         <button class="quick-btn" data-go="diplomacy">⚖️<span>Дипломатия</span></button>
+        <button class="quick-btn" data-go="worldboss">🌋<span>Мир. босс</span></button>
+        <button class="quick-btn" data-go="market">🏦<span>Рынок</span></button>
+      </div></div>
+      <div class="qgroup"><div class="qgroup-head">Сражения и слава</div>
+      <div class="quick-grid">
+        <button class="quick-btn" data-go="arena">🏟️<span>Арена</span></button>
+        <button class="quick-btn" data-go="party">🎒<span>Рейд-отряд</span></button>
+        <button class="quick-btn" data-go="duels">⚔️<span>Дуэли</span></button>
+        <button class="quick-btn" data-go="hall">🏆<span>Зал славы</span></button>
+        <button class="quick-btn" data-go="campaign">📜<span>Кампания${(typeof campaignState === "function" && campaignState(S).done.length) ? ` (${campaignState(S).done.length}/${(typeof CAMPAIGN !== "undefined" ? CAMPAIGN.length : 0)})` : ""}</span></button>
+        <button class="quick-btn" data-go="dragons">🐲<span>Логово</span></button>
+      </div></div>
+      <div class="qgroup"><div class="qgroup-head">Хозяйство и досуг</div>
+      <div class="quick-grid">
         <button class="quick-btn" data-go="fishing">🎣<span>Рыбалка</span></button>
         <button class="quick-btn" data-go="alchemy">⚗️<span>Алхимия</span></button>
-        <button class="quick-btn" data-go="market">🏦<span>Рынок</span></button>
         <button class="quick-btn" data-go="mounts">🐎<span>Снаряды</span></button>
-        <button class="quick-btn" data-go="duels">⚔️<span>Дуэли</span></button>
         <button class="quick-btn" data-go="council">📯<span>Совет</span></button>
         <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
-      </div>
+      </div></div>
     </section>
 
     <section class="panel">

@@ -1314,6 +1314,9 @@ body::after {
 .tabbar button { font-size: 18px; padding: 8px 0 5px; }
 .tabbar button span { font-size: 8.5px; letter-spacing: 0; }
 
+/* v7.2: 10 вкладок на узком экране — подписи в одну строку, компактный кегль */
+.tabbar button span { font-size: 8px; line-height: 1.1; white-space: nowrap; overflow: hidden; max-width: 100%; }
+
 /* --- Экран выбора подземелий --- */
 .dng-head {
   background: linear-gradient(135deg, color-mix(in srgb, var(--fc) 18%, var(--panel)), var(--panel));
@@ -2991,3 +2994,32 @@ body::after {
 /* --- Карточки редкости в списках v7.2 --- */
 .fsh-row.rar-legend, .mnt-row.rar-legend, .alc-row.rar-legend { background: linear-gradient(90deg, rgba(251,191,36,.07), transparent 60%); }
 .fsh-row.rar-epic, .mnt-row.rar-epic, .alc-row.rar-epic { background: linear-gradient(90deg, rgba(167,139,250,.07), transparent 60%); }
+
+/* ================= v7.2: векторные иконки, контраст, группы ================= */
+.ic { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex: none; }
+.ri-icon .ic { width: 17px; height: 17px; }
+.tabbar button .ic { width: 20px; height: 20px; }
+.tb-sound .ic { width: 18px; height: 18px; }
+.tb-gold .ic { width: 15px; height: 15px; vertical-align: -2px; }
+.chip .ic { width: 14px; height: 14px; vertical-align: -2px; }
+.hh-general .ic { width: 15px; height: 15px; vertical-align: -2px; }
+.tabbar button { color: #a9b0cc; }
+
+.link-btn { background: none; border: none; padding: 0; font: inherit; color: var(--fc); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; }
+
+.qgroup { margin-bottom: 4px; }
+.qgroup-head { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aa2c2; margin: 10px 14px 0; }
+.qgroup .quick-grid { padding-top: 8px; }
+.qgroup:last-child .quick-grid { padding-bottom: 14px; }
+
+/* Контраст и кегль вторичного текста */
+:root { --dim: #a3aac6; }
+.fc-title { font-size: 13px; color: #b9c0d9; }
+.fc-race { font-size: 12.5px; color: #b9c0d9; }
+.fc-lore { font-size: 13.5px; line-height: 1.5; color: #d8dcee; }
+.fc-energy { font-size: 12.5px; }
+.fc-bonus { font-size: 12.5px; line-height: 1.4; }
+.fc-penalty { font-size: 12.5px; line-height: 1.4; }
+.hh-sub { font-size: 12px; color: #d3d8e8; }
+.quick-btn span { font-size: 11.5px; color: #b6bdd8; }
+.empty { color: #9aa2c2; }
