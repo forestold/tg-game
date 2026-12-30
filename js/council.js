@@ -67,6 +67,7 @@ function renderCouncil(host) {
 
   let html = `<div class="cnc-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>📯 Военный совет</b><span class="head-note">🏆 ${tro}</span></div>
+    <div class="scene-art">${sceneArtSVG("council")}<div class="scene-title">📯 Шатёр Военного Совета</div></div>
 
     <section class="panel">
       <div class="panel-head">🗺️ Текущие доктрины</div>

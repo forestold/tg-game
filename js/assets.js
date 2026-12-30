@@ -1250,3 +1250,239 @@ function heroFaceSVG(fid, mood) {
     </g>
   `);
 }
+/* ================= v7.3: АНИМЕ-СЦЕНЫ для экранов v7.2 =================
+   Горизонтальные баннеры 400x132: небо-градиент, силуэты, свечение, частицы. */
+
+function _sceneParticles(seed, n, color) {
+  let out = "";
+  let x = seed, y = seed * 7 % 100;
+  for (let i = 0; i < n; i++) {
+    x = (x * 73 + 37) % 400; y = (y * 41 + 23) % 110;
+    const r = 0.8 + ((x + y) % 3) * 0.5;
+    out += `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="${0.35 + (y % 5) * 0.1}"/>`;
+  }
+  return out;
+}
+
+function sceneFishingSVG(c1 = "#f97316", c2 = "#7c3aed") {
+  return svgWrap(`
+    <defs>
+      <linearGradient id="fshSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c2}"/><stop offset=".55" stop-color="${c1}"/><stop offset="1" stop-color="#fbbf24"/>
+      </linearGradient>
+      <linearGradient id="fshWater" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1e3a5f"/><stop offset="1" stop-color="#0b1220"/>
+      </linearGradient>
+      <radialGradient id="fshMoon" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#fef3c7"/><stop offset=".7" stop-color="#fde68a" stop-opacity=".85"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="400" height="86" fill="url(#fshSky)"/>
+    <circle cx="330" cy="30" r="26" fill="url(#fshMoon)"/>
+    <circle cx="330" cy="30" r="13" fill="#fef9c3"/>
+    <ellipse cx="80" cy="34" rx="42" ry="9" fill="#ffffff" opacity=".14"/>
+    <ellipse cx="200" cy="20" rx="55" ry="8" fill="#ffffff" opacity=".1"/>
+    <rect y="86" width="400" height="46" fill="url(#fshWater)"/>
+    <ellipse cx="330" cy="96" rx="16" ry="3" fill="#fde68a" opacity=".3"/>
+    <path d="M60,86 Q64,80 70,82 Q74,78 80,82 Q86,80 88,86 Z" fill="#0f172a"/>
+    <rect x="96" y="70" width="4" height="20" fill="#1e293b"/>
+    <rect x="88" y="68" width="22" height="3" rx="1.5" fill="#334155"/>
+    <line x1="108" y1="70" x2="150" y2="46" stroke="#94a3b8" stroke-width="1.6" stroke-linecap="round"/>
+    <line x1="150" y1="46" x2="156" y2="88" stroke="#e2e8f0" stroke-width=".8" opacity=".8"/>
+    <path d="M150,88 Q158,84 164,88 Q158,92 150,88 Z" fill="#38bdf8"/>
+    <circle cx="152" cy="87" r="1" fill="#0b1220"/>
+    <path d="M230,92 Q240,86 252,90 Q246,96 236,96 Z" fill="#7dd3fc" opacity=".9"/>
+    <path d="M252,90 L260,86 L258,94 Z" fill="#7dd3fc" opacity=".9"/>
+    ${_sceneParticles(11, 14, "#fde68a")}
+  `, "0 0 400 132");
+}
+
+function sceneAlchemySVG(c1 = "#34d399", c2 = "#a78bfa") {
+  return svgWrap(`
+    <defs>
+      <linearGradient id="alcBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#171029"/><stop offset="1" stop-color="#0b0716"/>
+      </linearGradient>
+      <radialGradient id="alcGlow" cx=".5" cy=".62" r=".5">
+        <stop offset="0" stop-color="${c1}" stop-opacity=".55"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="alcLiquid" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="#059669"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="132" fill="url(#alcBg)"/>
+    <ellipse cx="200" cy="86" rx="120" ry="46" fill="url(#alcGlow)"/>
+    <rect x="30" y="26" width="90" height="4" rx="2" fill="#3b2f5e"/>
+    <rect x="40" y="12" width="10" height="14" rx="2" fill="#4c1d95" opacity=".9"/>
+    <rect x="56" y="8" width="8" height="18" rx="2" fill="#7c3aed" opacity=".8"/>
+    <rect x="70" y="14" width="12" height="12" rx="3" fill="#2e1065"/>
+    <rect x="88" y="10" width="7" height="16" rx="2" fill="#a78bfa" opacity=".7"/>
+    <rect x="290" y="26" width="80" height="4" rx="2" fill="#3b2f5e"/>
+    <rect x="300" y="10" width="9" height="16" rx="2" fill="#0e7490" opacity=".9"/>
+    <rect x="316" y="14" width="11" height="12" rx="3" fill="#164e63"/>
+    <rect x="334" y="8" width="8" height="18" rx="2" fill="#22d3ee" opacity=".7"/>
+    <path d="M186,30 L186,52 Q160,60 158,86 Q156,112 200,112 Q244,112 242,86 Q240,60 214,52 L214,30 Z" fill="#1e1b3a" stroke="#4c3f7a" stroke-width="1.5"/>
+    <path d="M166,78 Q164,104 200,106 Q236,104 234,78 Q220,86 200,86 Q180,86 166,78 Z" fill="url(#alcLiquid)"/>
+    <circle cx="188" cy="94" r="3" fill="#a7f3d0" opacity=".8"/>
+    <circle cx="206" cy="98" r="2.2" fill="#a7f3d0" opacity=".7"/>
+    <circle cx="216" cy="90" r="1.8" fill="#d1fae5" opacity=".8"/>
+    <rect x="184" y="24" width="32" height="7" rx="3" fill="#4c3f7a"/>
+    <circle cx="176" cy="60" r="2.5" fill="${c2}" opacity=".9"/>
+    <circle cx="226" cy="66" r="2" fill="${c1}" opacity=".8"/>
+    <rect x="60" y="96" width="6" height="18" rx="2" fill="#78350f"/>
+    <ellipse cx="63" cy="92" rx="4" ry="6" fill="#fbbf24"/>
+    <ellipse cx="63" cy="90" rx="2" ry="3.5" fill="#fef3c7"/>
+    <rect x="330" y="96" width="6" height="18" rx="2" fill="#78350f"/>
+    <ellipse cx="333" cy="92" rx="4" ry="6" fill="#fbbf24"/>
+    <ellipse cx="333" cy="90" rx="2" ry="3.5" fill="#fef3c7"/>
+    ${_sceneParticles(29, 16, c2)}
+  `, "0 0 400 132");
+}
+
+function sceneMarketSVG(c1 = "#fbbf24", c2 = "#f97316") {
+  return svgWrap(`
+    <defs>
+      <linearGradient id="mktSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#0f172a"/>
+      </linearGradient>
+      <linearGradient id="mktAwning" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="132" fill="url(#mktSky)"/>
+    <path d="M40,44 L360,44 L340,20 L60,20 Z" fill="url(#mktAwning)"/>
+    <path d="M40,44 Q55,54 70,44 Q85,54 100,44 Q115,54 130,44 Q145,54 160,44 Q175,54 190,44 Q205,54 220,44 Q235,54 250,44 Q265,54 280,44 Q295,54 310,44 Q325,54 340,44 Q355,54 360,44 L360,48 L40,48 Z" fill="${c2}"/>
+    <rect x="52" y="48" width="5" height="60" fill="#78350f"/>
+    <rect x="343" y="48" width="5" height="60" fill="#78350f"/>
+    <rect x="70" y="82" width="260" height="8" rx="2" fill="#92400e"/>
+    <rect x="86" y="62" width="26" height="20" rx="2" fill="#a16207"/>
+    <rect x="90" y="66" width="18" height="12" rx="1" fill="#fbbf24" opacity=".5"/>
+    <rect x="122" y="58" width="22" height="24" rx="2" fill="#854d0e"/>
+    <circle cx="168" cy="72" r="10" fill="#b45309"/>
+    <circle cx="168" cy="72" r="6" fill="#fbbf24"/>
+    <rect x="196" y="60" width="30" height="22" rx="3" fill="#713f12"/>
+    <path d="M196,66 L226,66 M196,72 L226,72 M196,78 L226,78" stroke="#a16207" stroke-width="1.5"/>
+    <circle cx="252" cy="74" r="7" fill="#fbbf24"/>
+    <circle cx="262" cy="70" r="7" fill="#f59e0b"/>
+    <circle cx="258" cy="78" r="7" fill="#fbbf24"/>
+    <path d="M296,60 L316,60 L312,82 L300,82 Z" fill="#92400e"/>
+    <line x1="306" y1="52" x2="306" y2="60" stroke="#78350f" stroke-width="2"/>
+    <circle cx="306" cy="50" r="3" fill="#fde68a"/>
+    <circle cx="110" cy="112" r="4" fill="#fbbf24" opacity=".8"/>
+    <circle cx="200" cy="116" r="3.4" fill="#f59e0b" opacity=".8"/>
+    <circle cx="290" cy="112" r="4" fill="#fbbf24" opacity=".8"/>
+    ${_sceneParticles(7, 12, "#fde68a")}
+  `, "0 0 400 132");
+}
+
+function sceneMountsSVG(c1 = "#60a5fa", c2 = "#a78bfa") {
+  return svgWrap(`
+    <defs>
+      <linearGradient id="mntSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1e1b4b"/><stop offset=".6" stop-color="#312e81"/><stop offset="1" stop-color="#1e293b"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="132" fill="url(#mntSky)"/>
+    <circle cx="60" cy="26" r="14" fill="#e0e7ff" opacity=".9"/>
+    <circle cx="66" cy="22" r="12" fill="url(#mntSky)"/>
+    <path d="M250,96 L250,52 L310,32 L370,52 L370,96 Z" fill="#1e293b"/>
+    <path d="M244,54 L310,28 L376,54 L370,58 L310,36 L250,58 Z" fill="#334155"/>
+    <rect x="292" y="66" width="36" height="30" rx="2" fill="#0f172a"/>
+    <rect x="298" y="72" width="10" height="10" rx="1" fill="#fbbf24" opacity=".7"/>
+    <rect x="312" y="72" width="10" height="10" rx="1" fill="#fbbf24" opacity=".5"/>
+    <rect x="30" y="70" width="4" height="46" fill="#475569"/>
+    <rect x="120" y="70" width="4" height="46" fill="#475569"/>
+    <rect x="24" y="76" width="106" height="4" rx="2" fill="#64748b"/>
+    <rect x="24" y="90" width="106" height="4" rx="2" fill="#64748b"/>
+    <path d="M64,64 L70,52 L76,64 Z" fill="${c1}"/>
+    <rect x="66" y="62" width="8" height="10" rx="2" fill="${c2}"/>
+    <path d="M150,96 Q150,78 168,76 Q186,78 186,96 Z" fill="#334155"/>
+    <path d="M156,80 Q168,72 180,80 L178,88 Q168,82 158,88 Z" fill="#7c3aed"/>
+    <path d="M212,100 Q216,88 228,88 Q238,88 240,98 Q244,92 250,94 L248,102 Z" fill="#475569"/>
+    <circle cx="222" cy="94" r="1.6" fill="#fbbf24"/>
+    <path d="M96,116 Q104,108 112,116 Q108,120 100,120 Z" fill="#94a3b8"/>
+    ${_sceneParticles(41, 13, "#c7d2fe")}
+  `, "0 0 400 132");
+}
+
+function sceneDuelsSVG(c1 = "#ef4444", c2 = "#fbbf24") {
+  return svgWrap(`
+    <defs>
+      <radialGradient id="dlSpot" cx=".5" cy="0" r="1">
+        <stop offset="0" stop-color="${c2}" stop-opacity=".3"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="dlBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1c1017"/><stop offset="1" stop-color="#0d0709"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="132" fill="url(#dlBg)"/>
+    <path d="M200,0 L120,132 L280,132 Z" fill="url(#dlSpot)"/>
+    <ellipse cx="200" cy="112" rx="130" ry="16" fill="#2a1215"/>
+    <ellipse cx="200" cy="110" rx="118" ry="13" fill="#3b1a1e"/>
+    <path d="M168,34 L176,26 L214,86 L206,94 Z" fill="#cbd5e1"/>
+    <path d="M232,34 L224,26 L186,86 L194,94 Z" fill="#94a3b8"/>
+    <rect x="162" y="22" width="20" height="7" rx="2" transform="rotate(-45 172 26)" fill="${c2}"/>
+    <rect x="218" y="22" width="20" height="7" rx="2" transform="rotate(45 228 26)" fill="${c2}"/>
+    <circle cx="200" cy="60" r="5" fill="#fbbf24"/>
+    <circle cx="200" cy="60" r="9" fill="none" stroke="#fbbf24" stroke-width="1" opacity=".5"/>
+    <rect x="40" y="52" width="6" height="52" fill="#3f2a1a"/>
+    <ellipse cx="43" cy="48" rx="6" ry="9" fill="#f97316"/>
+    <ellipse cx="43" cy="45" rx="3.4" ry="5.4" fill="#fbbf24"/>
+    <ellipse cx="43" cy="43" rx="1.8" ry="3" fill="#fef3c7"/>
+    <rect x="354" y="52" width="6" height="52" fill="#3f2a1a"/>
+    <ellipse cx="357" cy="48" rx="6" ry="9" fill="#f97316"/>
+    <ellipse cx="357" cy="45" rx="3.4" ry="5.4" fill="#fbbf24"/>
+    <ellipse cx="357" cy="43" rx="1.8" ry="3" fill="#fef3c7"/>
+    <path d="M96,104 L96,88 Q96,82 102,82 L114,82 Q120,82 120,88 L120,104 Z" fill="#b45309"/>
+    <path d="M100,82 Q108,72 116,82" fill="none" stroke="#fbbf24" stroke-width="2"/>
+    <rect x="94" y="102" width="28" height="5" rx="2" fill="#92400e"/>
+    ${_sceneParticles(19, 15, "#fca5a5")}
+  `, "0 0 400 132");
+}
+
+function sceneCouncilSVG(c1 = "#a78bfa", c2 = "#38bdf8") {
+  return svgWrap(`
+    <defs>
+      <linearGradient id="cncSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0c1030"/><stop offset="1" stop-color="#141031"/>
+      </linearGradient>
+    </defs>
+    <rect width="400" height="132" fill="url(#cncSky)"/>
+    <circle cx="340" cy="24" r="2" fill="#e0e7ff"/>
+    <circle cx="60" cy="18" r="1.6" fill="#e0e7ff" opacity=".8"/>
+    <circle cx="150" cy="12" r="1.4" fill="#e0e7ff" opacity=".7"/>
+    <circle cx="250" cy="20" r="1.8" fill="#e0e7ff" opacity=".9"/>
+    <path d="M120,96 L200,40 L280,96 Z" fill="#1e1b4b"/>
+    <path d="M200,40 L200,96" stroke="#312e81" stroke-width="2"/>
+    <path d="M120,96 Q160,88 200,96 Q240,88 280,96 L280,100 L120,100 Z" fill="#272456"/>
+    <path d="M188,96 L188,72 Q200,64 212,72 L212,96 Z" fill="#0f0a24"/>
+    <rect x="60" y="86" width="70" height="6" rx="2" fill="#3f2a1a"/>
+    <rect x="66" y="92" width="6" height="22" fill="#3f2a1a"/>
+    <rect x="118" y="92" width="6" height="22" fill="#3f2a1a"/>
+    <rect x="72" y="76" width="44" height="12" rx="1" fill="#d6c9a8" opacity=".9"/>
+    <path d="M78,80 Q86,86 94,79 Q102,85 110,80" fill="none" stroke="#7c5c2e" stroke-width="1"/>
+    <circle cx="84" cy="84" r="1.6" fill="#ef4444"/>
+    <circle cx="100" cy="82" r="1.6" fill="#38bdf8"/>
+    <rect x="316" y="56" width="5" height="56" fill="#3f2a1a"/>
+    <path d="M321,58 L356,64 L321,74 Z" fill="${c1}"/>
+    <rect x="84" y="56" width="5" height="56" fill="#3f2a1a"/>
+    <path d="M89,58 L54,64 L89,74 Z" fill="${c2}"/>
+    <ellipse cx="200" cy="118" rx="90" ry="8" fill="#0a0820"/>
+    ${_sceneParticles(53, 12, c1)}
+  `, "0 0 400 132");
+}
+
+/* Реестр сцен: экран → SVG */
+const SCENE_ART = {
+  fishing: sceneFishingSVG,
+  alchemy: sceneAlchemySVG,
+  market: sceneMarketSVG,
+  mounts: sceneMountsSVG,
+  duels: sceneDuelsSVG,
+  council: sceneCouncilSVG,
+};
+
+function sceneArtSVG(screenId) {
+  const fn = SCENE_ART[screenId];
+  return fn ? fn() : "";
+}

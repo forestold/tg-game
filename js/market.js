@@ -109,6 +109,7 @@ function renderMarket(host) {
 
   let html = `<div class="mkt-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🏦 Рынок</b><span class="head-note">сделок: ${m.trades}/${MKT_TRADE_LIMIT}</span></div>
+    <div class="scene-art">${sceneArtSVG("market")}<div class="scene-title">🏦 Торговая площадь Зари</div></div>
 
     <section class="panel">
       <div class="panel-head">📊 Цены дня</div>

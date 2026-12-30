@@ -1591,7 +1591,8 @@ function renderHome(host) {
 
   host.innerHTML = `
     <section class="home-hero" style="--fc:${f.color}">
-      <div class="capital-art">${capitalArtSVG(S.faction)}</div>
+      <div class="capital-art">${typeof artImg === "function" ? artImg("cap_" + S.faction, capitalArtSVG(S.faction), "", true) : capitalArtSVG(S.faction)}</div>
+      <div class="hero-glow"></div>
       <div class="hero-scrim"></div>
       <div class="home-hero-info">
         <div class="hh-faction">${f.name}</div>
@@ -1613,7 +1614,7 @@ function renderHome(host) {
       ${(() => {
         const hm = (typeof heroMood === "function") ? heroMood(S) : "idle";
         const face = (typeof heroFaceSVG === "function") ? heroFaceSVG(S.faction, hm) : protagonistSVG(S.faction);
-        return `<div class="advisor-portrait" data-mood="${hm}">${face}</div>`;
+        return `<div class="advisor-portrait" data-mood="${hm}">${typeof artImg === "function" ? artImg("ren_" + S.faction, face) : face}</div>`;
       })()}
       <div class="advisor-body">
         <div class="advisor-name">Рэн <span>· Связующий Пяти · советник</span></div>

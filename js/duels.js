@@ -164,6 +164,7 @@ function renderDuels(host) {
 
   let html = `<div class="dl-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>⚔️ Дуэли</b><span class="head-note">🏆 ${d.trophies} · рейтинг ${d.rating}</span></div>
+    <div class="scene-art">${sceneArtSVG("duels")}<div class="scene-title">⚔️ Арена Пяти Клинков</div></div>
 
     <section class="panel">
       <div class="panel-head">${tier.icon} ${tier.name}</div>

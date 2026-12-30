@@ -12,8 +12,9 @@ const sandbox = {
   })(),
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
+sandbox.window = sandbox; // art-manifest.js использует window.__ART_FALLBACK
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js", "castledefense.js", "artifacts.js", "dragons.js", "spies.js", "worldboss.js", "diplomacy.js", "fishing.js", "alchemy.js", "market.js", "mounts.js", "duels.js", "council.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "art-manifest.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js", "castledefense.js", "artifacts.js", "dragons.js", "spies.js", "worldboss.js", "diplomacy.js", "fishing.js", "alchemy.js", "market.js", "mounts.js", "duels.js", "council.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -2000,6 +2001,31 @@ check("v7.2: совет — максимум уровня блокируется
   }
   var over = councilBuy(s, "doc_defense");
   if (over.ok) return "максимум не заблокирован";
+  return true;
+})()`) === true);
+
+// ================= v7.3: Аниме-визуал — сцены и арт-интеграция =================
+
+check("v7.3: 6 аниме-сцен генерируют валидный SVG", run(`(function(){
+  var ids = ["fishing", "alchemy", "market", "mounts", "duels", "council"];
+  for (var i = 0; i < ids.length; i++) {
+    var svg = sceneArtSVG(ids[i]);
+    if (!svg || svg.indexOf("<svg") !== 0) return "сцена " + ids[i] + " не SVG";
+    if (svg.indexOf("</svg>") < 0) return "сцена " + ids[i] + " незакрыта";
+    if (svg.indexOf("NaN") >= 0) return "сцена " + ids[i] + " содержит NaN";
+  }
+  return true;
+})()`) === true);
+
+check("v7.3: реестр сцен покрывает все 6 экранов v7.2", run(`Object.keys(SCENE_ART).sort().join(",")`) === "alchemy,council,duels,fishing,market,mounts");
+
+check("v7.3: неизвестная сцена возвращает пустую строку", run(`sceneArtSVG("nope")`) === "");
+
+check("v7.3: artImg строит img с фолбэком", run(`(function(){
+  var html = artImg("cap_kageri", "<svg></svg>");
+  if (html.indexOf("<img") !== 0) return "не img";
+  if (html.indexOf("assets/art/capitals/cap_kageri.webp") < 0) return "неверный путь";
+  if (html.indexOf("onerror") < 0) return "нет onerror-фолбэка";
   return true;
 })()`) === true);
 

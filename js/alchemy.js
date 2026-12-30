@@ -87,6 +87,7 @@ function renderAlchemy(host) {
 
   let html = `<div class="alc-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>⚗️ Алхимия</b><span class="head-note">сварено: ${a.brewed}</span></div>
+    <div class="scene-art">${sceneArtSVG("alchemy")}<div class="scene-title">⚗️ Лаборатория Пяти Аур</div></div>
 
     <section class="panel">
       <div class="panel-head">🧪 Активный эликсир</div>

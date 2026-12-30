@@ -181,6 +181,7 @@ function renderFishing(host) {
 
   let html = `<div class="fsh-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🎣 Рыбалка</b><span class="head-note">улова: ${f.total}</span></div>
+    <div class="scene-art">${sceneArtSVG("fishing")}<div class="scene-title">🎣 Озеро Зеркальной Тишины</div></div>
 
     <section class="panel">
       <div class="panel-head">${rod.icon} ${rod.name} · удача +${rod.luck}</div>

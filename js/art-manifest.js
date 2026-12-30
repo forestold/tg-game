@@ -29,14 +29,17 @@ function artCategory(id) { const a = ART[id]; return a ? a.category : null; }
 
 // Реестр SVG-фолбэков (ключ -> html), чтобы не экранировать SVG внутри onerror.
 window.__ART_FALLBACK = window.__ART_FALLBACK || {};
-/* artImg(id, fallbackSvg, cls) — <img> с авто-фолбэком на SVG при 404.
-   Если файл не найден, onerror подменяет img на переданный SVG. */
-function artImg(id, fallbackSvg, cls) {
+/* artImg(id, fallbackSvg, cls, eager) — <img> с авто-фолбэком на SVG при 404.
+   Если файл не найден, onerror подменяет img на переданный SVG.
+   eager=true → loading="eager" + fetchpriority="high" (картинки над сгибом,
+   которые должны грузиться сразу, а не по скроллу). */
+function artImg(id, fallbackSvg, cls, eager) {
   const a = ART[id];
   const fb = fallbackSvg || '';
   if (!a) return fb;
   const key = 'artfb_' + id;
   window.__ART_FALLBACK[key] = fb;
-  return '<img class="art-img' + (cls ? ' ' + cls : '') + '" src="' + a.path + '" alt="' + id + '" loading="lazy"' +
+  const loadAttr = eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"';
+  return '<img class="art-img' + (cls ? ' ' + cls : '') + '" src="' + a.path + '" alt="' + id + '"' + loadAttr +
          ' onerror="var e=this; e.outerHTML = window.__ART_FALLBACK[\'' + key + '\'] || \'\';">';
 }

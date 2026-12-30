@@ -2886,3 +2886,95 @@ body::after {
 /* Дуэли / Совет */
 .cnc-row.maxed { opacity: 0.8; }
 .cnc-max { color: #4ade80; font-weight: 700; font-size: 13px; }
+
+/* ============ v7.3: Аниме-визуал — глобальный полиш ============ */
+
+/* --- Заголовки панелей: акцент-бар расы + градиентная линия --- */
+.panel > .panel-head {
+  position: relative;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 12%, transparent), transparent 55%);
+}
+.panel > .panel-head::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--fc), var(--fc2));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--fc) 60%, transparent);
+}
+
+/* --- Кнопки: глосс-свип при нажатии --- */
+.btn { position: relative; overflow: hidden; }
+.btn::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -80%; width: 50%;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.18), transparent);
+  transform: skewX(-20deg); transition: left .45s ease;
+  pointer-events: none;
+}
+.btn:active::after { left: 130%; }
+.btn.primary { box-shadow: 0 2px 12px color-mix(in srgb, var(--fc) 35%, transparent); }
+
+/* --- Rarity-рамки со свечением (рыба, снаряды, артефакты) --- */
+.rar-common  { border-color: #6b7280 !important; }
+.rar-rare    { border-color: #38bdf8 !important; box-shadow: 0 0 10px rgba(56,189,248,.25); }
+.rar-epic    { border-color: #a78bfa !important; box-shadow: 0 0 12px rgba(167,139,250,.35); }
+.rar-legend  { border-color: #fbbf24 !important; box-shadow: 0 0 14px rgba(251,191,36,.4); animation: glowPulse 2.6s ease-in-out infinite; }
+
+/* --- Тосты: аниме pop-in с батчем --- */
+.toast { transition: opacity .22s, transform .22s cubic-bezier(.34,1.56,.64,1); }
+.toast.show { transform: translateX(-50%) translateY(0) scale(1); }
+
+/* --- Быстрые кнопки: иконка подсвечивается при наведении/нажатии --- */
+.quick-btn { position: relative; }
+.quick-btn::before {
+  content: ""; position: absolute; inset: -1px; border-radius: 13px;
+  background: radial-gradient(60% 50% at 50% 30%, color-mix(in srgb, var(--fc) 25%, transparent), transparent 70%);
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.quick-btn:active::before { opacity: 1; }
+
+/* --- Сцены-иллюстрации экранов (v7.2 фичи) --- */
+.scene-art {
+  position: relative; border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--line); box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.scene-art svg { display: block; width: 100%; height: 132px; }
+.scene-art::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 34px;
+  background: linear-gradient(180deg, transparent, var(--panel));
+  pointer-events: none;
+}
+.scene-title {
+  position: absolute; left: 12px; bottom: 8px; z-index: 2;
+  font-size: 14px; font-weight: 800; letter-spacing: .02em;
+  text-shadow: 0 2px 8px #000; color: var(--text);
+}
+
+/* --- Главная: кинематографичный герой с webp-артом --- */
+.home-hero .capital-art { position: relative; overflow: hidden; }
+.home-hero .capital-art img, .home-hero .capital-art svg {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.home-hero .capital-art::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 10%, transparent 55%, rgba(5,6,15,.5) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--fc) 10%, transparent), transparent 40%);
+  animation: heroKenBurns 26s ease-in-out infinite alternate;
+}
+@keyframes heroKenBurns {
+  from { transform: scale(1); }
+  to   { transform: scale(1.06); }
+}
+.home-hero .hero-glow {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--fc) 22%, transparent), transparent 70%);
+}
+
+/* --- Советник: webp-портрет Рэна --- */
+.advisor-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.advisor-portrait[data-mood="happy"] { box-shadow: 0 0 18px color-mix(in srgb, var(--ok) 45%, transparent); }
+.advisor-portrait[data-mood="worried"] { box-shadow: 0 0 18px rgba(239,68,68,.4); }
+
+/* --- Карточки редкости в списках v7.2 --- */
+.fsh-row.rar-legend, .mnt-row.rar-legend, .alc-row.rar-legend { background: linear-gradient(90deg, rgba(251,191,36,.07), transparent 60%); }
+.fsh-row.rar-epic, .mnt-row.rar-epic, .alc-row.rar-epic { background: linear-gradient(90deg, rgba(167,139,250,.07), transparent 60%); }

@@ -136,6 +136,7 @@ function renderMounts(host) {
 
   let html = `<div class="mnt-wrap">
     <div class="subhead"><button class="btn ghost sm" data-back="1">← Назад</button><b>🐎 Снаряды</b><span class="head-note">трофеи: ${tro}</span></div>
+    <div class="scene-art">${sceneArtSVG("mounts")}<div class="scene-title">🐎 Конюшня Небесных Клыков</div></div>
 
     <section class="panel">
       <div class="panel-head">🏇 Экипировка генералов</div>
