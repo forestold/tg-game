@@ -13,10 +13,21 @@ const TWWK_POS1 = [[31, 33], [50, 24], [69, 33], [29, 54], [71, 54], [50, 62]];
 const TWWK_POS2 = [[16, 20], [38, 14], [62, 14], [84, 20], [12, 46], [88, 46], [21, 66], [50, 74], [79, 66]];
 /* Декор сцены: облака и деревья (детерминировано, без рандома на рендере) */
 const TWWK_DECOR = [
-  { e: "☁️", x: 12, y: 8, s: 22 }, { e: "☁️", x: 78, y: 6, s: 26 }, { e: "☁️", x: 48, y: 4, s: 18 },
+  { e: "☁️", x: 12, y: 8, s: 22, c: "cloud" }, { e: "☁️", x: 78, y: 6, s: 26, c: "cloud" }, { e: "☁️", x: 48, y: 4, s: 18, c: "cloud" },
   { e: "🌲", x: 5, y: 58, s: 24 }, { e: "🌳", x: 94, y: 60, s: 24 }, { e: "🌲", x: 90, y: 30, s: 18 },
   { e: "🌳", x: 8, y: 28, s: 18 }, { e: "🪨", x: 88, y: 78, s: 16 }, { e: "🌾", x: 10, y: 80, s: 16 },
+  { e: "🏮", x: 27, y: 70, s: 18, c: "lantern" }, { e: "🏮", x: 73, y: 70, s: 18, c: "lantern" },
 ];
+
+/* Фаза суток по местному времени: рассвет/день/закат/ночь (чистая функция — headless-тесты).
+   Границы: 5–8 рассвет, 8–17 день, 17–20 закат, иначе ночь. */
+function twwkDayPhase(d) {
+  const h = (d || new Date()).getHours();
+  if (h >= 5 && h < 8) return "dawn";
+  if (h >= 8 && h < 17) return "day";
+  if (h >= 17 && h < 20) return "dusk";
+  return "night";
+}
 
 /* Статус постройки для статус-лампы: up — строится (оранжевая),
    ok — можно строить/улучшать (зелёная), blocked — заблокировано (красная), max — максимум (бирюза). */
@@ -153,10 +164,15 @@ function renderTWWKCastle(host) {
     `<span class="tw-res" title="Золото">💰${Math.floor(S.res.gold || 0)}</span>` +
     `<span class="tw-res" title="Население: армия/лимит">👥${armyPop(S)}/${r.popCap}</span>`;
 
-  let scene = `<div class="twwk-scene">
-    <div class="twwk-sky"></div><div class="twwk-ground"></div><div class="twwk-wall" aria-hidden="true"></div>`;
+  const phase = twwkDayPhase();
+  let scene = `<div class="twwk-scene tod-${phase}">
+    <div class="twwk-sky"></div><div class="twwk-ground"></div><div class="twwk-wall" aria-hidden="true"></div>
+    <span class="twwk-sun" aria-hidden="true">☀️</span><span class="twwk-moon" aria-hidden="true">🌙</span>
+    <span class="twwk-bird" style="left:18%;top:14%;animation-delay:0s" aria-hidden="true">🕊️</span>
+    <span class="twwk-bird" style="left:52%;top:9%;animation-delay:-7s;font-size:12px" aria-hidden="true">🕊️</span>
+    <span class="twwk-bird" style="left:70%;top:17%;animation-delay:-13s;font-size:10px" aria-hidden="true">🕊️</span>`;
   for (const d of TWWK_DECOR) {
-    scene += `<span class="twwk-decor" style="left:${d.x}%;top:${d.y}%;font-size:${d.s}px" aria-hidden="true">${d.e}</span>`;
+    scene += `<span class="twwk-decor ${d.c ? "twwk-decor-" + d.c : ""}" style="left:${d.x}%;top:${d.y}%;font-size:${d.s}px" aria-hidden="true">${d.e}</span>`;
   }
   const th = bDef("townhall", S.faction);
   if (th) scene += twwkBHTML(th, 50, 46, true);

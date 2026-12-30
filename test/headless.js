@@ -1507,5 +1507,14 @@ check("twwk-svg: twwkShade затемняет/осветляет и клампи
   return true;
 })()`) === true);
 
+/* ---- Цикл дня и ночи (twwkDayPhase) ---- */
+check("фаза суток: границы рассвет/день/закат/ночь", run(`(() => {
+  const cases = [[0,"night"],[4,"night"],[5,"dawn"],[7,"dawn"],[8,"day"],[12,"day"],[16,"day"],[17,"dusk"],[19,"dusk"],[20,"night"],[23,"night"]];
+  for (const [h, want] of cases) { const got = twwkDayPhase(new Date(2026, 0, 1, h, 0)); if (got !== want) return h + "ч: " + got + " != " + want; }
+  return true;
+})()`) === true);
+check("фаза суток: без аргумента — валидное имя фазы", run(`["dawn","day","dusk","night"].includes(twwkDayPhase())`));
+check("фаза суток: детерминизм на один момент", run(`twwkDayPhase(new Date(2026, 0, 1, 13, 30)) === "day" && twwkDayPhase(new Date(2026, 0, 1, 13, 30)) === twwkDayPhase(new Date(2026, 0, 1, 13, 30))`));
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
