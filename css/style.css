@@ -2792,3 +2792,67 @@ body::after {
 .nb-visit-head { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
 .nb-visit-prev { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 8px; }
 
+
+/* ================= v7.1: Оборона, Кузница, Драконы, Шпионы, Мир.босс, Дипломатия ================= */
+.cd-wrap, .af-wrap, .dr-wrap, .sp-wrap, .wb-wrap, .dip-wrap { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
+
+/* Оборона замка */
+.cd-waves { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.cd-wave { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 10px; }
+.cd-wico { font-size: 26px; }
+.cd-def { background: var(--panel3); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; }
+.cd-logrow { padding: 6px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+
+/* Кузница */
+.af-grid { display: flex; flex-direction: column; gap: 8px; }
+.af-card { display: flex; gap: 10px; background: var(--panel2); border: 1px solid var(--line-soft); border-left: 3px solid var(--line); border-radius: 10px; padding: 10px; }
+.af-card.r-rare { border-left-color: #60a5fa; }
+.af-card.r-epic { border-left-color: #c084fc; }
+.af-card.owned { opacity: 0.75; border-left-color: #4ade80; }
+.af-ico { font-size: 28px; min-width: 34px; text-align: center; }
+.af-info { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.af-info small { color: var(--dim); }
+.af-lore { font-style: italic; font-size: 12px; }
+.af-cost { font-size: 13px; color: var(--gold); }
+.af-owned { color: #4ade80; font-size: 13px; }
+.af-gen { border-top: 1px solid var(--line-soft); padding: 10px 0; }
+.af-gen:first-of-type { border-top: none; }
+.af-slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.af-slot { background: var(--panel3); border: 1px dashed var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; color: var(--dim); }
+.af-slot.filled { border-style: solid; border-color: var(--gold); color: var(--text); }
+.af-equiprow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* Драконы */
+.dr-eggrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.dr-ico { font-size: 24px; }
+.dr-ico.big { font-size: 40px; }
+.dr-card { display: flex; gap: 12px; align-items: center; background: var(--panel2); border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px; margin-bottom: 8px; border-left: 3px solid var(--dc, #888); }
+.dr-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.dr-proud { color: var(--gold); font-size: 13px; }
+.dr-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+
+/* Шпионы */
+.sp-target { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; flex-wrap: wrap; }
+.sp-tinfo { flex: 1; min-width: 150px; }
+.sp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sp-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+
+/* Мировой босс */
+.wb-hpbar { position: relative; height: 26px; background: var(--panel3); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; margin: 10px 0; }
+.wb-hpfill { height: 100%; background: linear-gradient(90deg, #dc2626, #f97316); transition: width 0.4s; }
+.wb-hpbar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+.wb-my { font-size: 13px; margin-bottom: 10px; }
+.wb-tier { padding: 7px 10px; border-bottom: 1px solid var(--line-soft); font-size: 13px; color: var(--dim); }
+.wb-tier.reached { color: var(--text); }
+.wb-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+
+/* Дипломатия */
+.dip-row { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; flex-wrap: wrap; }
+.dip-row.ally { background: rgba(74, 222, 128, 0.06); }
+.dip-row.enemy { background: rgba(248, 113, 113, 0.06); }
+.dip-ico { font-size: 26px; }
+.dip-info { flex: 1; min-width: 140px; }
+.dip-bar { height: 6px; background: var(--panel3); border-radius: 3px; margin: 4px 0; overflow: hidden; }
+.dip-fill { height: 100%; background: linear-gradient(90deg, #f87171, #fbbf24, #4ade80); }
+.dip-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.dip-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }

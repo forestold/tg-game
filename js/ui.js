@@ -257,6 +257,12 @@ function render() {
   else if (screen === "campaign") renderCampaign(host);
   else if (screen === "fleet" && typeof renderFleet === "function") renderFleet(host);
   else if (screen === "abyss" && typeof renderAbyss === "function") renderAbyss(host);
+  else if (screen === "defense" && typeof renderCastleDefense === "function") renderCastleDefense(host);
+  else if (screen === "forge" && typeof renderForge === "function") renderForge(host);
+  else if (screen === "dragons" && typeof renderDragons === "function") renderDragons(host);
+  else if (screen === "spies" && typeof renderSpies === "function") renderSpies(host);
+  else if (screen === "worldboss" && typeof renderWorldBoss === "function") renderWorldBoss(host);
+  else if (screen === "diplomacy" && typeof renderDiplomacy === "function") renderDiplomacy(host);
 
   /* v6.9: плавный вход экрана при смене вкладки + «набегание» чисел ресурсов */
   if (fxLastScreen !== null && fxLastScreen !== screen) {
@@ -1682,6 +1688,12 @@ function renderHome(host) {
         <button class="quick-btn" data-go="arena">🏟️<span>Арена</span></button>
         <button class="quick-btn" data-go="party">🎒<span>Рейд-отряд</span></button>
         <button class="quick-btn" data-go="campaign">📜<span>Кампания${(typeof campaignState === "function" && campaignState(S).done.length) ? ` (${campaignState(S).done.length}/${(typeof CAMPAIGN !== "undefined" ? CAMPAIGN.length : 0)})` : ""}</span></button>
+        <button class="quick-btn" data-go="defense">🛡️<span>Оборона</span></button>
+        <button class="quick-btn" data-go="forge">⚒️<span>Кузница</span></button>
+        <button class="quick-btn" data-go="dragons">🐲<span>Логово</span></button>
+        <button class="quick-btn" data-go="spies">🕵️<span>Шпионы</span></button>
+        <button class="quick-btn" data-go="worldboss">🌋<span>Мир. босс</span></button>
+        <button class="quick-btn" data-go="diplomacy">⚖️<span>Дипломатия</span></button>
         <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
       </div>
     </section>

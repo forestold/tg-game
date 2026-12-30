@@ -928,8 +928,11 @@ function generalCombatStats(s, g) {
   const atk = Math.round((14 + (p.atk || 0) * 2.2 + (p.cmdAtk || 0) * 0.4) * lvlF * rar);
   const def = Math.round((10 + (p.def || 0) * 1.6 + (p.cmdDef || 0) * 0.4) * lvlF * rar);
   const gem = (typeof gemCombatBonus === "function") ? gemCombatBonus(s, s.generals.indexOf(g)) : null;
-  if (gem) return { maxHp: maxHp + (gem.maxHp||0), maxMp: maxMp + (gem.maxMp||0), atk: atk + (gem.atk||0), def: def + (gem.def||0) };
-  return { maxHp, maxMp, atk, def };
+  const afb = (typeof afBonus === "function") ? afBonus(s, s.generals.indexOf(g)) : null;
+  let out = { maxHp, maxMp, atk, def };
+  if (gem) out = { maxHp: out.maxHp + (gem.maxHp||0), maxMp: out.maxMp + (gem.maxMp||0), atk: out.atk + (gem.atk||0), def: out.def + (gem.def||0) };
+  if (afb) out = { maxHp: out.maxHp + (afb.hp||0), maxMp: out.maxMp, atk: out.atk + (afb.atk||0), def: out.def + (afb.def||0) };
+  return out;
 }
 
 function rollDamage(atk, def, critAdd) {

@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js", "castledefense.js", "artifacts.js", "dragons.js", "spies.js", "worldboss.js", "diplomacy.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1681,6 +1681,130 @@ check("v7.0: кампания — миссии, слава, комикс", run(`
   if (typeof f !== "object") return "нет славы";
   var c = cmpComic(0);
   if (!c) return "нет комикса";
+  return true;
+})()`) === true);
+
+// ================= v7.1: Оборона, Кузница, Драконы, Шпионы, Мир.босс, Дипломатия =================
+
+check("v7.1: все 6 модулей загружены", run(`[typeof renderCastleDefense, typeof renderForge, typeof renderDragons, typeof renderSpies, typeof renderWorldBoss, typeof renderDiplomacy].every(t => t === 'function')`) === true);
+
+check("v7.1: оборона — волна, бой, кулдаун дня", run(`(function(){
+  var s = newState('Страж','eizen');
+  s.army = { eizen_u1: 5, eizen_u2: 3 };
+  s.buildings.castle = 3;
+  var now = Date.now();
+  if (!cdAvailable(s, now)) return "набег должен быть доступен";
+  var w = cdWaveOf(s, now);
+  if (!w.waves.length) return "нет волн";
+  var goldBefore = s.res.gold;
+  var r = cdBattle(s, now);
+  if (!r.ok) return "бой не сработал: " + r.why;
+  if (r.won && s.res.gold <= goldBefore) return "трофеи не начислены";
+  if (cdAvailable(s, now + 3600000)) return "второй набег должен быть заблокирован";
+  var def = cdDefenseStats(s);
+  if (!(def.hp > 0 && def.atk > 0 && def.def > 0)) return "статы защиты невалидны";
+  return true;
+})()`) === true);
+
+check("v7.1: кузница — ковка, дубликат, экипировка, бонус в статах", run(`(function(){
+  var s = newState('Кузнец','arkvel');
+  s.res.iron = 5000; s.res.gold = 5000; s.res.wood = 5000; s.res.stone = 5000; s.res.food = 5000;
+  var r = afForge(s, 'af_ironblade');
+  if (!r.ok) return "ковка не сработала: " + r.why;
+  if (afState(s).owned.indexOf('af_ironblade') < 0) return "артефакт не в инвентаре";
+  if (afForge(s, 'af_ironblade').ok) return "повторная ковка должна блокироваться";
+  s.buildings.hq = 1;
+  var hg = trainGeneral(s);
+  if (!hg.ok) return "генерал не нанят: " + hg.why;
+  var eq = afEquip(s, 0, 'af_ironblade');
+  if (!eq.ok) return "экипировка не сработала: " + eq.why;
+  var b = afBonus(s, 0);
+  if (!(b.atk > 0)) return "бонус артефакта не начислен";
+  var stats = generalCombatStats(s, s.generals[0]);
+  if (!(stats.atk > 0 && stats.maxHp > 0)) return "боевые статы сломаны";
+  if (afEquip(s, 0, 'af_ironblade').ok) return "повторная экипировка должна блокироваться";
+  return true;
+})()`) === true);
+
+check("v7.1: драконы — яйцо, вылупление, кормление, взросление", run(`(function(){
+  var s = newState('Дракон','noktari');
+  var sp = drGrantEgg(s, 'raid');
+  if (!sp || !sp.id) return "яйцо не выдано";
+  var h = drHatch(s, sp.id);
+  if (!h.ok) return " вылупление не сработало: " + h.why;
+  var d = h.dragon;
+  s.res.food = 5000;
+  var feeds = 0;
+  for (var i = 0; i < 5; i++) {
+    var fr = drFeed(s, d.id, Date.now() + i * 1000);
+    if (fr.ok) feeds++;
+  }
+  if (feeds !== 3) return "лимит кормлений не 3: " + feeds;
+  var dragon = drState(s).dragons.find(function(x){ return x.id === d.id; });
+  if (dragon.stage !== 2) return "дракон не вырос: stage=" + dragon.stage + " xp=" + dragon.xp;
+  var b = drAirBonus(s);
+  if (!(b.atkPct > 0)) return "воздушная поддержка не активна";
+  return true;
+})()`) === true);
+
+check("v7.1: шпионы — миссия, кулдаун, успех/провал", run(`(function(){
+  var s = newState('Тень','kageri');
+  var nbs = nbNeighbors(s, Date.now());
+  if (!nbs.length) return "нет соседей";
+  var r = spSend(s, nbs[0].id, 'steal', Date.now());
+  if (!r.ok) return "миссия не сработала: " + r.why;
+  if (typeof r.success !== 'boolean') return "нет результата броска";
+  var r2 = spSend(s, nbs[1].id, 'intel', Date.now());
+  if (r2.ok) return "кулдаун не блокирует вторую миссию";
+  return true;
+})()`) === true);
+
+check("v7.1: мировой босс — атака, убийство, награда за вклад", run(`(function(){
+  var s = newState('Титан','hikaris');
+  s.energy = 100;
+  var boss = wbCurrent(s, Date.now());
+  if (!boss) return "босс не появился";
+  var r = wbAttack(s, Date.now());
+  if (!r.ok) return "атака не сработала: " + r.why;
+  if (r.hpLeft >= boss.hp) return "урон не начислен";
+  var guard = 0;
+  while (wbState(s).hpLeft > 0 && guard++ < 600) {
+    s.energy = 100;
+    var rr = wbAttack(s, Date.now() + guard);
+    if (!rr.ok) break;
+  }
+  if (wbState(s).hpLeft > 0) return "босс не умирает";
+  var c = wbTierClaim(s, Date.now());
+  if (!c.ok) return "награда не выдана: " + c.why;
+  if (wbTierClaim(s, Date.now()).ok) return "повторный клейм должен блокироваться";
+  return true;
+})()`) === true);
+
+check("v7.1: дипломатия — дар, кулдаун, караван, наёмники", run(`(function(){
+  var s = newState('Посол','arkvel');
+  s.res.gold = 10000;
+  var g = dipSendGift(s, 'eizen', Date.now());
+  if (!g.ok) return "дар не сработал: " + g.why;
+  if (dipStand(s, 'eizen') !== 6) return "репутация не начислена: " + dipStand(s, 'eizen');
+  if (dipSendGift(s, 'eizen', Date.now()).ok) return "второй дар должен блокироваться";
+  dipState(s).stand.eizen = 50;
+  dipState(s).tradeDay = "";
+  var t = dipTrade(s, 'eizen', Date.now());
+  if (!t.ok) return "карван не сработал: " + t.why;
+  if (!(t.loot.wood > 0 && t.loot.food > 0)) return "лут пуст";
+  var m = dipMercenaries(s);
+  if (!m.active || !(m.atk > 0)) return "наёмники не появились";
+  return true;
+})()`) === true);
+
+check("v7.1: дипломатия — репутация тает (дрейф к нулю)", run(`(function(){
+  var s = newState('Миротворец','kageri');
+  dipState(s).stand.kageri = 30;
+  dipState(s).lastDecayDay = 0;
+  dipDecay(s, 86400000 * 5);
+  var rep = dipStand(s, 'kageri');
+  if (rep >= 30) return "репутация не упала: " + rep;
+  if (rep < 25) return "дрейф слишком быстрый: " + rep;
   return true;
 })()`) === true);
 
