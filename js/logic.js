@@ -118,6 +118,10 @@ function effectMult(s) {
   // V6: бонус эпохи и застройки города
   if (typeof ageBonus === "function") { const ab = ageBonus(s); if (ab) add({ prod: ab, gold: ab, loot: ab }); }
   if (typeof cityGridBonus === "function") add(cityGridBonus(s));
+  // v7.2: активный алхимический эликсир
+  if (typeof alchActiveEffect === "function") { const ae = alchActiveEffect(s); if (ae) add(ae); }
+  // v7.2: доктрины Военного совета (постоянные)
+  if (typeof councilBonus === "function") add(councilBonus(s));
   return m;
 }
 
@@ -932,6 +936,9 @@ function generalCombatStats(s, g) {
   let out = { maxHp, maxMp, atk, def };
   if (gem) out = { maxHp: out.maxHp + (gem.maxHp||0), maxMp: out.maxMp + (gem.maxMp||0), atk: out.atk + (gem.atk||0), def: out.def + (gem.def||0) };
   if (afb) out = { maxHp: out.maxHp + (afb.hp||0), maxMp: out.maxMp, atk: out.atk + (afb.atk||0), def: out.def + (afb.def||0) };
+  // v7.2: оседланный снаряд (процентные бонусы)
+  const mnb = (typeof mntBonus === "function") ? mntBonus(s, s.generals.indexOf(g)) : null;
+  if (mnb) out = { maxHp: Math.round(out.maxHp * (1 + (mnb.hp || 0))), maxMp: out.maxMp, atk: Math.round(out.atk * (1 + (mnb.atk || 0))), def: Math.round(out.def * (1 + (mnb.def || 0))) };
   return out;
 }
 

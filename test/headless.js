@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js", "castledefense.js", "artifacts.js", "dragons.js", "spies.js", "worldboss.js", "diplomacy.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js", "castledefense.js", "artifacts.js", "dragons.js", "spies.js", "worldboss.js", "diplomacy.js", "fishing.js", "alchemy.js", "market.js", "mounts.js", "duels.js", "council.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1805,6 +1805,201 @@ check("v7.1: дипломатия — репутация тает (дрейф к
   var rep = dipStand(s, 'kageri');
   if (rep >= 30) return "репутация не упала: " + rep;
   if (rep < 25) return "дрейф слишком быстрый: " + rep;
+  return true;
+})()`) === true);
+
+// ================= v7.2: Рыбалка, Алхимия, Рынок, Снаряды, Дуэли, Военный совет =================
+
+check("v7.2: все 6 модулей загружены", run(`[typeof renderFishing, typeof renderAlchemy, typeof renderMarket, typeof renderMounts, typeof renderDuels, typeof renderCouncil].every(t => t === 'function')`) === true);
+
+check("v7.2: рыбалка — бросок, кулдаун, улов, продажа", run(`(function(){
+  var s = newState('Рыбак','kageri');
+  var now = Date.now();
+  var r1 = fshCast(s, now);
+  if (!r1.ok) return "первый бросок не сработал: " + r1.why;
+  if (fshInvCount(s, r1.fish.id) !== 1) return "рыба не в инвентаре";
+  var r2 = fshCast(s, now + 1000);
+  if (r2.ok) return "кулдаун не блокирует второй бросок";
+  var r3 = fshCast(s, now + FISH_COOLDOWN_MS + 1000);
+  if (!r3.ok) return "третий бросок после кулдауна не сработал: " + r3.why;
+  var goldBefore = s.res.gold;
+  var sell = fshSell(s, r1.fish.id, 1);
+  if (!sell.ok || sell.gold <= 0 || s.res.gold <= goldBefore) return "продажа не сработала";
+  return true;
+})()`) === true);
+
+check("v7.2: рыбалка — готовка в еду и кормление дракона", run(`(function(){
+  var s = newState('Кормилец','noktari');
+  var f = fshState(s);
+  f.inv.fsh_golden = 1;
+  var foodBefore = s.res.food;
+  var cook = fshCook(s, "fsh_golden", 1);
+  if (!cook.ok || s.res.food <= foodBefore) return "готовка не сработала";
+  f.inv.fsh_golden = 1;
+  var sp = drGrantEgg(s, "raid");
+  var h = drHatch(s, sp.id);
+  if (!h.ok) return "дракон не вылупился";
+  var feed = fshFeedDragon(s, h.dragon.id, "fsh_golden");
+  if (!feed.ok || feed.xp !== 45) return "кормление рыбой не сработало: " + JSON.stringify(feed);
+  var dragon = drState(s).dragons.find(function(d){ return d.id === h.dragon.id; });
+  if (dragon.xp !== 45) return "XP дракона не начислен";
+  return true;
+})()`) === true);
+
+check("v7.2: рыбалка — улучшение удочки", run(`(function(){
+  var s = newState('Матёр','arkvel');
+  s.res.gold = 5000; s.res.iron = 1000;
+  var r = fshUpgradeRod(s);
+  if (!r.ok || r.rod.id !== "rod_steel") return "улучшение не сработало: " + JSON.stringify(r);
+  if (fshRodById(fshState(s).rod).luck !== 14) return "удача не применилась";
+  return true;
+})()`) === true);
+
+check("v7.2: алхимия — варка, питьё, бафф в effectMult", run(`(function(){
+  var s = newState('Знахарь','eizen');
+  s.res.gold = 5000; s.res.food = 5000; s.res.iron = 5000;
+  var mBefore = effectMult(s);
+  var brew = alcBrew(s, "alc_strength");
+  if (!brew.ok) return "варка не сработала: " + brew.why;
+  var drink = alcDrink(s, "alc_strength");
+  if (!drink.ok) return "питьё не сработало: " + drink.why;
+  var eff = alchActiveEffect(s);
+  if (!eff || Math.abs(eff.atk - 0.10) > 1e-9) return "эффект не активен: " + JSON.stringify(eff);
+  var mAfter = effectMult(s);
+  if (Math.abs((mAfter.atk - mBefore.atk) - 0.10) > 1e-9) return "бафф не попал в effectMult";
+  // истечение
+  var eff2 = alchActiveEffect(s, Date.now() + 3 * 3600e3);
+  if (eff2 !== null) return "просроченный бафф не сброшен";
+  return true;
+})()`) === true);
+
+check("v7.2: алхимия — ярость требует золотую рыбку", run(`(function(){
+  var s = newState('Алхимик','hikaris');
+  s.res.gold = 5000; s.res.food = 5000; s.res.iron = 5000;
+  var noFish = alcBrew(s, "alc_fury");
+  if (noFish.ok) return "ярость сварилась без рыбы";
+  fshState(s).inv.fsh_golden = 1;
+  var withFish = alcBrew(s, "alc_fury");
+  if (!withFish.ok) return "ярость не сварилась с рыбой: " + withFish.why;
+  if (fshInvCount(s, "fsh_golden") !== 0) return "рыба не списана";
+  return true;
+})()`) === true);
+
+check("v7.2: рынок — цены детерминированы, покупка/продажа, комиссия", run(`(function(){
+  var s = newState('Торговец','arkvel');
+  s.res.gold = 100000;
+  var day = mkDayIndex(Date.now());
+  var p1 = mkPrice(s, "iron", Date.now());
+  var s2 = newState("Другой","arkvel");
+  var p2 = mkPrice(s2, "iron", Date.now());
+  if (p1 !== p2) return "цены не детерминированы по дню: " + p1 + " vs " + p2;
+  var have = s.res.iron;
+  var buy = mkBuy(s, "iron", 10);
+  if (!buy.ok) return "покупка не сработала: " + buy.why;
+  if (s.res.iron !== have + 10) return "ресурс не начислен";
+  var goldBefore = s.res.gold;
+  var sell = mkSell(s, "iron", 10);
+  if (!sell.ok) return "продажа не сработала: " + sell.why;
+  if (s.res.gold <= goldBefore) return "золото не начислено";
+  // комиссия 10%: покупка дороже продажи
+  if (buy.gold <= sell.gold) return "комиссия не работает";
+  return true;
+})()`) === true);
+
+check("v7.2: рынок — лимит сделок", run(`(function(){
+  var s = newState('Спекулянт','eizen');
+  s.res.gold = 1000000;
+  for (var i = 0; i < MKT_TRADE_LIMIT; i++) {
+    var r = mkBuy(s, "food", 1);
+    if (!r.ok) return "сделка " + i + " сломалась: " + r.why;
+  }
+  var over = mkBuy(s, "food", 1);
+  if (over.ok) return "лимит сделок не сработал";
+  return true;
+})()`) === true);
+
+check("v7.2: снаряды — покупка за трофеи, экипировка, бонус в статах", run(`(function(){
+  var s = newState('Всадник','hikaris');
+  duelsAddTrophies(s, 100);
+  var buy = mntBuy(s, "mnt_gryphon");
+  if (!buy.ok) return "покупка не сработала: " + buy.why;
+  if (duelsTrophies(s) !== 60) return "трофеи не списаны: " + duelsTrophies(s);
+  var hg = trainGeneral(s);
+  if (!hg.ok) { s.buildings.hq = 1; hg = trainGeneral(s); }
+  if (!hg.ok) return "генерал не нанят: " + hg.why;
+  var gi = s.generals.length - 1;
+  var base = generalCombatStats(s, s.generals[gi]).atk;
+  var eq = mntEquip(s, gi, "mnt_gryphon");
+  if (!eq.ok) return "экипировка не сработала: " + eq.why;
+  var buffed = generalCombatStats(s, s.generals[gi]).atk;
+  if (buffed <= base) return "бонус снаряда не применён: " + base + " -> " + buffed;
+  var mb = mntBonus(s, gi);
+  if (!mb || Math.abs(mb.atk - 0.04) > 1e-9) return "mntBonus невалиден";
+  return true;
+})()`) === true);
+
+check("v7.2: снаряды — катания поднимают уровень и бонус", run(`(function(){
+  var s = newState('Наездник','kageri');
+  duelsAddTrophies(s, 100);
+  mntBuy(s, "mnt_wolf");
+  if (mntLvl(s, "mnt_wolf") !== 1) return "стартовый уровень не 1";
+  for (var i = 0; i < 5; i++) mntRide(s, "mnt_wolf");
+  if (mntLvl(s, "mnt_wolf") !== 2) return "уровень не вырос после 5 катаний";
+  s.buildings.hq = 1;
+  var hg = trainGeneral(s);
+  if (!hg.ok) return "генерал не нанят: " + hg.why;
+  mntEquip(s, s.generals.length - 1, "mnt_wolf");
+  var mb = mntBonus(s, s.generals.length - 1);
+  if (Math.abs(mb.def - 0.04 * 1.15) > 1e-9) return "бонус уровня не применён: " + mb.def;
+  return true;
+})()`) === true);
+
+check("v7.2: дуэли — вызов, трофеи, лимит в день", run(`(function(){
+  var s = newState('Дуэлянт','eizen');
+  s.army = { eizen_u1: 20, eizen_u2: 10 };
+  var r = dlChallenge(s, "dl_kael", Date.now());
+  if (!r.ok) return "дуэль не сработала: " + r.why;
+  if (typeof r.won !== "boolean") return "нет результата";
+  if (r.won && r.trophies <= 0) return "трофеи не начислены при победе";
+  if (r.won && duelsTrophies(s) !== r.trophies) return "трофеи не в состоянии";
+  if (dlState(s).rating <= 0 && !r.won) return "рейтинг не упал при поражении";
+  // лимит
+  for (var i = 0; i < DUELS_PER_DAY; i++) dlChallenge(s, "dl_mira", Date.now() + i);
+  var over = dlChallenge(s, "dl_thrall", Date.now() + 100);
+  if (over.ok) return "лимит дуэлей не сработал";
+  return true;
+})()`) === true);
+
+check("v7.2: совет — покупка доктрины, бонус, скидка рынка", run(`(function(){
+  var s = newState('Полководец','arkvel');
+  duelsAddTrophies(s, 100);
+  s.res.gold = 5000;
+  var mBefore = effectMult(s);
+  var buy = councilBuy(s, "doc_attack");
+  if (!buy.ok) return "покупка не сработала: " + buy.why;
+  if (councilLevel(s, "doc_attack") !== 1) return "уровень не вырос";
+  var mAfter = effectMult(s);
+  if (Math.abs((mAfter.atk - mBefore.atk) - 0.02) > 1e-9) return "доктрина не в effectMult";
+  if (duelsTrophies(s) !== 90) return "трофеи не списаны: " + duelsTrophies(s);
+  // торговая доктрина -> комиссия рынка
+  councilBuy(s, "doc_trade");
+  if (Math.abs(councilTradeDiscount(s) - 0.02) > 1e-9) return "скидка не работает";
+  s.res.gold = 5000;
+  var fee = mkFee(s);
+  if (Math.abs(fee - 0.08) > 1e-9) return "скидка не попала в рынок: " + fee;
+  return true;
+})()`) === true);
+
+check("v7.2: совет — максимум уровня блокируется", run(`(function(){
+  var s = newState('Магистр','hikaris');
+  duelsAddTrophies(s, 10000);
+  s.res.gold = 1000000;
+  for (var i = 0; i < 5; i++) {
+    var r = councilBuy(s, "doc_defense");
+    if (!r.ok) return "покупка " + i + " сломалась: " + r.why;
+  }
+  var over = councilBuy(s, "doc_defense");
+  if (over.ok) return "максимум не заблокирован";
   return true;
 })()`) === true);
 

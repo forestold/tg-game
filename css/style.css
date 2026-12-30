@@ -2856,3 +2856,33 @@ body::after {
 .dip-fill { height: 100%; background: linear-gradient(90deg, #f87171, #fbbf24, #4ade80); }
 .dip-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .dip-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+
+/* ============ v7.2: Рыбалка / Алхимия / Рынок / Снаряды / Дуэли / Совет ============ */
+.fsh-row, .alc-row, .mkt-row, .mnt-row, .dl-row, .cnc-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.fsh-row:last-child, .alc-row:last-child, .mkt-row:last-child,
+.mnt-row:last-child, .dl-row:last-child, .cnc-row:last-child { border-bottom: none; }
+.fsh-ico, .mkt-ico { font-size: 22px; width: 30px; text-align: center; flex-shrink: 0; }
+.fsh-info, .alc-info, .mkt-info, .mnt-info, .dl-info, .cnc-info { flex: 1; min-width: 120px; }
+.fsh-actions, .alc-actions, .mkt-actions, .mnt-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.fsh-logrow, .mkt-logrow, .dl-logrow { padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.fsh-logrow:last-child, .mkt-logrow:last-child, .dl-logrow:last-child { border-bottom: none; }
+
+/* Алхимия */
+.alc-timer { position: relative; height: 18px; background: var(--panel3); border-radius: 9px; overflow: hidden; margin: 6px 0; }
+.alc-timerfill { position: absolute; inset: 0; background: linear-gradient(90deg, #34d399, #a78bfa); }
+.alc-timer span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 18px; color: var(--text); }
+
+/* Рынок */
+.mkt-up { color: #4ade80; }
+.mkt-down { color: #f87171; }
+
+/* Снаряды */
+.mnt-row.locked { opacity: 0.75; }
+.mnt-sel { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 13px; }
+
+/* Дуэли / Совет */
+.cnc-row.maxed { opacity: 0.8; }
+.cnc-max { color: #4ade80; font-weight: 700; font-size: 13px; }

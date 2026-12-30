@@ -263,6 +263,12 @@ function render() {
   else if (screen === "spies" && typeof renderSpies === "function") renderSpies(host);
   else if (screen === "worldboss" && typeof renderWorldBoss === "function") renderWorldBoss(host);
   else if (screen === "diplomacy" && typeof renderDiplomacy === "function") renderDiplomacy(host);
+  else if (screen === "fishing" && typeof renderFishing === "function") renderFishing(host);
+  else if (screen === "alchemy" && typeof renderAlchemy === "function") renderAlchemy(host);
+  else if (screen === "market" && typeof renderMarket === "function") renderMarket(host);
+  else if (screen === "mounts" && typeof renderMounts === "function") renderMounts(host);
+  else if (screen === "duels" && typeof renderDuels === "function") renderDuels(host);
+  else if (screen === "council" && typeof renderCouncil === "function") renderCouncil(host);
 
   /* v6.9: плавный вход экрана при смене вкладки + «набегание» чисел ресурсов */
   if (fxLastScreen !== null && fxLastScreen !== screen) {
@@ -1694,6 +1700,12 @@ function renderHome(host) {
         <button class="quick-btn" data-go="spies">🕵️<span>Шпионы</span></button>
         <button class="quick-btn" data-go="worldboss">🌋<span>Мир. босс</span></button>
         <button class="quick-btn" data-go="diplomacy">⚖️<span>Дипломатия</span></button>
+        <button class="quick-btn" data-go="fishing">🎣<span>Рыбалка</span></button>
+        <button class="quick-btn" data-go="alchemy">⚗️<span>Алхимия</span></button>
+        <button class="quick-btn" data-go="market">🏦<span>Рынок</span></button>
+        <button class="quick-btn" data-go="mounts">🐎<span>Снаряды</span></button>
+        <button class="quick-btn" data-go="duels">⚔️<span>Дуэли</span></button>
+        <button class="quick-btn" data-go="council">📯<span>Совет</span></button>
         <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
       </div>
     </section>
