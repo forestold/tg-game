@@ -28,13 +28,120 @@ function twwkStatus(s, b) {
   return c.ok ? "ok" : "blocked";
 }
 
+/* ---- Изометрические постройки (2:1 iso): конфиг на тип здания ----
+   rx — полуширина экрана, h — высота стен, rh — высота крыши (0 = плоская).
+   Тени/блики выводятся из wall/roof через twwkShade. */
+const TWWK_ART = {
+  townhall:   { rx: 20, h: 24, rh: 13, wall: "#b09878", roof: "#a8402c", emblem: "🏛️", flag: true },
+  farm:       { rx: 14, h: 13, rh: 10, wall: "#8a6a3a", roof: "#d8b45a", emblem: "🌾" },
+  lumber:     { rx: 13, h: 12, rh: 9,  wall: "#7a5a34", roof: "#c8a44e", emblem: "🪓" },
+  quarry:     { rx: 14, h: 10, rh: 0,  wall: "#9a8a70", roof: "#7a6c56", emblem: "⛏️", flat: true },
+  ironmine:   { rx: 15, h: 11, rh: 0,  wall: "#6a6258", roof: "#55504a", emblem: "⚒️", flat: true },
+  barracks:   { rx: 16, h: 14, rh: 12, wall: "#8a5a3a", roof: "#8a3222", emblem: "⚔️" },
+  smithy:     { rx: 14, h: 13, rh: 10, wall: "#6e5a44", roof: "#4a4038", emblem: "🔥", chimney: true },
+  stable:     { rx: 16, h: 12, rh: 9,  wall: "#8a6a3a", roof: "#b8944a", emblem: "🐴" },
+  archery:    { rx: 13, h: 12, rh: 9,  wall: "#7a5a34", roof: "#6a8a4a", emblem: "🏹" },
+  academy:    { rx: 15, h: 17, rh: 12, wall: "#c0b090", roof: "#4a6a9a", emblem: "📖" },
+  university: { rx: 16, h: 18, rh: 13, wall: "#b8a888", roof: "#7a5a9a", emblem: "🎓" },
+  hospital:   { rx: 14, h: 14, rh: 10, wall: "#d8d0c0", roof: "#b8b0a0", emblem: "🏥" },
+  wall:       { rx: 17, h: 15, rh: 0,  wall: "#9a8a6a", roof: "#8a7a5e", emblem: "🧱", crenel: true },
+  quarters:   { rx: 13, h: 12, rh: 9,  wall: "#8a6a44", roof: "#a8402c", emblem: "🛏️" },
+  warehouse:  { rx: 16, h: 14, rh: 11, wall: "#7a5a34", roof: "#d8b45a", emblem: "📦" },
+  market:     { rx: 15, h: 9,  rh: 0,  wall: "#8a6a3a", roof: "#c83f2a", emblem: "💰", awning: true },
+};
+
+/* Затемнение/осветление hex-цвета: f<1 темнее, f>1 светлее */
+function twwkShade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v) => Math.min(255, Math.max(0, Math.round(v * f)));
+  const r = ch((n >> 16) & 255), gg = ch((n >> 8) & 255), b = ch(n & 255);
+  return "#" + ((1 << 24) + (r << 16) + (gg << 8) + b).toString(16).slice(1);
+}
+
+/* Изометрическое здание: фундамент (не построено) или коробка+крытьё+эмблема.
+   lvl растит здание на 3% за уровень (до +30%). Чистая функция — headless-тестируема. */
+function twwkBuildingSVG(b, lvl, built) {
+  const cfg = TWWK_ART[b.id] || { rx: 14, h: 13, rh: 9, wall: "#8a6a3a", roof: "#d8b45a", emblem: b.icon || "🏠" };
+  const k = 1 + Math.min(Math.max(lvl, 0), 10) * 0.03;
+  const rx = cfg.rx * k, ry = rx / 2, h = cfg.h * k, rh = (cfg.rh || 0) * k;
+  const cx = 50, by = 78; // центр основания, низ коробки
+  const shadow = `<ellipse cx="${cx}" cy="${by + ry * 0.4}" rx="${rx + 7}" ry="${(rx + 7) / 2.6}" fill="rgba(0,0,0,.28)"/>`;
+
+  if (!built) {
+    // Фундамент: пунктирный ромб площадки + «+»
+    const fx = rx + 4, fy = ry + 2;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${shadow}
+      <polygon points="${cx},${by - fy} ${cx + fx},${by} ${cx},${by + fy} ${cx - fx},${by}"
+        fill="rgba(61,25,4,.35)" stroke="#e5ceaf" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="${cx}" y="${by + 6}" text-anchor="middle" font-size="22" font-weight="bold" fill="#e5ceaf" opacity=".9">+</text>
+    </svg>`;
+  }
+
+  const wall = cfg.wall, roof = cfg.roof;
+  const wallL = twwkShade(wall, 0.68), wallR = twwkShade(wall, 0.88), wallT = twwkShade(wall, 1.22);
+  const roofL = twwkShade(roof, 0.7), roofR = twwkShade(roof, 1.05);
+  // Вершины коробки: N/E/S/W верхней грани (на высоте h), низ — на by
+  const nT = `${cx},${by - h - ry}`, eT = `${cx + rx},${by - h}`, sT = `${cx},${by - h + ry}`, wT = `${cx - rx},${by - h}`;
+  const wB = `${cx - rx},${by}`, sB = `${cx},${by + ry}`, eB = `${cx + rx},${by}`;
+  let out = shadow;
+  // Стены: левая грань (темнее), правая (средняя), верх (светлый)
+  out += `<polygon points="${wT} ${sT} ${sB} ${wB}" fill="${wallL}"/>`;
+  out += `<polygon points="${sT} ${eT} ${eB} ${sB}" fill="${wallR}"/>`;
+  out += `<polygon points="${nT} ${eT} ${sT} ${wT}" fill="${wallT}"/>`;
+  // Дверь на правой грани (u вдоль S→E, v вниз по высоте)
+  const du = (u, v) => `${(cx + u * rx).toFixed(1)},${(by - h + ry - u * ry + v * h).toFixed(1)}`;
+  out += `<polygon points="${du(0.4, 0.5)} ${du(0.62, 0.5)} ${du(0.62, 1)} ${du(0.4, 1)}" fill="#3d1904" opacity=".75"/>`;
+
+  if (cfg.crenel) {
+    // Зубцы: три мини-блона на каждой передней кромке верхней грани
+    for (const [ax, ay, bx, byy] of [[cx - rx, by - h, cx, by - h + ry], [cx, by - h + ry, cx + rx, by - h]]) {
+      for (const t of [0.18, 0.5, 0.82]) {
+        const mx = ax + (bx - ax) * t, my = ay + (byy - ay) * t;
+        out += `<rect x="${(mx - 2.4).toFixed(1)}" y="${(my - 5).toFixed(1)}" width="4.8" height="5" fill="${wallT}"/>`;
+      }
+    }
+  } else if (cfg.flat) {
+    // Плоская крыша: парапет
+    const o = 2.5;
+    out += `<polygon points="${cx},${by - h - ry - o / 2} ${cx + rx + o},${by - h} ${cx},${by - h + ry + o / 2} ${cx - rx - o},${by - h}" fill="none" stroke="${roof}" stroke-width="2.4"/>`;
+  } else {
+    // Двускатная (пирамидальная) крыша с карнизом
+    const o = 3, ro = ry + o / 2;
+    const apex = `${cx},${by - h - rh}`;
+    out += `<polygon points="${cx - rx - o},${by - h} ${cx},${by - h + ro} ${apex}" fill="${roofL}"/>`;
+    out += `<polygon points="${cx},${by - h + ro} ${cx + rx + o},${by - h} ${apex}" fill="${roofR}"/>`;
+    if (cfg.flag) {
+      out += `<line x1="${cx}" y1="${by - h - rh}" x2="${cx}" y2="${by - h - rh - 11}" stroke="#4a2812" stroke-width="1.6"/>`;
+      out += `<polygon points="${cx},${by - h - rh - 11} ${cx + 9},${by - h - rh - 8} ${cx},${by - h - rh - 5}" fill="#c83f2a"/>`;
+    }
+  }
+
+  if (cfg.chimney) {
+    const chx = cx + rx * 0.45, chy = by - h - rh * 0.45;
+    out += `<rect x="${chx.toFixed(1)}" y="${(chy - 8).toFixed(1)}" width="4.5" height="9" fill="${twwkShade(wall, 0.6)}"/>`;
+    out += `<circle class="tw-smoke" cx="${(chx + 2).toFixed(1)}" cy="${(chy - 11).toFixed(1)}" r="2.6" fill="#cfc8bc" opacity=".7"/>`;
+    out += `<circle class="tw-smoke tw-smoke2" cx="${(chx + 4).toFixed(1)}" cy="${(chy - 15).toFixed(1)}" r="2" fill="#cfc8bc" opacity=".5"/>`;
+  }
+  if (cfg.awning) {
+    // Полосатый навес перед правой гранью: 4 полосы red/white
+    for (let i = 0; i < 4; i++) {
+      const u1 = 0.08 + i * 0.21, u2 = u1 + 0.21;
+      out += `<polygon points="${du(u1, 0.06)} ${du(u2, 0.06)} ${du(u2, 0.3)} ${du(u1, 0.3)}" fill="${i % 2 ? "#e5ceaf" : roof}"/>`;
+    }
+  }
+  // Эмблема над крышей
+  const ey = cfg.crenel || cfg.flat ? by - h - ry - 4 : by - h - rh - (cfg.flag ? 14 : 5);
+  out += `<text x="${cx}" y="${ey.toFixed(1)}" text-anchor="middle" font-size="12">${cfg.emblem}</text>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${out}</svg>`;
+}
+
 function twwkBHTML(b, x, y, big) {
   const lvl = bLevel(S, b.id);
   const st = twwkStatus(S, b);
   const built = lvl > 0;
-  return `<button class="twwk-b ${built ? "built" : ""} ${big ? "big" : ""}" data-twwkb="${b.id}" style="left:${x}%;top:${y}%" title="${b.name}">
-    <span class="tw-ico">${b.icon}</span>
-    ${built ? `<span class="tw-lvl">${lvl}</span>` : `<span class="tw-plus">+</span>`}
+  return `<button class="twwk-b ${built ? "built" : ""} ${big ? "big" : ""} ${st === "up" ? "tw-building" : ""}" data-twwkb="${b.id}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" title="${b.name}">
+    <span class="tw-svg">${twwkBuildingSVG(b, lvl, built)}</span>
+    ${built ? `<span class="tw-lvl">${lvl}</span>` : ""}
     <span class="tw-light ${st}"></span>
   </button>`;
 }
@@ -114,7 +221,7 @@ function openTwwkWindow(bid) {
   const inner = `
     <button class="tw-x" data-twx aria-label="Закрыть">✕</button>
     <div class="tw-head">
-      <span class="tw-ico-big">${b.icon}</span>
+      <span class="tw-ico-big"><span class="tw-svg-big">${twwkBuildingSVG(b, lvl, lvl > 0)}</span></span>
       <div>
         <b class="tw-name">${b.name}</b>
         <div class="tw-sub">Уровень ${lvl}${lvl ? ` из ${b.max}` : ""}${st === "up" ? " · 🔨 строится" : st === "max" ? " · ★ максимум" : ""}</div>

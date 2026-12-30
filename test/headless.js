@@ -1468,5 +1468,44 @@ check("twwk: кольца без дубликатов и без ратуши; ч
   return BUILDINGS.length === placed.size - 1 + chips.length + 1;
 })()`) === true);
 
+/* ---- Изометрические SVG-постройки (TWWK_ART / twwkBuildingSVG) ---- */
+check("twwk-svg: валидный SVG для ВСЕХ зданий всех фракций (построенные и фундаменты)", run(`(() => {
+  for (const f of FACTIONS) {
+    for (const b of allBuildings(f.id)) {
+      for (const built of [true, false]) {
+        const svg = twwkBuildingSVG(b, built ? 1 : 0, built);
+        if (!svg.startsWith("<svg") || !svg.endsWith("</svg>")) return "не-svg: " + b.id;
+        if (/undefined|NaN|\\[object/.test(svg)) return "мусор в выводе: " + b.id;
+      }
+    }
+  }
+  return true;
+})()`) === true);
+check("twwk-svg: не построено → пунктирный фундамент с «+»; построено → стены и эмблема", run(`(() => {
+  const b = bDef("barracks", "kageri");
+  const f = twwkBuildingSVG(b, 0, false);
+  if (!f.includes("stroke-dasharray") || !f.includes(">+<")) return false;
+  const t = twwkBuildingSVG(b, 2, true);
+  if (!t.includes("<polygon")) return false;
+  if (!t.includes(b.icon)) return false; // эмблема над крышей
+  return true;
+})()`) === true);
+check("twwk-svg: детерминизм и рост с уровнем", run(`(() => {
+  const b = bDef("farm", "kageri");
+  if (twwkBuildingSVG(b, 1, true) !== twwkBuildingSVG(b, 1, true)) return false;
+  if (twwkBuildingSVG(b, 1, true) === twwkBuildingSVG(b, 5, true)) return false;
+  return true;
+})()`) === true);
+check("twwk-svg: явный конфиг для ратуши и всех зданий колец", run(`(() => {
+  const ids = ["townhall"].concat(TWWK_RING1, TWWK_RING2);
+  return ids.every(id => !!TWWK_ART[id]);
+})()`) === true);
+check("twwk-svg: twwkShade затемняет/осветляет и клампит", run(`(() => {
+  if (twwkShade("#808080", 0.5) !== "#404040") return false;
+  if (twwkShade("#808080", 1) !== "#808080") return false;
+  if (!/^#[0-9a-f]{6}$/.test(twwkShade("#ffffff", 2))) return false;
+  return true;
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
