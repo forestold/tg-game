@@ -29,6 +29,37 @@ function twwkDayPhase(d) {
   return "night";
 }
 
+/* v6.9: площадь с фонтаном в передней части сцены + мощёные дорожки к постройкам.
+   Плитки детерминированы (хэш от индекса), без рандома на рендере. */
+const TWWK_PLAZA = { x: 50, y: 86 };
+function twwkPathTiles() {
+  const tiles = [];
+  const targets = [[50, 46]].concat(TWWK_POS1, TWWK_POS2); // ратуша + все постройки колец
+  targets.forEach((p, ti) => {
+    const dx = p[0] - TWWK_PLAZA.x, dy = p[1] - TWWK_PLAZA.y;
+    const dist = Math.hypot(dx, dy);
+    const n = Math.max(2, Math.round(dist / 5));
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (t < 0.12 || t > 0.86) continue; // не заезжаем на площадь и на постройки
+      tiles.push({ x: TWWK_PLAZA.x + dx * t, y: TWWK_PLAZA.y + dy * t, shade: 9 + ((ti * 7 + i * 3) % 5) });
+    }
+  });
+  return tiles;
+}
+
+/* v6.9: фракционный облик замка — акцентный цвет и тематический декор. */
+const TWWK_THEMES = {
+  kageri:  { accent: "#7a4a9a", decor: [{ e: "⛩️", x: 50, y: 11, s: 20 }, { e: "🌑", x: 90, y: 10, s: 16 }, { e: "🦇", x: 12, y: 15, s: 12 }, { e: "🗿", x: 6, y: 50, s: 14 }] },
+  eizen:   { accent: "#3a9a8a", decor: [{ e: "🎋", x: 8, y: 42, s: 18 }, { e: "⚔️", x: 90, y: 12, s: 16 }, { e: "🍃", x: 62, y: 9, s: 12 }, { e: "🏮", x: 36, y: 12, s: 14 }] },
+  arkvel:  { accent: "#4a8a3a", decor: [{ e: "🍄", x: 12, y: 76, s: 14 }, { e: "🦌", x: 88, y: 76, s: 16 }, { e: "🌿", x: 6, y: 66, s: 16 }, { e: "🌸", x: 92, y: 52, s: 14 }] },
+  noktari: { accent: "#4a6aba", decor: [{ e: "🔮", x: 10, y: 13, s: 16 }, { e: "🦉", x: 90, y: 15, s: 14 }, { e: "✨", x: 38, y: 9, s: 12 }, { e: "🌟", x: 64, y: 7, s: 12 }] },
+  hikaris: { accent: "#d09a3a", decor: [{ e: "🌻", x: 10, y: 76, s: 16 }, { e: "🕊️", x: 88, y: 11, s: 14 }, { e: "💛", x: 60, y: 8, s: 12 }, { e: "🌼", x: 30, y: 10, s: 14 }] },
+};
+function twwkTheme(factionId) {
+  return TWWK_THEMES[factionId] || { accent: "#c83f2a", decor: [] };
+}
+
 /* Статус постройки для статус-лампы: up — строится (оранжевая),
    ok — можно строить/улучшать (зелёная), blocked — заблокировано (красная), max — максимум (бирюза). */
 function twwkStatus(s, b) {
@@ -150,9 +181,18 @@ function twwkBHTML(b, x, y, big) {
   const lvl = bLevel(S, b.id);
   const st = twwkStatus(S, b);
   const built = lvl > 0;
-  return `<button class="twwk-b ${built ? "built" : ""} ${big ? "big" : ""} ${st === "up" ? "tw-building" : ""}" data-twwkb="${b.id}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" title="${b.name}">
-    <span class="tw-svg">${twwkBuildingSVG(b, lvl, built)}</span>
+  const up = st === "up";
+  /* v6.9: фундамент «растёт» по мере стройки (только для непостроенного) */
+  let grow = "";
+  if (up && !built && S.build) {
+    const total = Math.max(1, S.build.endTime - S.build.startTime);
+    const p = Math.min(1, Math.max(0, (Date.now() - S.build.startTime) / total));
+    grow = ` style="transform:scale(${(0.55 + 0.45 * p).toFixed(2)});transform-origin:50% 100%"`;
+  }
+  return `<button class="twwk-b ${built ? "built" : ""} ${big ? "big" : ""} ${up ? "tw-building" : ""}" data-twwkb="${b.id}" style="left:${x}%;top:${y}%;z-index:${Math.round(y)}" title="${b.name}">
+    <span class="tw-svg"${grow}>${twwkBuildingSVG(b, lvl, built)}</span>
     ${built ? `<span class="tw-lvl">${lvl}</span>` : ""}
+    ${up ? `<span class="tw-crane" aria-hidden="true">🏗️</span><span class="tw-dust" aria-hidden="true"></span><span class="tw-dust tw-dust2" aria-hidden="true"></span>` : ""}
     <span class="tw-light ${st}"></span>
   </button>`;
 }
@@ -160,20 +200,29 @@ function twwkBHTML(b, x, y, big) {
 function renderTWWKCastle(host) {
   const f = factionOf(S);
   const r = rates(S);
-  const resBar = RES.map(k => `<span class="tw-res">${RES_ICON[k] || ""}${Math.floor(S.res[k] || 0)}</span>`).join("") +
-    `<span class="tw-res" title="Золото">💰${Math.floor(S.res.gold || 0)}</span>` +
-    `<span class="tw-res" title="Население: армия/лимит">👥${armyPop(S)}/${r.popCap}</span>`;
+  const resBar = RES.map(k => `<span class="tw-res" data-rk="${k}">${RES_ICON[k] || ""}${Math.floor(S.res[k] || 0)}</span>`).join("") +
+  `<span class="tw-res" data-rk="gold" title="Золото">💰${Math.floor(S.res.gold || 0)}</span>` +
+  `<span class="tw-res" title="Население: армия/лимит">👥${armyPop(S)}/${r.popCap}</span>`;
 
   const phase = twwkDayPhase();
-  let scene = `<div class="twwk-scene tod-${phase}">
+  const theme = twwkTheme(S.faction);
+  let scene = `<div class="twwk-scene tod-${phase} tw-f-${S.faction}" style="--tw-accent:${theme.accent}">
     <div class="twwk-sky"></div><div class="twwk-ground"></div><div class="twwk-wall" aria-hidden="true"></div>
     <span class="twwk-sun" aria-hidden="true">☀️</span><span class="twwk-moon" aria-hidden="true">🌙</span>
     <span class="twwk-bird" style="left:18%;top:14%;animation-delay:0s" aria-hidden="true">🕊️</span>
     <span class="twwk-bird" style="left:52%;top:9%;animation-delay:-7s;font-size:12px" aria-hidden="true">🕊️</span>
     <span class="twwk-bird" style="left:70%;top:17%;animation-delay:-13s;font-size:10px" aria-hidden="true">🕊️</span>`;
-  for (const d of TWWK_DECOR) {
+  for (const d of TWWK_DECOR.concat(theme.decor)) {
     scene += `<span class="twwk-decor ${d.c ? "twwk-decor-" + d.c : ""}" style="left:${d.x}%;top:${d.y}%;font-size:${d.s}px" aria-hidden="true">${d.e}</span>`;
   }
+  /* v6.9: мощёные дорожки от площади к постройкам + фонтан на площади */
+  scene += `<div class="twwk-paths" aria-hidden="true">`;
+  for (const t of twwkPathTiles()) {
+    scene += `<span class="tw-tile" style="left:${t.x.toFixed(1)}%;top:${t.y.toFixed(1)}%;filter:brightness(${(t.shade / 10).toFixed(2)})"></span>`;
+  }
+  scene += `<span class="tw-fountain" style="left:${TWWK_PLAZA.x}%;top:${TWWK_PLAZA.y}%">⛲</span></div>`;
+  /* Фракционный флаг у ратуши */
+  scene += `<span class="tw-fbanner" aria-hidden="true">⚑</span>`;
   const th = bDef("townhall", S.faction);
   if (th) scene += twwkBHTML(th, 50, 46, true);
   TWWK_RING1.forEach((id, i) => { const b = bDef(id, S.faction); if (b) scene += twwkBHTML(b, TWWK_POS1[i][0], TWWK_POS1[i][1], false); });

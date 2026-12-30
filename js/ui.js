@@ -5,6 +5,7 @@
 let S = null;            // текущее состояние
 let screen = "home";     // home | castle | army | world | social | generals | research
 let prevScreen = null;   // для кнопки «назад» на под-экранах
+let fxLastScreen = null; // v6.9: для плавного входа экрана при смене вкладки
 
 /* ---- состояние карты ---- */
 let worldView = { x: 0, y: 0, s: 1 };
@@ -53,7 +54,18 @@ function fmtTime(ms) {
 function toast(msg, ms = 2600) {
   const t = document.createElement("div");
   t.className = "toast";
-  t.textContent = msg;
+  /* v6.9: ведущий эмодзи — отдельной крупной иконкой */
+  const chars = [...String(msg)];
+  const m = chars.join("").match(/^(\p{Extended_Pictographic}{1,2})/u);
+  if (m) {
+    const s = document.createElement("span");
+    s.className = "toast-ico";
+    s.textContent = m[1];
+    t.appendChild(s);
+    t.appendChild(document.createTextNode(chars.slice(m[1].length).join("")));
+  } else {
+    t.textContent = msg;
+  }
   document.body.appendChild(t);
   setTimeout(() => t.classList.add("show"), 10);
   setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, ms);
@@ -207,7 +219,7 @@ function render() {
       <div class="tb-right">
         <button class="tb-sound" data-sndtoggle="1" title="Звук">${(typeof S !== "undefined" && S && S.sound === false) ? "🔇" : "🔊"}</button>
         <button class="tb-sound" data-hptoggle="1" title="Вибрация">${(typeof S !== "undefined" && S && S.haptics === false) ? "📴" : "📳"}</button>
-        <button class="tb-gold" data-resdetail="1">💰 ${Math.floor(S.res.gold)}</button>
+        <button class="tb-gold" data-resdetail="1" data-rk="gold">💰 ${Math.floor(S.res.gold)}</button>
         <div class="tb-energy" title="${f.energyName}">
           <span>${f.energyIcon} ${S.energy || 0}</span>
           <div class="energy-bar"><div style="width:${(S.energy || 0)}%"></div></div>
@@ -218,7 +230,7 @@ function render() {
     <div class="resbar" data-resdetail="1">
       ${RES.map(res => `<div class="res-item" title="${RES_NAME[res]}: +${r[res]}/ч">
         <span class="ri-icon">${RES_ICON[res]}</span>
-        <span class="ri-val">${Math.floor(S.res[res])}</span>
+        <span class="ri-val" data-rk="${res}">${Math.floor(S.res[res])}</span>
         <span class="ri-rate">+${r[res]}/ч</span>
       </div>`).join("")}
     </div>
@@ -243,6 +255,15 @@ function render() {
   else if (screen === "campaign") renderCampaign(host);
   else if (screen === "fleet" && typeof renderFleet === "function") renderFleet(host);
   else if (screen === "abyss" && typeof renderAbyss === "function") renderAbyss(host);
+
+  /* v6.9: плавный вход экрана при смене вкладки + «набегание» чисел ресурсов */
+  if (fxLastScreen !== null && fxLastScreen !== screen) {
+    host.classList.remove("screen-in");
+    void host.offsetWidth; // перезапуск анимации
+    host.classList.add("screen-in");
+  }
+  fxLastScreen = screen;
+  if (typeof fxCountups === "function") fxCountups();
 
   $$(".tabbar button").forEach(b => b.onclick = () => {
     const target = b.dataset.s;

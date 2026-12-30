@@ -56,7 +56,7 @@
 .tw-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 3px rgba(0,0,0,.35)); transition: transform .12s, filter .12s; }
 .twwk-b:hover .tw-svg { transform: scale(1.08); }
 .twwk-b:active .tw-svg { transform: scale(.95); }
-.twwk-b.tw-building .tw-svg { opacity: .55; filter: saturate(.7) brightness(.88) drop-shadow(0 3px 3px rgba(0,0,0,.35)); }
+.twwk-b.tw-building .tw-svg { opacity: .78; filter: saturate(.85) brightness(.92) drop-shadow(0 3px 3px rgba(0,0,0,.35)); transition: transform .5s ease, opacity .4s ease; }
 .tw-svg-big { width: 54px; height: 54px; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
 /* Дым из трубы кузницы */
 .tw-smoke { animation: twsmoke 2.4s ease-out infinite; }
@@ -212,4 +212,41 @@
 @keyframes twlantern { 50% { filter: drop-shadow(0 0 4px #ffb84d) drop-shadow(0 0 9px rgba(255,184,77,.4)); } }
 .twwk-scene.tod-night .twwk-b.built .tw-svg, .twwk-scene.tod-dusk .twwk-b.built .tw-svg {
   filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)) drop-shadow(0 0 7px rgba(255,170,80,.4));
+}
+
+/* ---- v6.9: дорожки, площадь, фракционный облик, стройка ---- */
+.twwk-paths { position: absolute; inset: 0; pointer-events: none; }
+.tw-tile {
+  position: absolute; width: 11px; height: 6px; transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: linear-gradient(135deg, #a89f92, #7d766d);
+  opacity: .88;
+}
+.tw-fountain { position: absolute; transform: translate(-50%, -50%); font-size: 22px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); pointer-events: none; }
+.tod-night .twwk-paths { filter: brightness(.55); }
+.tod-night .tw-fountain { filter: brightness(.6) drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+/* Фракционный флаг у ратуши */
+.tw-fbanner {
+  position: absolute; left: 57.5%; top: 30%; font-size: 18px; line-height: 1;
+  color: var(--tw-accent, #c83f2a); filter: drop-shadow(0 1px 2px rgba(0,0,0,.45));
+  z-index: 60; pointer-events: none; animation: twbannerwave 3s ease-in-out infinite;
+}
+@keyframes twbannerwave { 50% { transform: rotate(7deg); } }
+/* Фракционные оттенки неба */
+.tw-f-kageri .twwk-sky { filter: hue-rotate(-18deg) saturate(1.12) brightness(.94); }
+.tw-f-eizen .twwk-sky { filter: hue-rotate(12deg) saturate(1.06); }
+.tw-f-arkvel .twwk-sky { filter: hue-rotate(24deg) saturate(1.08); }
+.tw-f-noktari .twwk-sky { filter: brightness(.92) saturate(1.12); }
+.tw-f-hikaris .twwk-sky { filter: hue-rotate(-8deg) saturate(1.18) brightness(1.05); }
+/* Стройка: кран и пыль */
+.tw-crane { position: absolute; top: -13px; right: -7px; font-size: 20px; line-height: 1; z-index: 5; pointer-events: none; animation: twtcrane 2.2s ease-in-out infinite; transform-origin: 80% 90%; }
+@keyframes twtcrane { 50% { transform: rotate(7deg); } }
+.tw-dust {
+  position: absolute; bottom: 4px; left: 16%; width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(205,185,145,.85); pointer-events: none; animation: twdust 1.5s ease-out infinite;
+}
+.tw-dust2 { left: auto; right: 16%; animation-delay: .75s; }
+@keyframes twdust {
+  0% { transform: translateY(0) scale(.6); opacity: .9; }
+  100% { transform: translateY(-18px) scale(1.5); opacity: 0; }
 }

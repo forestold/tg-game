@@ -2658,3 +2658,36 @@ body::after {
 .ha-prog.sm i { border-radius: 4px; }
 .q-prog { color: var(--gold, #ffd166); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .ha-prog i { transition: none; } }
+
+/* ================= v6.9: ЖИВЫЕ ИНТЕРФЕЙСЫ ================= */
+/* Плавный вход экрана при смене вкладки */
+.screen-in { animation: screenIn .26s ease; }
+@keyframes screenIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+/* Эмодзи-иконка в тостах — крупнее текста */
+.toast-ico { font-size: 18px; margin-right: 7px; }
+/* Частицы при нажатии на кнопки */
+.fx-btnpart {
+  position: fixed; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--tw-accent, #ffd166); pointer-events: none; z-index: 9999;
+  animation: fxbtnpart .6s ease-out forwards;
+}
+@keyframes fxbtnpart {
+  to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; }
+}
+/* Выпад атакующего и отброс защищающегося (бои) */
+.fx-lunge-r { animation: fx-lunger .42s ease-out; }
+@keyframes fx-lunger { 30% { transform: translateX(14px) scale(1.06); } 100% { transform: none; } }
+.fx-lunge-l { animation: fx-lungel .42s ease-out; }
+@keyframes fx-lungel { 30% { transform: translateX(-14px) scale(1.06); } 100% { transform: none; } }
+.fx-hitback-r { animation: fx-hitbackr .42s ease-out; }
+@keyframes fx-hitbackr { 25% { transform: translateX(9px) rotate(3deg); filter: brightness(1.7); } 100% { transform: none; } }
+.fx-hitback-l { animation: fx-hitbackl .42s ease-out; }
+@keyframes fx-hitbackl { 25% { transform: translateX(-9px) rotate(-3deg); filter: brightness(1.7); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-in, .fx-btnpart { animation: none; }
+  .fx-lunge-r, .fx-lunge-l, .fx-hitback-r, .fx-hitback-l { animation: none; }
+}

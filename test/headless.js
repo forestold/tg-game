@@ -1516,5 +1516,57 @@ check("фаза суток: границы рассвет/день/закат/н
 check("фаза суток: без аргумента — валидное имя фазы", run(`["dawn","day","dusk","night"].includes(twwkDayPhase())`));
 check("фаза суток: детерминизм на один момент", run(`twwkDayPhase(new Date(2026, 0, 1, 13, 30)) === "day" && twwkDayPhase(new Date(2026, 0, 1, 13, 30)) === twwkDayPhase(new Date(2026, 0, 1, 13, 30))`));
 
+/* ---- v6.9: замок — дорожки, тема фракции, стройка; живые интерфейсы ---- */
+
+check("v6.9: twwkPathTiles — много плиток, все в границах сцены, детерминированы", run(`(function(){
+  var a = twwkPathTiles(), b = twwkPathTiles();
+  if (a.length < 40) return "мало плиток: " + a.length;
+  if (JSON.stringify(a) !== JSON.stringify(b)) return "недетерминированы";
+  for (var i = 0; i < a.length; i++) {
+    var t = a[i];
+    if (!(t.x >= 0 && t.x <= 100 && t.y >= 0 && t.y <= 100)) return "плитка вне сцены";
+    if (!(t.shade >= 9 && t.shade <= 13)) return "неверный оттенок";
+  }
+  return true;
+})()`) === true);
+
+check("v6.9: TWWK_THEMES покрывает все 5 фракций (акцент + декор)", run(`(function(){
+  if (!TWWK_THEMES) return "нет TWWK_THEMES";
+  for (var i = 0; i < FACTIONS.length; i++) {
+    var th = TWWK_THEMES[FACTIONS[i].id];
+    if (!th || !/^#[0-9a-f]{6}$/i.test(th.accent) || !Array.isArray(th.decor) || th.decor.length < 3) return "бедная тема: " + FACTIONS[i].id;
+  }
+  var fb = twwkTheme("нет-такой");
+  return fb.accent && Array.isArray(fb.decor);
+})()`) === true);
+
+check("v6.9: twwkBHTML — стройка показывает кран, пыль и рост фундамента", run(`(function(){
+  var s = newState('Стройка','kageri');
+  var oldS = (typeof S !== "undefined") ? S : null;
+  S = s;
+  try {
+    var b = BUILDINGS.filter(function(x) { return !bLevel(s, x.id); })[0] || BUILDINGS[0];
+    s.build = { id: b.id, startTime: Date.now() - 5000, endTime: Date.now() + 5000 };
+    var up = twwkBHTML(b, 30, 30, false);
+    if (up.indexOf("tw-crane") < 0 || up.indexOf("tw-dust") < 0) return "нет крана/пыли";
+    if (up.indexOf("scale(") < 0) return "нет роста фундамента";
+    if (up.indexOf("tw-building") < 0) return "нет класса стройки";
+    s.buildings[b.id] = 1; // уже построено — апгрейд без роста фундамента
+    var built = twwkBHTML(b, 30, 30, false);
+    if (built.indexOf("scale(") >= 0) return "постройка не должна расти";
+    if (built.indexOf("tw-crane") < 0) return "у апгрейда должен быть кран";
+    s.build = null;
+    var idle = twwkBHTML(b, 30, 30, false);
+    if (idle.indexOf("tw-crane") >= 0 || idle.indexOf("tw-building") >= 0) return "простой не должен показывать стройку";
+    return true;
+  } finally { S = oldS; }
+})()`) === true);
+
+check("v6.9: fxCountups/fxLunge/fxInitButtons определены и headless-безопасны", run(`(function(){
+  if (typeof fxCountups !== "function" || typeof fxLunge !== "function" || typeof fxInitButtons !== "function") return "нет функций";
+  try { fxCountups(); fxCountups(null); fxLunge(null, ".a", ".b"); fxLunge({}, ".a", ".b"); return true; }
+  catch (e) { return "бросил: " + e; }
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

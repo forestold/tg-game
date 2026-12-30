@@ -47,6 +47,29 @@ function fxShake(el, ms) {
   setTimeout(() => el.classList.remove("fx-shake"), ms || 450);
 }
 
+/* v6.9: выпад атакующего и отброс защищающегося.
+   atkSel — элемент атакующего, defSel — защищающегося; направление определяется
+   тем, кто из них в .cb-enemy (враг справа → бьёт влево, герой — вправо). */
+function fxLunge(host, atkSel, defSel) {
+  if (!host || typeof host.querySelector !== "function") return;
+  host = fxLive(host);
+  const anim = (el, cls, off) => {
+    el.classList.remove("fx-lunge-r", "fx-lunge-l", "fx-hitback-r", "fx-hitback-l");
+    void el.offsetWidth;
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), off || 430);
+  };
+  const a = host.querySelector(atkSel), d = host.querySelector(defSel);
+  if (a) {
+    const enemyAtk = !!a.closest(".cb-enemy");
+    anim(a, enemyAtk ? "fx-lunge-l" : "fx-lunge-r");
+  }
+  if (d) {
+    const enemyDef = !!d.closest(".cb-enemy");
+    anim(d, enemyDef ? "fx-hitback-r" : "fx-hitback-l");
+  }
+}
+
 /* Магические частицы вокруг элемента (заклинания/умения). */
 function fxBurst(host, sel, chars, n) {
   if (!host) return;
@@ -88,6 +111,7 @@ function fxCombat(host, before, opts) {
   if (dmgToEnemy > 0 && d.enemy && d.enemy.hp > 0) {
     fxFloat(host, enemyPortrait, "-" + dmgToEnemy, opts.crit ? "crit" : "");
     fxFlash(host, enemyPortrait);
+    fxLunge(host, genPortrait, enemyPortrait); // v6.9: герой выпадает, врага отбрасывает
     if (opts.crit) fxShake(host.querySelector(".cb-arena"));
   }
   // Урон/лечение героя
@@ -95,6 +119,7 @@ function fxCombat(host, before, opts) {
   if (dHp < 0 && d.gen && d.gen.hp > 0) {
     fxFloat(host, genPortrait, String(dHp), "hurt");
     fxFlash(host, genPortrait);
+    fxLunge(host, enemyPortrait, genPortrait); // v6.9: враг выпадает, героя отбрасывает
   } else if (dHp > 0) {
     fxFloat(host, genPortrait, "+" + dHp, "heal");
   }
@@ -103,4 +128,64 @@ function fxCombat(host, before, opts) {
     const sel = opts.magicTarget === "gen" ? genPortrait : enemyPortrait;
     fxBurst(host, sel, opts.magicChars, opts.magicN);
   }
+}
+
+/* v6.9: «набегание» чисел ресурсов — не прыгают, а плавно докручиваются.
+   Реестр последних значений по data-rk; первый показ и скачок >90% — без анимации.
+   Все элементы с одним key показывают одно значение — анимируются согласованно. */
+const fxLastVals = {};
+function fxCountups(root) {
+  if (typeof document === "undefined") return;
+  const scope = (root && typeof root.querySelectorAll === "function") ? root : document;
+  const groups = {};
+  scope.querySelectorAll("[data-rk]").forEach(el => {
+    (groups[el.dataset.rk] = groups[el.dataset.rk] || []).push(el);
+  });
+  for (const key in groups) {
+    const els = groups[key];
+    const m0 = els[0].textContent.match(/-?\d+/);
+    if (!m0) continue;
+    const val = parseInt(m0[0], 10);
+    const last = fxLastVals[key];
+    fxLastVals[key] = val;
+    if (last === undefined || last === val || Math.abs(val - last) > Math.abs(val) * 0.9) continue;
+    const t0 = (typeof performance !== "undefined" ? performance.now() : Date.now()), dur = 380;
+    els.forEach(el => {
+      const txt = el.textContent;
+      const m = txt.match(/-?\d+/);
+      if (!m) return;
+      const pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length);
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 2);
+        el.textContent = pre + Math.round(last + (val - last) * e) + post;
+        if (p < 1 && el.isConnected) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+}
+
+/* v6.9: лёгкие частицы при нажатии на кнопки (тактильный фидбэк). */
+function fxInitButtons() {
+  if (typeof document === "undefined") return;
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest(".btn, .tw-btn, .chip, .tabbar button") : null;
+    if (!btn || btn.disabled) return;
+    for (let i = 0; i < 5; i++) {
+      const p = document.createElement("span");
+      p.className = "fx-btnpart";
+      const ang = (Math.PI * 2 * i) / 5 + Math.random();
+      p.style.left = e.clientX + "px";
+      p.style.top = e.clientY + "px";
+      p.style.setProperty("--dx", Math.cos(ang) * (16 + Math.random() * 14) + "px");
+      p.style.setProperty("--dy", (Math.sin(ang) * (16 + Math.random() * 14) - 8) + "px");
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 640);
+    }
+  }, { passive: true });
+}
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fxInitButtons);
+  else fxInitButtons();
 }
