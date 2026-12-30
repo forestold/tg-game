@@ -13,7 +13,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "v6.js", "dungeonmap.js", "worldmap.js", "adventure.js", "sound.js", "fx.js", "visuals.js", "assets.js", "twwk.js", "cityedit.js", "tactics.js", "raidparty.js", "worldlife.js", "neighbors.js", "campaign2.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 
@@ -1566,6 +1566,122 @@ check("v6.9: fxCountups/fxLunge/fxInitButtons определены и headless-�
   if (typeof fxCountups !== "function" || typeof fxLunge !== "function" || typeof fxInitButtons !== "function") return "нет функций";
   try { fxCountups(); fxCountups(null); fxLunge(null, ".a", ".b"); fxLunge({}, ".a", ".b"); return true; }
   catch (e) { return "бросил: " + e; }
+})()`) === true);
+
+// 7. v6.8/v7.0: город-редактор, тактика, рейд, мир, соседи, кампания
+check("v6.8: cityGrid — 64 клетки, ратуша виртуальна в центре", run(`(function(){
+  var s = newState('Город','kageri');
+  var g = cityGrid(s);
+  if (g.length !== 64) return "не 64 клетки";
+  if (!isTownHallCell(27) || !isTownHallCell(28) || !isTownHallCell(35) || !isTownHallCell(36)) return "ратуша не в центре";
+  if (isTownHallCell(0)) return "клетка 0 — ратуша?";
+  if (g[27] !== null) return "в сетке ратуша не должна лежать";
+  return true;
+})()`) === true);
+
+check("v6.8: мостовая — тратит камень, ставится и убирается", run(`(function(){
+  var s = newState('Город','kageri');
+  s.res.stone = 500;
+  var r = ceCityPlaceRoad(s, 0);
+  if (!r.ok) return "дорога не поставилась: " + r.why;
+  if (cityGrid(s)[0] !== 'road') return "клетка не road";
+  if (s.res.stone !== 485) return "камень не списан";
+  if (ceCityPlaceRoad(s, 0).ok) return "повторная дорога прошла";
+  if (ceCityPlaceRoad(s, 27).ok) return "дорога на ратуше прошла";
+  var rm = cityRemoveRoad(s, 0);
+  if (!rm.ok || cityGrid(s)[0] !== null) return "дорога не убралась";
+  return true;
+})()`) === true);
+
+check("v6.8: cityRoads/ceRoadNeighbors/ceRoadTex", run(`(function(){
+  var s = newState('Город','kageri');
+  s.res.stone = 500;
+  ceCityPlaceRoad(s, 9); ceCityPlaceRoad(s, 10); ceCityPlaceRoad(s, 11);
+  var roads = cityRoads(s);
+  if (roads.length !== 64 || !roads[10] || !roads[11] || roads[0]) return "карта дорог неверна";
+  var cls = ceRoadNeighbors(s, 10);
+  if (cls.indexOf('e') < 0 || cls.indexOf('w') < 0) return "соседи дороги неверны: " + cls;
+  return true;
+})()`) === true);
+
+check("v6.8: cityMove — перенос и обмен постройками", run(`(function(){
+  var s = newState('Город','kageri');
+  s.res.wood = 99999; s.res.stone = 99999; s.res.iron = 99999; s.res.food = 99999; s.res.gold = 99999;
+  var b = CITY_STRUCTS[0];
+  var r1 = buildCityStruct(s, 0, b.id);
+  if (!r1.ok) return "постройка не встала: " + r1.why;
+  var r2 = cityMove(s, 0, 1);
+  if (!r2.ok) return "перенос не сработал: " + r2.why;
+  if (cityGrid(s)[0] !== null || cityGrid(s)[1] !== b.id) return "постройка не переехала";
+  return true;
+})()`) === true);
+
+check("v7.0: тактика — арена стартует и бой симулируется", run(`(function(){
+  var s = newState('Город','kageri');
+  var uid = UNITS[0].id;
+  s.army[uid] = 6;
+  s.energy = 100;
+  var sq = tacSquadOf(s.army);
+  if (!sq.length) return "отряд пуст";
+  var st = tacArenaStart(s);
+  if (!st.ok) return "арена не стартовала: " + st.why;
+  var res = tacArenaFight(s);
+  if (!res.ok || !res.sim) return "бой не просимулирован";
+  if (typeof res.sim.ticks !== "number" || !Array.isArray(res.sim.events)) return "симуляция битая";
+  return true;
+})()`) === true);
+
+check("v7.0: рейд — статус, отряд, комната, старт", run(`(function(){
+  var s = newState('Город','kageri');
+  if (rpStatus(s) !== null) return "до старта статус не null";
+  var ps = rpPartyStats(s);
+  if (!ps || ps.members !== 0) return "отряд без генералов пуст";
+  s.generals = [{ alive: true, params: { war: 5, def: 4 } }];
+  s.energy = 200;
+  var st = rpStart(s);
+  if (!st.ok) return "рейд не стартовал: " + st.why;
+  if (!rpStatus(s)) return "статус пуст после старта";
+  var room = rpRoomFor(12345, 1);
+  if (!room || !room.kind) return "нет комнаты";
+  var bossRoom = rpRoomFor(12345, RP_BOSS_EVERY);
+  if (bossRoom.kind !== "boss") return "босс-комната не сгенерилась";
+  return true;
+})()`) === true);
+
+check("v7.0: живой мир — маршруты армий и погода", run(`(function(){
+  var armies = wlNpcArmies(Date.now());
+  if (!Array.isArray(armies)) return "армий нет";
+  var route = wlArmyRoute(0);
+  if (!route) return "нет маршрута";
+  var w = wlWeather(newState('Город','kageri'), Date.now());
+  if (!w || !w.id) return "погода не объект";
+  var svg = worldLifeSVG(Date.now());
+  if (typeof svg !== "string" || svg.length < 10) return "SVG пуст";
+  return true;
+})()`) === true);
+
+check("v7.0: соседи — профиль, подарок, чат, война", run(`(function(){
+  var s = newState('Город','kageri');
+  var nbs = nbNeighbors(s, Date.now());
+  if (!nbs.length) return "нет соседей";
+  s.res.gold = 5000;
+  var g = nbSendGift(s, nbs[0].id, Date.now());
+  if (!g.ok) return "подарок не сработал: " + g.why;
+  var c = nbPostChat(s, "Привет клан!", Date.now());
+  if (!c.ok) return "чат не работает: " + c.why;
+  var wb = nbWarBoard(s, Date.now());
+  if (!wb.board || !wb.board.length) return "войны нет";
+  return true;
+})()`) === true);
+
+check("v7.0: кампания — миссии, слава, комикс", run(`(function(){
+  var m = cmpMission(0);
+  if (!m) return "нет миссии";
+  var f = cmpFame();
+  if (typeof f !== "object") return "нет славы";
+  var c = cmpComic(0);
+  if (!c) return "нет комикса";
+  return true;
 })()`) === true);
 
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);

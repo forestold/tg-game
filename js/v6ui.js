@@ -208,6 +208,9 @@ function renderAbyss(host) {
 
 let v6GridSel = -1; // выбранная ячейка сетки (-1 = нет)
 let v6LastBuild = { i: -1, t: 0 }; // последний построенный участок (для всплеска ✨🎉)
+let cityZoom = 1;        // v6.8: масштаб карты города
+let cityRoadMode = false; // v6.8: режим прокладки дорог
+let cityMoveSel = -1;     // v6.8: перенос постройки (исходный участок)
 
 /* ================= ГОРОД: ВИЗУАЛЬНАЯ КАРТА =================
    Ратуша в центре (2×2), вокруг — 60 участков застройки.
@@ -270,12 +273,22 @@ function villageDecor(i, terr) {
 
 function renderTownMap(host) {
   const grid = cityGrid(S);
-  const builtCount = grid.filter((c, i) => c && !isTownHallCell(i)).length;
+  const builtCount = grid.filter((c, i) => c && !isTownHallCell(i) && c !== "road").length;
   const plotCount = CITY_GRID_SIZE - TOWNHALL_CELLS.length;
   const era = ageProgress(S).cur;
   const thUrl = artUrl(townHallArtId(S));
+  const roads = (typeof cityRoads === "function") ? cityRoads(S) : [];
 
   let html = `<div class="town-wrap ${typeof cityFxClass === "function" ? cityFxClass() : ""}">
+    <div class="town-toolbar">
+      <button class="btn small ghost ${cityRoadMode ? "act" : ""}" data-ctool="road">🛣️ ${cityRoadMode ? "Кликай по клетке — мостовая (15🪨)" : "Дороги"}</button>
+      <span class="town-zoomctl">
+        <button class="btn small ghost" data-ctool="zout">−</button>
+        <button class="btn small ghost" data-ctool="zreset">⟲</button>
+        <button class="btn small ghost" data-ctool="zin">＋</button>
+      </span>
+    </div>
+    <div class="town-zoomwrap" style="transform:scale(${cityZoom})">
     <div class="town-map">
       <div class="town-hall" title="Ратуша — сердце города">
         ${thUrl ? `<img src="${thUrl}" alt="ратуша" loading="lazy" onerror="this.remove()">` : ""}
@@ -284,7 +297,8 @@ function renderTownMap(host) {
       </div>`;
   for (let i = 0; i < CITY_GRID_SIZE; i++) {
     if (isTownHallCell(i)) continue;
-    const st = cityStructById(grid[i]);
+    const isRoadCell = typeof cityIsRoad === "function" && cityIsRoad(grid[i]);
+    const st = isRoadCell ? null : cityStructById(grid[i]);
     const artId = st ? CITY_STRUCT_ART[st.id] : null;
     const aUrl = artId ? artUrl(artId) : null;
     const terr = villageTerrain(i);
@@ -296,21 +310,31 @@ function renderTownMap(host) {
       <span class="plot-ico">${st ? st.icon : ""}</span>
       ${aUrl ? `<img class="plot-art" src="${aUrl}" alt="" loading="lazy" onerror="this.remove()">` : ""}
       ${decor ? `<span class="plot-decor ${decor.cls}" style="left:${8 + (dh % 3) * 30}%;bottom:${4 + (dh % 2) * 8}%">${decor.e}</span>` : ""}
+      ${isRoadCell ? `<span class="road-tex ${typeof ceRoadNeighbors === "function" ? ceRoadNeighbors(S, i) : ""}"></span>` : ""}
       ${life}
       ${st ? "" : `<span class="plot-plus">+</span>`}
     </button>`;
   }
   html += `</div>
-    <p class="muted town-caption">🏰 Застроено ${builtCount}/${plotCount} участков · ратуша ${era.name}</p>`;
+    </div>
+    <p class="muted town-caption">🏰 Застроено ${builtCount}/${plotCount} участков · ратуша ${era.name}${cityMoveSel >= 0 ? " · 🚚 выбери новый участок" : ""}${roads.length ? ` · 🛣️ дорог: ${roads.filter(Boolean).length}` : ""}</p>`;
 
   if (v6GridSel >= 0 && !isTownHallCell(v6GridSel)) {
     const cur = grid[v6GridSel];
-    if (cur) {
+    if (cur && !cityIsRoad(cur)) {
       const st = cityStructById(cur);
       html += `<div class="v6-buildmenu">
         <b>${st.icon} ${st.name}</b> <span class="muted">${st.desc}</span>
         <div class="v6-row">
+          <button class="btn small" data-cemove="${v6GridSel}">🚚 Перенести</button>
           <button class="btn small danger" data-aremove="${v6GridSel}">Снести (½ возврата)</button>
+          <button class="btn small ghost" data-agrid="-1">Закрыть</button>
+        </div>
+      </div>`;
+    } else if (cityIsRoad(cur)) {
+      html += `<div class="v6-buildmenu"><b>🛤️ Мостовая</b>
+        <div class="v6-row">
+          <button class="btn small" data-ceroad="${v6GridSel}">Убрать</button>
           <button class="btn small ghost" data-agrid="-1">Закрыть</button>
         </div>
       </div>`;
@@ -329,7 +353,38 @@ function renderTownMap(host) {
 
   host.innerHTML = html;
   host.querySelectorAll("[data-agrid]").forEach(b => b.onclick = () => {
-    v6GridSel = parseInt(b.dataset.agrid, 10);
+    const i = parseInt(b.dataset.agrid, 10);
+    if (i < 0) { v6GridSel = -1; cityMoveSel = -1; render(); return; }
+    if (cityMoveSel >= 0) {
+      const r = cityMove(S, cityMoveSel, i);
+      toast(r.ok ? (r.swapped ? "🚚 Постройки поменялись местами" : "🚚 Постройка перенесена") : r.why);
+      cityMoveSel = -1; v6GridSel = -1; render(); return;
+    }
+    if (cityRoadMode) {
+      const r = ceCityPlaceRoad(S, i);
+      toast(r.ok ? "🛤️ Мостовая проложена" : r.why);
+      render(); return;
+    }
+    v6GridSel = i;
+    render();
+  });
+  host.querySelectorAll("[data-cemove]").forEach(b => b.onclick = () => {
+    cityMoveSel = parseInt(b.dataset.cemove, 10);
+    toast("🚚 Кликни по другому участку — постройка переедет");
+    render();
+  });
+  host.querySelectorAll("[data-ceroad]").forEach(b => b.onclick = () => {
+    const r = cityRemoveRoad(S, parseInt(b.dataset.ceroad, 10));
+    toast(r.ok ? "🧹 Мостовая убрана" : r.why);
+    v6GridSel = -1;
+    render();
+  });
+  host.querySelectorAll("[data-ctool]").forEach(b => b.onclick = () => {
+    const tool = b.dataset.ctool;
+    if (tool === "road") { cityRoadMode = !cityRoadMode; toast(cityRoadMode ? "🛣️ Режим дорог: кликай по свободным клеткам" : "Режим дорог выключен"); }
+    else if (tool === "zin") cityZoom = Math.min(1.8, cityZoom + 0.2);
+    else if (tool === "zout") cityZoom = Math.max(0.6, cityZoom - 0.2);
+    else if (tool === "zreset") cityZoom = 1;
     render();
   });
   host.querySelectorAll("[data-abuild]").forEach(b => b.onclick = () => {

@@ -248,6 +248,8 @@ function render() {
   else if (screen === "social") renderSocial(host);
   else if (screen === "bestiary") renderBestiary(host);
   else if (screen === "dungeons") renderDungeons(host);
+  else if (screen === "arena" && typeof renderTacticsArena === "function") renderTacticsArena(host);
+  else if (screen === "party" && typeof renderRaidParty === "function") renderRaidParty(host);
   else if (screen === "raid") renderRaids(host);
   else if (screen === "generals") renderGenerals(host);
   else if (screen === "research") renderResearch(host);
@@ -366,6 +368,7 @@ function renderDungeons(host) {
       <div class="dng-hint">🌑 Дикие земли на карте — подземелья, пещеры и святилища: отправляй туда генералов через вкладку «Карта». Первая зачистка даёт уникальную реликвию, стражи возрождаются через 90 минут.</div>
       <button class="dng-worldmap-btn" onclick="openWorldPicker()">🌍 Полноценная карта мира — чудовища, локации и сокровища</button>
       <button class="dng-worldmap-btn" onclick="openAdventure()" style="margin-top:6px">${S.adventure ? "🗺️ Продолжить приключение — постоянный мир городов и шахт" : "🗺️ Карта приключений — постоянный мир: города, шахты, дороги"}</button>
+      <button class="dng-worldmap-btn" onclick="openPartyRaid()" style="margin-top:6px">🎒 Рейд-отряд генералов — подземелье на ${typeof RP_FLOORS !== "undefined" ? RP_FLOORS : 10} этажей</button>
     </div>
 
     ${S.generals.length === 0 ? `<div class="dng-empty">⚠️ Нет генералов. Найми их в Зале генералов (вкладка «Армия»).</div>` : ""}
@@ -1676,6 +1679,9 @@ function renderHome(host) {
         <button class="quick-btn" data-go="generals">🎖️<span>Генералы</span></button>
         <button class="quick-btn" data-go="social">📜<span>События</span></button>
         <button class="quick-btn" data-go="hall">🏆<span>Зал славы</span></button>
+        <button class="quick-btn" data-go="arena">🏟️<span>Арена</span></button>
+        <button class="quick-btn" data-go="party">🎒<span>Рейд-отряд</span></button>
+        <button class="quick-btn" data-go="campaign">📜<span>Кампания${(typeof campaignState === "function" && campaignState(S).done.length) ? ` (${campaignState(S).done.length}/${(typeof CAMPAIGN !== "undefined" ? CAMPAIGN.length : 0)})` : ""}</span></button>
         <button class="quick-btn" data-chronicle="1">📖<span>Летопись${(S.chronicle || []).length ? ` (${Math.min(S.chronicle.length, 99)})` : ""}</span></button>
       </div>
     </section>
@@ -2295,6 +2301,12 @@ function formationModal() {
 }
 
 /* ---------- Мир ---------- */
+/* v6.8: класс погода+время суток для карты мира (worldlife.js) */
+function wlWrapCls(now) {
+  const w = typeof wlWeather === "function" ? wlWeather(S, now) : "clear";
+  const ph = typeof wlDayClass === "function" ? wlDayClass(new Date(now)) : "day-day";
+  return ph + " w-" + (w && w.id ? w.id : "clear");
+}
 
 function renderWorld(host) {
   const now = Date.now();
@@ -2358,7 +2370,7 @@ function renderWorld(host) {
       <div class="map-filters">
         ${MAP_FILTERS.map(fl => `<button class="chip ${mapFilter === fl.id ? "act" : ""}" data-mf="${fl.id}">${fl.name}</button>`).join("")}
       </div>
-      <div class="map-wrap" style="--fc:${factionOf(S).color}">
+      <div class="map-wrap ${typeof wlWrapCls === "function" ? wlWrapCls(now) : ""}" style="--fc:${factionOf(S).color}">
         <svg viewBox="0 0 1000 700" class="worldmap">
           <defs>
             <radialGradient id="mapbg" cx="50%" cy="50%"><stop offset="0%" stop-color="#1a2233"/><stop offset="100%" stop-color="#0b0f1a"/></radialGradient>
@@ -2376,6 +2388,7 @@ function renderWorld(host) {
             ${objs.map(o => mapObjectSVG(o, captured.includes(o.id), { hidden: !!o.kind && !(S.discovered || []).includes(o.id), selected: o.id === selectedObj })).join("")}
             ${marchLines}
             ${journeyLine}
+            ${typeof worldLifeSVG === "function" ? worldLifeSVG(now) : ""}
           </g>
         </svg>
         <div class="map-legend">
@@ -3081,6 +3094,7 @@ function renderSocial(host) {
     <div class="subtabs">
       <button class="subtab ${socialTab === "events" ? "act" : ""}" data-st="events">📜 События</button>
       <button class="subtab ${socialTab === "guild" ? "act" : ""}" data-st="guild">🏰 Гильдия</button>
+      <button class="subtab ${socialTab === "nb" ? "act" : ""}" data-st="nb">👥 Соседи</button>
       <button class="subtab ${socialTab === "quests" ? "act" : ""}" data-st="quests">📅 Задания</button>
       <button class="subtab ${socialTab === "pets" ? "act" : ""}" data-st="pets">🐲 Питомцы</button>
       <button class="subtab ${socialTab === "set" ? "act" : ""}" data-st="set">⚙️ Ещё</button>
@@ -3092,6 +3106,7 @@ function renderSocial(host) {
   const body = $("#social-body");
   if (socialTab === "events") renderEvents(body);
   else if (socialTab === "guild") renderGuild(body);
+  else if (socialTab === "nb" && typeof renderNeighbors === "function") renderNeighbors(body);
   else if (socialTab === "quests") renderQuests(body);
   else if (socialTab === "pets") renderPets(body);
   else renderSettings(body);
@@ -3251,8 +3266,9 @@ function renderCampaign(host) {
   host.innerHTML = `
     <div class="subhead">
       <button class="btn ghost sm" data-back="1">← Назад</button>
-      <b>📜 Кампания · ${st.done.length}/${CAMPAIGN.length}</b>
+      <b>📜 Кампания · ${st.done.length}/${CAMPAIGN.length}${typeof cmpFame === "function" ? ` · 🏅 ${cmpFame(S).title}` : ""}</b>
     </div>
+    ${typeof activeGeneral === "function" && !activeGeneral(S) ? `<p class="empty">⚔️ Для миссий нужен генерал — постройте «Зал генералов» и наймите воина.</p>` : ""}
     <section class="panel">
       <div class="panel-head">📖 Сюжетные миссии</div>
       <div class="qlist">
@@ -3263,7 +3279,7 @@ function renderCampaign(host) {
           return `<div class="qrow ${done ? "done" : locked ? "locked" : ""}">
             <span class="qrow-art">${artImg(m.id, `<span class="qrow-emoji">${done ? "✅" : locked ? "🔒" : "⚔️"}</span>`, "art-cmp-sm")}</span>
             <span class="qrow-txt"><b>${m.name}</b> <small>${m.lore}</small></span>
-            <span class="q-reward">${done ? "пройдено" : locked ? `ур. ${m.reqLvl}` : `<button class="btn ghost sm" data-cmp="${i}" ${lvlOk ? "" : "disabled"}>Начать</button>`}</span>
+            <span class="q-reward"><button class="btn ghost sm" data-cmpcomic="${i}">🎬</button> ${done ? "пройдено" : locked ? `ур. ${m.reqLvl}` : `<button class="btn ghost sm" data-cmp="${i}" ${lvlOk ? "" : "disabled"}>Начать</button>`}</span>
           </div>`;
         }).join("")}
       </div>
@@ -3274,6 +3290,9 @@ function renderCampaign(host) {
     const res = campaignStart(S, +b.dataset.cmp);
     if (!res.ok) { toast(res.why); return; }
     render();
+  });
+  host.querySelectorAll("[data-cmpcomic]").forEach(b => b.onclick = () => {
+    if (typeof cmpComicOverlay === "function") cmpComicOverlay(+b.dataset.cmpcomic);
   });
 }
 
@@ -3643,3 +3662,6 @@ function renderRaids(host) {
     render();
   });
 }
+
+/* v6.8: быстрый вход в рейд-отряд генералов */
+function openPartyRaid() { screen = "party"; prevScreen = "dungeons"; render(); }

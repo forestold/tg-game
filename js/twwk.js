@@ -22,7 +22,8 @@ const TWWK_DECOR = [
 /* Фаза суток по местному времени: рассвет/день/закат/ночь (чистая функция — headless-тесты).
    Границы: 5–8 рассвет, 8–17 день, 17–20 закат, иначе ночь. */
 function twwkDayPhase(d) {
-  const h = (d || new Date()).getHours();
+  const dt = typeof d === "number" ? new Date(d) : (d || new Date());
+  const h = dt.getHours();
   if (h >= 5 && h < 8) return "dawn";
   if (h >= 8 && h < 17) return "day";
   if (h >= 17 && h < 20) return "dusk";

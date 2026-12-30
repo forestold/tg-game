@@ -2691,3 +2691,104 @@ body::after {
   .screen-in, .fx-btnpart { animation: none; }
   .fx-lunge-r, .fx-lunge-l, .fx-hitback-r, .fx-hitback-l { animation: none; }
 }
+
+/* ================= v6.8/v7.0: новые модули ================= */
+
+/* --- Карта мира: день/ночь и погода (worldlife.js) --- */
+.map-wrap.wd-night .worldmap { filter: brightness(0.72) saturate(0.85) hue-rotate(-8deg); }
+.map-wrap.wd-dusk .worldmap { filter: sepia(0.18) brightness(0.95); }
+.map-wrap.wd-dawn .worldmap { filter: sepia(0.12) brightness(1.06); }
+.map-wrap.w-rain::after, .map-wrap.w-storm::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(115deg, transparent 0 6px, rgba(160,200,255,0.14) 6px 7px);
+  animation: wlRain 0.7s linear infinite;
+}
+.map-wrap.w-fog::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(ellipse 60% 40% at 30% 40%, rgba(220,225,235,0.18), transparent 70%),
+              radial-gradient(ellipse 50% 35% at 70% 65%, rgba(220,225,235,0.14), transparent 70%);
+  animation: wlFog 9s ease-in-out infinite alternate;
+}
+.map-wrap.w-heat .worldmap { filter: sepia(0.14) saturate(1.15) brightness(1.04); }
+@keyframes wlFog { from { transform: translateX(-2%); opacity: 0.7; } to { transform: translateX(2%); opacity: 1; } }
+@keyframes wlRain { from { background-position: 0 0; } to { background-position: -40px 80px; } }
+.wl-army { animation: wlPulse 2.4s ease-in-out infinite; }
+@keyframes wlPulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.55; } }
+
+/* --- Город: тулбар, зум, мостовые (cityedit + v6ui) --- */
+.town-toolbar { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; flex-wrap: wrap; }
+.town-toolbar .btn.act { border-color: #22d3ee; color: #22d3ee; }
+.town-zoomctl { display: inline-flex; gap: 4px; margin-left: auto; }
+.town-zoomwrap { transform-origin: top center; transition: transform 0.15s ease; }
+.road-tex {
+  position: absolute; inset: 8%; border-radius: 6px; pointer-events: none;
+  background:
+    linear-gradient(rgba(120,110,95,0.85), rgba(90,82,70,0.85)),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.12) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+}
+.road-tex.n { border-top-left-radius: 2px; border-top-right-radius: 2px; }
+.road-tex.n::before { content: ""; position: absolute; left: 30%; right: 30%; top: -12%; height: 20%; background: inherit; border-radius: 3px; }
+.road-tex.s::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -12%; height: 20%; background: inherit; border-radius: 3px; }
+.road-tex.w::before { content: ""; position: absolute; top: 30%; bottom: 30%; left: -12%; width: 20%; background: inherit; border-radius: 3px; }
+.road-tex.e::after { content: ""; position: absolute; top: 30%; bottom: 30%; right: -12%; width: 20%; background: inherit; border-radius: 3px; }
+.plot { position: relative; }
+
+/* --- Тактическая арена (tactics.js) --- */
+.tac-topbar { margin-bottom: 6px; }
+.tac-wrap { padding: 4px 0; }
+
+/* --- Рейд-отряд (raidparty.js) --- */
+.rp-topbar { margin-bottom: 6px; }
+.rp-wrap { padding: 4px 0; }
+
+/* --- Соседи и клан (neighbors.js) --- */
+.nb-wrap { padding: 4px 0; }
+.nb-title { font-size: 17px; font-weight: 700; margin: 6px 0 10px; }
+.nb-list { display: flex; flex-direction: column; gap: 8px; }
+.nb-card {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,0.08); border-left: 3px solid var(--fc, #888);
+  border-radius: 10px; background: rgba(255,255,255,0.03);
+}
+.nb-ico { font-size: 24px; }
+.nb-info { flex: 1; min-width: 0; }
+.nb-info small { opacity: 0.7; }
+.nb-acts { display: flex; flex-direction: column; gap: 5px; }
+.nb-hint { margin-top: 8px; font-size: 12px; opacity: 0.75; }
+.nb-chat { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; margin: 6px 0; }
+.nb-msg { display: flex; gap: 8px; align-items: flex-start; }
+.nb-msg.mine .nb-msg-body { background: rgba(34,211,238,0.08); border-radius: 8px; padding: 4px 8px; }
+.nb-msg-ico { font-size: 18px; }
+.nb-msg-body { flex: 1; font-size: 13px; }
+.nb-msg-body b { font-size: 12px; opacity: 0.8; }
+.nb-reacts { display: flex; gap: 4px; margin-top: 3px; }
+.nb-react {
+  font-size: 12px; padding: 1px 6px; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,0.06); border: 1px solid transparent;
+}
+.nb-react.act { border-color: #22d3ee; background: rgba(34,211,238,0.15); }
+.nb-chat-input { display: flex; gap: 6px; }
+.nb-chat-input input {
+  flex: 1; padding: 7px 10px; border-radius: 8px; font-size: 13px;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: inherit;
+}
+.nb-warboard { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.nb-wbrow {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 13px;
+  border-radius: 8px; background: rgba(255,255,255,0.03);
+}
+.nb-wbrow.mine { background: rgba(34,211,238,0.1); border: 1px solid rgba(34,211,238,0.35); }
+.nb-wbrow b { margin-left: auto; }
+.nb-wbpos { width: 18px; text-align: center; opacity: 0.7; font-weight: 700; }
+.nb-visit-ov {
+  position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
+}
+.nb-visit-box {
+  width: min(92vw, 380px); padding: 14px 16px; border-radius: 14px;
+  background: #141a26; border: 1px solid var(--fc, #888); box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+.nb-visit-head { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.nb-visit-prev { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-bottom: 8px; }
+

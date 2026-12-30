@@ -123,7 +123,10 @@ function cityGrid(s) {
   return s.cityGrid;
 }
 
-function cityStructById(id) { return CITY_STRUCTS.find(x => x.id === id) || null; }
+function cityStructById(id) {
+  if (id === "road") return (typeof CITY_ROAD !== "undefined") ? CITY_ROAD : null;
+  return CITY_STRUCTS.find(x => x.id === id) || null;
+}
 
 /* Суммарная защита застройки (для силы игрока и отображения). */
 function cityDefense(s) {

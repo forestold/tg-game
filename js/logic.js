@@ -35,6 +35,15 @@ function canAfford(s, cost) {
 function payCost(s, cost) {
   for (const [r, v] of Object.entries(cost)) s.res[r] -= v;
 }
+/* v6.8: точечные операции с ресурсом (используются тактикой, отрядом и кампанией-2) */
+function payRes(s, r, n) {
+  if ((s.res[r] || 0) < n) return false;
+  s.res[r] -= n;
+  return true;
+}
+function addRes(s, r, n) {
+  s.res[r] = (s.res[r] || 0) + n;
+}
 
 function armyPop(s) {
   let p = 0;
@@ -2149,6 +2158,8 @@ function campaignComplete(s, idx) {
   if (Math.random() < m.artChance) grantArtifact(s, rollArtifact(artifactPoolForTier(Math.min(6, 1 + Math.floor(idx / 3)))));
   bumpCounter(s, "campaignWins", 1);
   chronicleAdd(s, "🏅", `Миссия «${m.name}» пройдена`, true);
+  /* v6.8: слава и склонение фракции для кампании-2 */
+  if (typeof cmpOnComplete === "function") cmpOnComplete(s, idx);
 }
 
 /* ---------- Сезон ---------- */
