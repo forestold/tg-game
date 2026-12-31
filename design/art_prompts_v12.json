@@ -1,0 +1,27 @@
+[
+ {
+  "id": "cap_kageri",
+  "size": [1024, 512],
+  "prompt": "hidden shinobi fortress carved into sheer cliff faces, tiered pagoda roofs with curved upturned eaves, glowing violet seal glyphs and paper talismans floating around the gate, stone torii gates, purple chakra lanterns, misty twilight valley below, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark"
+ },
+ {
+  "id": "cap_eizen",
+  "size": [1024, 512],
+  "prompt": "japanese fantasy fortress city made of bright white stone, large vermilion torii gate in the foreground, white pagoda towers and ramparts, rows of red lanterns and crimson banners along the walls, clear blue sky, bright daylight, low-angle view, anime background art, cel shading, epic fantasy, painterly detail, no text, no watermark"
+ },
+ {
+  "id": "cap_arkvel",
+  "size": [1024, 512],
+  "prompt": "hunter guild frontier camp and fortress, giant wooden palisade studded with beast skulls and bone totems, trophy walls of monster fangs and horns, rustic timber longhouses and watchtowers connected by rope bridges, hunting banners and animal pelts on racks, campfires and emerald aura lanterns, dense wild forest and distant mountains, daylight, low-angle panorama, anime background art, cel shading, epic fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark"
+ },
+ {
+  "id": "cap_noktari",
+  "size": [1024, 512],
+  "prompt": "a single massive floating island hovering in the sky, seen from the side with open sky and clouds below its underside and no ground connected, on top of the island stand giant transparent blue ice-quartz crystal spires and glass-like crystalline towers catching the light, ancient mossy stone ruins at their base, dangling rocks and waterfalls falling from the bottom into the clouds, aurora light beams and stardust, starry night sky, anime background art, cel shading, epic fantasy, painterly detail, no text, no watermark"
+ },
+ {
+  "id": "cap_hikaris",
+  "size": [1024, 512],
+  "prompt": "radiant golden citadel on a sunlit cliff, white and gold spires with stained-glass rose windows, shafts of dawn light and a glowing halo, sacred sun temple at the summit, eternal golden sunrise radiating over the city, holy luminous atmosphere, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark"
+ }
+]
