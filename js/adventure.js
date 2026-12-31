@@ -420,7 +420,7 @@ function advCombatStart(s, enemy, source) {
     gen: {
       hp: Math.max(1, Math.min(cs.maxHp, a.heroHp || cs.maxHp)), maxHp: cs.maxHp,
       mp: cs.maxMp, maxMp: cs.maxMp, atk: cs.atk, def: cs.def,
-      defending: false, buffs: [],
+      luck: cs.luck || 0, morale: cs.morale || 0, defending: false, buffs: [],
     },
     log: [{ who: "sys", text: `${enemy.icon} ${enemy.name}${enemy.count > 1 ? ` (стак ×${enemy.count})` : ""} преграждает путь!` }],
     over: false,
@@ -474,9 +474,15 @@ function advCombatAction(s, action, payload) {
   const log = combat.log.slice();
 
   if (action === "attack") {
-    const { dmg, crit } = rollDamage(stats.atk, enemy.def);
+    const lm = lmRoll(stats.luck, stats.morale);
+    const { dmg, crit } = rollDamage(stats.atk * lm.luckMul, enemy.def);
     enemy.hp = Math.max(0, enemy.hp - dmg);
-    log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
+    log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}${lm.lucky ? " 🍀счастливый удар ×2!" : ""}` });
+    if (lm.extra && enemy.hp > 0) {
+      const dmg2 = Math.max(1, Math.round(stats.atk * 0.7 - enemy.def * 0.6));
+      enemy.hp = Math.max(0, enemy.hp - dmg2);
+      log.push({ who: "gen", text: `💪 Боевой дух! ${g.name} атакует повторно: ${dmg2} урона!` });
+    }
   } else if (action === "defend") {
     stats.defending = true;
     stats.mp = Math.min(stats.maxMp, stats.mp + 10);

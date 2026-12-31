@@ -2175,5 +2175,58 @@ check("v14: приём стиля работает в подземелье (dung
   return true;
 })()`) === true);
 
+// ================= v15: Удача и Боевой дух (слой HoMM3) =================
+check("v15: lmRoll — удача ×2 и мораль-доп.атака детерминированы", run(`(function(){
+  var o = Math.random;
+  Math.random = function(){ return 0.0; };
+  var lucky = lmRoll(1, 0);
+  var morale = lmRoll(0, 1);
+  var none = lmRoll(0, 0);
+  Math.random = function(){ return 0.6; };
+  var capped = lmRoll(5, 0); // кап 0.5: 0.6 не срабатывает
+  Math.random = o;
+  return lucky.luckMul === 2 && lucky.lucky === true
+    && morale.extra === true
+    && none.luckMul === 1 && none.extra === false
+    && capped.luckMul === 1 && capped.lucky === false;
+})()`) === true);
+
+check("v15: generalCombatStats отдаёт luck/morale генералу", run(`(function(){
+  var s = newState('ЛМК','kageri');
+  s.generals.push({ name:'Т', title:'т', rarity:'common', faction:'kageri', lvl:10, xp:0, alive:true,
+    params:{ atk:10, def:10, cmdAtk:5, cmdDef:5, medicine:5, career:5, war:5 }, equip:{}, history:[] });
+  s.activeGeneral = 0;
+  var st = generalCombatStats(s, s.generals[0]);
+  return 'luck' in st && 'morale' in st;
+})()`) === true);
+
+check("v15: бой в подземелье — срабатывание удачи и морали в логе", run(`(function(){
+  var s = newState('ЛМБ','kageri');
+  s.generals.push({ name:'Удачливый', title:'—', rarity:'epic', faction:'kageri', lvl:50, xp:0, alive:true,
+    params:{ atk:100, def:50, cmdAtk:50, cmdDef:50, medicine:50, career:50, war:50 }, equip:{}, history:[] });
+  s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+  startDungeon(s, 'dg_goblin', 0);
+  s.dungeon.gen.luck = 1; s.dungeon.gen.morale = 1;
+  s.dungeon.enemy.hp = 100000; s.dungeon.enemy.maxHp = 100000;
+  var o = Math.random; Math.random = function(){ return 0.0; };
+  dungeonAction(s, 'attack');
+  Math.random = o;
+  var log = s.dungeon.log.map(function(l){ return l.text; }).join(' | ');
+  return log.indexOf('счастливый удар') >= 0 && log.indexOf('Боевой дух') >= 0;
+})()`) === true);
+
+check("v15: без luck/morale срабатываний в бою нет", run(`(function(){
+  var s = newState('ЛМН','kageri');
+  s.generals.push({ name:'Обычный', title:'—', rarity:'common', faction:'kageri', lvl:10, xp:0, alive:true,
+    params:{ atk:10, def:10, cmdAtk:5, cmdDef:5, medicine:5, career:5, war:5 }, equip:{}, history:[] });
+  s.activeGeneral = 0; s.energy = 100; s.lastEnergy = Date.now();
+  startDungeon(s, 'dg_goblin', 0);
+  s.dungeon.gen.luck = 0; s.dungeon.gen.morale = 0;
+  s.dungeon.enemy.hp = 100000; s.dungeon.enemy.maxHp = 100000;
+  dungeonAction(s, 'attack');
+  var log = s.dungeon.log.map(function(l){ return l.text; }).join(' | ');
+  return log.indexOf('счастливый удар') < 0 && log.indexOf('Боевой дух') < 0;
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

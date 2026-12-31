@@ -1422,6 +1422,7 @@ body::after {
 .cb-hp { background: linear-gradient(180deg, #f87171, #dc2626); }
 .cb-mp { background: linear-gradient(180deg, #60a5fa, #2563eb); }
 .cb-ehp { background: linear-gradient(180deg, #fbbf24, #d97706); }
+.cb-lm { margin-top: 4px; font-size: 10px; font-weight: 700; color: #fcd34d; text-align: center; letter-spacing: .3px; text-shadow: 0 1px 2px #000; }
 .cb-buffs { min-height: 20px; margin-top: 4px; display: flex; gap: 4px; justify-content: center; }
 .cb-buff { font-size: 15px; }
 .cb-vs { font-size: 20px; flex-shrink: 0; opacity: .8; }

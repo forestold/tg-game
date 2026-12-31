@@ -570,6 +570,7 @@ function renderCombat(host) {
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, stars[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
         <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        ${(stats.luck || 0) > 0 || (stats.morale || 0) > 0 ? `<div class="cb-lm" title="Удача / Боевой дух">🍀 ${Math.round((stats.luck||0)*100)}% · 💪 ${Math.round((stats.morale||0)*100)}%</div>` : ""}
         <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
         <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
       </div>
@@ -888,6 +889,7 @@ function renderSpatialCombat(host) {
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
         <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        ${(stats.luck || 0) > 0 || (stats.morale || 0) > 0 ? `<div class="cb-lm" title="Удача / Боевой дух">🍀 ${Math.round((stats.luck||0)*100)}% · 💪 ${Math.round((stats.morale||0)*100)}%</div>` : ""}
         <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
         <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
       </div>
@@ -1143,6 +1145,7 @@ function renderWorldCombat(host) {
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
         <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        ${(stats.luck || 0) > 0 || (stats.morale || 0) > 0 ? `<div class="cb-lm" title="Удача / Боевой дух">🍀 ${Math.round((stats.luck||0)*100)}% · 💪 ${Math.round((stats.morale||0)*100)}%</div>` : ""}
         <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
         <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
       </div>
@@ -1495,6 +1498,7 @@ function renderAdventureCombat(host) {
         <div class="cb-portrait">${generalPortraitSVG(g.faction || S.faction, { common: 1, rare: 2, epic: 3 }[g.rarity] || 1, g.name)}</div>
         <div class="cb-name">${g.name} · ур.${g.lvl}</div>
         <div class="cb-bar"><div class="cb-hp" style="width:${hpPct}%"></div><span>❤️ ${stats.hp}/${stats.maxHp}</span></div>
+        ${(stats.luck || 0) > 0 || (stats.morale || 0) > 0 ? `<div class="cb-lm" title="Удача / Боевой дух">🍀 ${Math.round((stats.luck||0)*100)}% · 💪 ${Math.round((stats.morale||0)*100)}%</div>` : ""}
         <div class="cb-bar"><div class="cb-mp" style="width:${mpPct}%"></div><span>🔷 ${stats.mp}/${stats.maxMp}</span></div>
         <div class="cb-buffs">${(stats.buffs || []).map(b => `<span class="cb-buff" title="ещё ${b.turns} х.">${b.icon}</span>`).join("")}${stats.defending ? `<span class="cb-buff">🛡️</span>` : ""}</div>
       </div>

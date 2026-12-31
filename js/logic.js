@@ -981,6 +981,11 @@ function generalCombatStats(s, g) {
     const pv = stl.passive;
     out = { maxHp: Math.max(1, Math.round(out.maxHp * (1 + (pv.hp || 0)))), maxMp: out.maxMp, atk: Math.round(out.atk * (1 + (pv.atk || 0))), def: Math.round(out.def * (1 + (pv.def || 0))) };
   }
+  // v15: Удача и Боевой дух (HoMM3) — из артефактов и гемов, кап 50%
+  const lmLuck = (afb ? (afb.luck || 0) : 0) + (gem ? (gem.luck || 0) : 0);
+  const lmMorale = (afb ? (afb.morale || 0) : 0);
+  out.luck = Math.min(0.5, Math.max(0, lmLuck));
+  out.morale = Math.min(0.5, Math.max(0, lmMorale));
   return out;
 }
 
@@ -989,6 +994,14 @@ function rollDamage(atk, def, critAdd) {
   let dmg = Math.max(1, Math.round(atk * (0.9 + Math.random() * 0.2) - def * 0.6));
   if (crit) dmg = Math.round(dmg * 1.6);
   return { dmg, crit };
+}
+
+/* v15: Удача и Боевой дух (слой HoMM3). luck/morale — шансы срабатывания (0..1, кап 0.5).
+   lucky → множитель урона ×2; extra → шанс доп. атаки (70% урона). */
+function lmRoll(luck, morale) {
+  const lucky = (luck || 0) > 0 && Math.random() < Math.min(0.5, luck);
+  const extra = (morale || 0) > 0 && Math.random() < Math.min(0.5, morale);
+  return { lucky, extra, luckMul: lucky ? 2 : 1 };
 }
 
 /* Пул снаряжения, которое может выпасть в подземелье данного тира. */
@@ -1054,7 +1067,7 @@ function startDungeon(s, dungeonId, gi) {
     enemy: firstEnemy,
     gen: {
       hp: cs.maxHp, maxHp: cs.maxHp, mp: cs.maxMp, maxMp: cs.maxMp,
-      atk: cs.atk, def: cs.def, defending: false, buffs: [],
+      atk: cs.atk, def: cs.def, luck: cs.luck || 0, morale: cs.morale || 0, defending: false, buffs: [],
     },
     log: [{ who: "sys", text: `${dg.icon} Вы входите в «${dg.name}». Комната 1/${dg.rooms}: ${firstEnemy.icon} ${firstEnemy.name} преграждает путь!` }],
     over: false, result: null, rewards: null,
@@ -1206,9 +1219,15 @@ function dungeonAction(s, action, payload) {
     let atkMul = 1;
     for (const b of stats.buffs || []) if (b.type === "atk") atkMul += b.power;
     const wMul = (typeof weatherDmgMul === "function") ? weatherDmgMul(s) : 1;
-    const { dmg, crit } = rollDamage(stats.atk * atkMul * wMul, enemy.def, typeof classCrit === "function" ? classCrit(s) : 0);
+    const lm = lmRoll(stats.luck, stats.morale);
+    const { dmg, crit } = rollDamage(stats.atk * atkMul * wMul * lm.luckMul, enemy.def, typeof classCrit === "function" ? classCrit(s) : 0);
     enemy.hp = Math.max(0, enemy.hp - dmg);
-    log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}` });
+    log.push({ who: "gen", text: `${g.name} атакует: ${dmg} урона${crit ? " 💥крит!" : ""}${lm.lucky ? " 🍀счастливый удар ×2!" : ""}` });
+    if (lm.extra && enemy.hp > 0) {
+      const dmg2 = Math.max(1, Math.round(stats.atk * atkMul * wMul * 0.7 - enemy.def * 0.6));
+      enemy.hp = Math.max(0, enemy.hp - dmg2);
+      log.push({ who: "gen", text: `💪 Боевой дух! ${g.name} атакует повторно: ${dmg2} урона!` });
+    }
   } else if (action === "defend") {
     stats.defending = true;
     stats.mp = Math.min(stats.maxMp, stats.mp + 10);
@@ -1950,7 +1969,7 @@ function gemStatSums(s, gi) {
 function gemCombatBonus(s, gi) {
   if (gi == null || gi < 0) return null;
   const t = gemStatSums(s, gi);
-  return { atk: Math.round(t.atk), def: Math.round(t.def), maxHp: Math.round(t.maxHp), maxMp: Math.round(t.maxMp) };
+  return { atk: Math.round(t.atk), def: Math.round(t.def), maxHp: Math.round(t.maxHp), maxMp: Math.round(t.maxMp), luck: t.luck || 0 };
 }
 /* Экономические статы из гемов (для effectMult) */
 function gemEconBonus(s, gi) {
@@ -2149,6 +2168,7 @@ function campaignStart(s, idx) {
     mi: idx,
     gi: s.generals.indexOf(g),
     ghp: stats.maxHp, gmax: stats.maxHp, gat: stats.atk, gdef: stats.def,
+    gluck: stats.luck || 0, gmor: stats.morale || 0,
     bhp: m.boss.hp, bmax: m.boss.hp, batk: m.boss.atk, bdef: m.boss.def,
     defending: false,
     log: [{ who: "sys", text: `${m.icon} ${m.name}: ${m.lore}` }],
@@ -2163,9 +2183,15 @@ function campaignAction(s, choice) {
   const g = s.generals[f.gi];
   const push = (who, text) => f.log.push({ who, text });
   if (choice === "attack") {
-    const dmg = Math.max(1, Math.round(f.gat * (0.9 + Math.random() * 0.2) - f.bdef * 0.5));
+    const lm = lmRoll(f.gluck, f.gmor);
+    const dmg = Math.max(1, Math.round(f.gat * lm.luckMul * (0.9 + Math.random() * 0.2) - f.bdef * 0.5));
     f.bhp -= dmg;
-    push("gen", `⚔️ ${g.name} бьёт ${m.boss.name}: ${dmg} урона`);
+    push("gen", `⚔️ ${g.name} бьёт ${m.boss.name}: ${dmg} урона${lm.lucky ? " 🍀счастливый удар ×2!" : ""}`);
+    if (lm.extra && f.bhp > 0) {
+      const dmg2 = Math.max(1, Math.round(f.gat * 0.7 * (0.9 + Math.random() * 0.2) - f.bdef * 0.5));
+      f.bhp -= dmg2;
+      push("gen", `💪 Боевой дух! ${g.name} бьёт повторно: ${dmg2} урона!`);
+    }
   } else if (choice === "defend") {
     f.defending = true;
     push("gen", `🛡️ ${g.name} занимает оборонительную стойку`);

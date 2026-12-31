@@ -22,6 +22,11 @@ const FORGE_ARTS = [
   { id: "af_phoenixfeather", name: "Перо феникса", icon: "🔥", slot: "trinket", rarity: "epic", cost: { gold: 2500, food: 1000 }, effects: { atk: 18, hp: 120 }, lore: "Возрождает в пепле." },
   { id: "af_voidreaper", name: "Жнец пустоты", icon: "🌑", slot: "weapon", rarity: "epic", cost: { iron: 1600, gold: 2200 }, effects: { atk: 32 }, lore: "Режет и тень, и время." },
   { id: "af_worldtree", name: "Клок мирового древа", icon: "🌳", slot: "armor", rarity: "epic", cost: { wood: 2000, stone: 1000, gold: 1200 }, effects: { def: 16, hp: 200 }, lore: "Корни до неба, ветви в бездну." },
+  // v15: Удача и Боевой дух (слой HoMM3) — шанс ×2 урона / доп. атаки
+  { id: "af_ladyclove", name: "Божья коровка удачи", icon: "🐞", slot: "trinket", rarity: "common", cost: { gold: 250, food: 200 }, effects: { luck: 0.06 }, lore: "Семь пятнышек — семь счастливых ударов." },
+  { id: "af_clover", name: "Клевер удачи", icon: "🍀", slot: "trinket", rarity: "rare", cost: { gold: 600, food: 400 }, effects: { luck: 0.12 }, lore: "Четырёхлистный талисман, сгибающий судьбу." },
+  { id: "af_courage", name: "Знак мужества", icon: "🎖️", slot: "trinket", rarity: "rare", cost: { iron: 400, gold: 500 }, effects: { morale: 0.12 }, lore: "Видя его в бою, legionеры забывают страх." },
+  { id: "af_bell", name: "Колокол доблести", icon: "🔔", slot: "trinket", rarity: "epic", cost: { stone: 800, gold: 1500 }, effects: { morale: 0.16, atk: 4 }, lore: "Его звон поднимает дух всего ополчения." },
 ];
 
 const AF_RARITY_NAME = { common: "обычный", rare: "редкий", epic: "эпический" };
