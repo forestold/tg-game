@@ -871,6 +871,62 @@ const DUNGEON_SKILLS = {
   ],
 };
 
+/* ---------- СТИЛИ ДЫХАНИЯ (v14) ----------
+   Личный стиль генерала: пассивный бонус + 2 уникальных боевых приёма.
+   Стиль выдаётся случайно при найме; смена стиля — за золото.
+   Приёмы повторяют формат DUNGEON_SKILLS (attack/defense/heal). */
+const BREATHING_STYLES = [
+  { id: "water", name: "Стиль Воды", icon: "🌊", color: "#38bdf8",
+    passive: { def: 0.06 },
+    skills: [
+      { id: "wat1", name: "Первая форма: Water Surface Slash", icon: "🌊", mp: 15, type: "attack", power: 1.7, desc: "170% урона плавным рассечением" },
+      { id: "wat2", name: "Шестая форма: Водоворот", icon: "🌀", mp: 12, type: "defense", power: 0.45, dur: 2, desc: "−45% урона 2 хода" },
+    ] },
+  { id: "flame", name: "Стиль Пламени", icon: "🔥", color: "#fb923c",
+    passive: { atk: 0.07 },
+    skills: [
+      { id: "fla1", name: "Первая форма: Unknowing Fire", icon: "🔥", mp: 15, type: "attack", power: 1.8, desc: "180% урона пылающим рывком" },
+      { id: "fla2", name: "Пятая форма: Пламя кости", icon: "☄️", mp: 20, type: "attack", power: 2.0, desc: "200% урона восходящим пламенем" },
+    ] },
+  { id: "thunder", name: "Стиль Грома", icon: "⚡", color: "#facc15",
+    passive: { atk: 0.05 },
+    skills: [
+      { id: "thu1", name: "Первая форма: Thunderclap and Flash", icon: "⚡", mp: 18, type: "attack", power: 1.9, desc: "190% урона со скоростью молнии" },
+      { id: "thu2", name: "Шестая форма: Rice Spirit", icon: "🌾", mp: 18, type: "heal", power: 0.22, desc: "Восстановить 22% HP" },
+    ] },
+  { id: "stone", name: "Стиль Камня", icon: "🪨", color: "#a8a29e",
+    passive: { def: 0.09 },
+    skills: [
+      { id: "sto1", name: "Первая форма: Stone Slash", icon: "🪨", mp: 14, type: "attack", power: 1.6, desc: "160% урона каменным ударом" },
+      { id: "sto2", name: "Сердце скалы", icon: "⛰️", mp: 14, type: "defense", power: 0.55, dur: 2, desc: "−55% урона 2 хода" },
+    ] },
+  { id: "mist", name: "Стиль Тумана", icon: "🌫️", color: "#94a3b8",
+    passive: { atk: 0.02, def: 0.04 },
+    skills: [
+      { id: "mis1", name: "Пыльная буря", icon: "🌪️", mp: 16, type: "attack", power: 1.7, desc: "170% урона вихрем пыли" },
+      { id: "mis2", name: "Стена тумана", icon: "🌫️", mp: 12, type: "defense", power: 0.5, dur: 2, desc: "−50% урона 2 хода" },
+    ] },
+  { id: "serpent", name: "Стиль Змеи", icon: "🐍", color: "#34d399",
+    passive: { atk: 0.06 },
+    skills: [
+      { id: "ser1", name: "Кольца змеи", icon: "🐍", mp: 16, type: "attack", power: 1.75, desc: "175% урона извивающимся ударом" },
+      { id: "ser2", name: "Скольжение змеи", icon: "〰️", mp: 15, type: "heal", power: 0.20, desc: "Восстановить 20% HP" },
+    ] },
+  { id: "flower", name: "Стиль Цветка", icon: "🌸", color: "#f472b6",
+    passive: { atk: 0.04, def: 0.04 },
+    skills: [
+      { id: "flo1", name: "Танец бабочки", icon: "🦋", mp: 15, type: "attack", power: 1.65, desc: "165% урона лёгким танцем" },
+      { id: "flo2", name: "Лепестковая буря", icon: "🌸", mp: 19, type: "attack", power: 1.85, desc: "185% урона вихрем лепестков" },
+    ] },
+  { id: "dawn", name: "Стиль Рассвета", icon: "🌅", color: "#f97316",
+    passive: { atk: 0.08, hp: -0.03 },
+    skills: [
+      { id: "daw1", name: "Танец огненного бога", icon: "🔥", mp: 24, type: "attack", power: 2.1, desc: "210% урона ритуальным танцем" },
+      { id: "daw2", name: "Солнечный ореол", icon: "☀️", mp: 20, type: "heal", power: 0.25, desc: "Восстановить 25% HP" },
+    ] },
+];
+const BREATHING_STYLE_COST = { gold: 300 };
+
 /* Враги по тирам подземелий (не-боссы). Боссы — в DUNGEON_BOSSES. */
 const DUNGEON_ENEMIES = {
   1: [

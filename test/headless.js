@@ -2067,5 +2067,113 @@ check("v7.3: artImg строит img с фолбэком", run(`(function(){
   return true;
 })()`) === true);
 
+// ================= v14: Стили дыхания =================
+
+check("v14: 8 стилей, уникальные id, у каждого 2 приёма валидных типов", run(`(function(){
+  if (BREATHING_STYLES.length !== 8) return "стилей " + BREATHING_STYLES.length;
+  if (new Set(BREATHING_STYLES.map(x=>x.id)).size !== 8) return "id не уникальны";
+  for (const st of BREATHING_STYLES) {
+    if (!st.name || !st.icon || !st.color) return "у стиля " + st.id + " нет полей";
+    if (!st.passive || typeof st.passive !== "object") return "у стиля " + st.id + " нет пассивки";
+    if (st.skills.length !== 2) return "у стиля " + st.id + " приёмов " + st.skills.length;
+    for (const sk of st.skills) {
+      if (["attack","defense","heal"].indexOf(sk.type) < 0) return "приём " + sk.id + " тип " + sk.type;
+      if (!(sk.mp > 0 && sk.power > 0)) return "приём " + sk.id + " статы невалидны";
+      if (sk.type === "defense" && !(sk.dur > 0)) return "защитный приём " + sk.id + " без dur";
+    }
+  }
+  const ids = BREATHING_STYLES.flatMap(st => st.skills.map(x=>x.id));
+  if (new Set(ids).size !== ids.length) return "id приёмов не уникальны";
+  return true;
+})()`) === true);
+
+check("v14: новый генерал получает случайный стиль", run(`(function(){
+  var s = newState('Стилевой','arkvel');
+  s.res.food = 5000; s.res.gold = 5000; s.buildings.hq = 1;
+  var r = trainGeneral(s);
+  if (!r.ok) return "генерал не нанят: " + r.why;
+  var g = s.generals[0];
+  if (!g.style) return "стиль не выдан";
+  if (!styleDef(g.style)) return "стиль не резолвится";
+  if (g.history[0].text.indexOf("стиль") < 0) return "стиль не в истории";
+  return true;
+})()`) === true);
+
+check("v14: generalSkillList = расовые приёмы + приёмы стиля", run(`(function(){
+  var s = newState('Стилевой','arkvel');
+  s.res.food = 5000; s.res.gold = 5000; s.buildings.hq = 1;
+  trainGeneral(s);
+  var g = s.generals[0];
+  g.style = "water";
+  var list = generalSkillList(g);
+  if (list.length !== 5) return "ожидалось 5 умений (3 расы + 2 стиля), получено " + list.length;
+  if (!list.some(x=>x.id==="wat1") || !list.some(x=>x.id==="wat2")) return "приёмы стиля не в списке";
+  if (!list.some(x=>x.id==="a1")) return "расовых приёмов нет";
+  g.style = null;
+  if (generalSkillList(g).length !== 3) return "без стиля должен оставаться 3 расовых";
+  return true;
+})()`) === true);
+
+check("v14: пассивка стиля влияет на боевые статы", run(`(function(){
+  var s = newState('Стилевой','arkvel');
+  s.res.food = 5000; s.res.gold = 5000; s.buildings.hq = 1;
+  trainGeneral(s);
+  var g = s.generals[0];
+  g.style = null;
+  var base = generalCombatStats(s, g);
+  g.style = "stone"; // +9% def
+  var st = generalCombatStats(s, g);
+  if (!(st.def > base.def)) return "защита не выросла (" + base.def + " -> " + st.def + ")";
+  g.style = "dawn"; // +8% atk, -3% hp
+  var dw = generalCombatStats(s, g);
+  if (!(dw.atk > st.atk)) return "атака рассвета не выросла";
+  if (!(dw.maxHp < st.maxHp)) return "рассвет должен снижать HP";
+  return true;
+})()`) === true);
+
+check("v14: смена стиля — цена, повтор, мёртвый генерал", run(`(function(){
+  var s = newState('Стилевой','arkvel');
+  s.res.food = 5000; s.res.gold = 500; s.buildings.hq = 1;
+  trainGeneral(s);
+  s.res.gold = 0; // после найма обнуляем золото для проверки цены смены
+  var g = s.generals[0];
+  var old = g.style;
+  var other = BREATHING_STYLES.find(x=>x.id!==old).id;
+  if (setGeneralStyle(s, 0, other).ok) return "без золота смена должна блокироваться";
+  s.res.gold = 500;
+  var r = setGeneralStyle(s, 0, other);
+  if (!r.ok) return "смена не сработала: " + r.why;
+  if (g.style !== other) return "стиль не сменился";
+  if (s.res.gold !== 200) return "золото не списано: " + s.res.gold;
+  if (setGeneralStyle(s, 0, other).ok) return "повторная смена должна блокироваться";
+  g.alive = false;
+  if (setGeneralStyle(s, 0, old).ok) return "мёртвый генерал не должен менять стиль";
+  return true;
+})()`) === true);
+
+check("v14: приём стиля работает в подземелье (dungeonAction skill)", run(`(function(){
+  var s = newState('Стилевой','arkvel');
+  s.res.food = 5000; s.res.gold = 5000; s.buildings.hq = 1;
+  trainGeneral(s);
+  var g = s.generals[0];
+  g.style = "water";
+  var dg = DUNGEONS[0];
+  var st = startDungeon(s, dg.id, 0);
+  if (!st.ok) return "подземелье не стартовало: " + st.why;
+  var sk = BREATHING_STYLES.find(x=>x.id==="water").skills[0];
+  // враг неуязвим к смерти в этом тесте, маны завышено — проверяем именно приём
+  s.dungeon.enemy.hp = 9999; s.dungeon.enemy.maxHp = 9999;
+  s.dungeon.gen.maxMp = 300;
+  s.dungeon.gen.mp = 100;
+  var hpBefore = s.dungeon.enemy.hp;
+  var r = dungeonAction(s, "skill", { skillId: sk.id });
+  if (!r.ok) return "приём не сработал: " + r.why;
+  if (s.dungeon.enemy.hp >= hpBefore) return "урон не нанесён";
+  if (s.dungeon.gen.mp >= 100) return "мана не списана";
+  var logTxt = (s.dungeon.log || []).map(x => x.text).join(" ");
+  if (logTxt.indexOf(sk.name) < 0) return "приём не в боевом логе";
+  return true;
+})()`) === true);
+
 console.log(`\nИТОГО: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

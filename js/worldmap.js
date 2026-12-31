@@ -428,7 +428,7 @@ function worldCombatAction(s, action, payload) {
     stats.mp = Math.min(stats.maxMp, stats.mp + 10);
     log.push({ who: "gen", text: `${g.name} занимает оборонительную стойку (+10 маны)` });
   } else if (action === "skill") {
-    const skills = (typeof DUNGEON_SKILLS !== "undefined") && (DUNGEON_SKILLS[g.faction] || DUNGEON_SKILLS[s.faction] || []);
+    const skills = generalSkillList(g);
     const skill = (skills || []).find(x => x.id === payload.skillId);
     if (!skill) return { ok: false, why: "Умение не найдено" };
     if (stats.mp < skill.mp) return { ok: false, why: "Не хватает маны" };

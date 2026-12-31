@@ -545,7 +545,7 @@ function renderCombat(host) {
   const stats = d.gen;
   const enemy = d.enemy;
   const stars = { common: 1, rare: 2, epic: 3 };
-  const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
+  const skills = generalSkillList(g);
   const potions = S.potions || { hp: 0, mp: 0 };
   const learnedSpells = (typeof SPELLS !== "undefined") ? SPELLS.filter(sp => (S.spells || {})[sp.id]) : [];
   const usedArts = d.usedArts || {};
@@ -871,7 +871,7 @@ function renderSpatialCombat(host) {
   const g = S.generals[map.gi];
   const f = factionOf(S);
   const stats = combat.gen, enemy = combat.enemy;
-  const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
+  const skills = generalSkillList(g);
   const potions = S.potions || { hp: 0, mp: 0 };
   const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
   const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
@@ -1126,7 +1126,7 @@ function renderWorldCombat(host) {
   const g = S.generals[map.gi];
   const f = factionOf(S);
   const stats = combat.gen, enemy = combat.enemy;
-  const skills = DUNGEON_SKILLS[g.faction || S.faction] || [];
+  const skills = generalSkillList(g);
   const potions = S.potions || { hp: 0, mp: 0 };
   const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
   const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
@@ -1478,7 +1478,7 @@ function renderAdventureCombat(host) {
   const g = S.generals[a.heroGi];
   const f = factionOf(S);
   const stats = combat.gen, enemy = combat.enemy;
-  const skills = (typeof DUNGEON_SKILLS !== "undefined") ? (DUNGEON_SKILLS[g.faction || S.faction] || []) : [];
+  const skills = (typeof generalSkillList === "function") ? generalSkillList(g) : [];
   const potions = S.potions || { hp: 0, mp: 0 };
   const hpPct = Math.max(0, Math.round(stats.hp / stats.maxHp * 100));
   const mpPct = Math.max(0, Math.round(stats.mp / stats.maxMp * 100));
@@ -2771,6 +2771,7 @@ function renderGenerals(host) {
               <div class="prog sm"><div class="prog-fill" style="width:${g.xp % 100}%"></div></div>
               ${(() => { const c = (typeof classOf === "function") ? classOf(S, g) : null; return c ? `<div class="gc-ability">${c.icon} ${c.name} · ${c.ability.name}</div>` : ""; })()}
               ${ab ? `<div class="gc-ability">${ab.icon} ${ab.name}</div>` : ""}
+              ${(() => { const st = (typeof styleDef === "function") ? styleDef(g.style) : null; return st ? `<div class="gc-ability" style="color:${st.color}">${st.icon} ${st.name}</div>` : ""; })()}
               <div class="gc-equip">${EQUIP_SLOTS.map(sl => g.equip[sl.slot] ? (EQUIP_ITEMS.find(x => x.id === g.equip[sl.slot]) || {}).icon || "•" : "▫").join(" ")}</div>
             </div>
             ${i === S.activeGeneral ? `<div class="gc-active-badge">АКТИВНЫЙ</div>` : ""}
@@ -2854,6 +2855,21 @@ function generalModal(gi) {
 
       <div class="gm-section">Способности</div>
       ${abilities.map(a => `<div class="gm-ability">${a.icon} <b>${a.name}</b> — ${a.desc}</div>`).join("") || `<p class="empty">Нет активных способностей.</p>`}
+
+      <div class="gm-section">Стиль дыхания</div>
+      <div class="gm-breathing">
+        ${(() => {
+          const st = (typeof styleDef === "function") ? styleDef(g.style) : null;
+          const all = (typeof BREATHING_STYLES !== "undefined") ? BREATHING_STYLES : [];
+          return `
+            <div class="gm-style-cur">${st ? `<b style="color:${st.color}">${st.icon} ${st.name}</b> — ${stylePassiveText(st)}` : "Стиль не освоен"}</div>
+            ${st ? st.skills.map(sk => `<div class="gm-ability">${sk.icon} <b>${sk.name}</b> — ${sk.desc}</div>`).join("") : ""}
+            ${g.alive ? all.filter(x => x.id !== (g.style || "")).map(x => `
+              <button class="btn ghost sm" data-style="${gi}" data-st="${x.id}" ${(typeof canAfford === "function" && canAfford(S, BREATHING_STYLE_COST)) ? "" : "disabled"}>
+                ${x.icon} ${x.name} · ${stylePassiveText(x)} · 💰${BREATHING_STYLE_COST.gold}
+              </button>`).join("") : ""}`;
+        })()}
+      </div>
 
       <div class="gm-section">Пассивные навыки</div>
       ${passives.map(p => `<div class="gm-passive">${p.name}: <b>${p.val}</b> — ${p.desc}</div>`).join("")}
@@ -2995,6 +3011,10 @@ function generalModal(gi) {
     w.querySelectorAll("[data-spec]").forEach(b => b.onclick = () => {
       const res = specializeHero(S, +b.dataset.gi, b.dataset.spec);
       if (res.ok) { toast(`⭐ ${SPEC_NAME[res.spec]} — путь выбран!`); render(); } else toast(res.why);
+    });
+    w.querySelectorAll("[data-style]").forEach(b => b.onclick = () => {
+      const res = setGeneralStyle(S, +b.dataset.style, b.dataset.st);
+      if (res.ok) { toast(`${res.style.icon} Освоен стиль: ${res.style.name}`); render(); } else toast(res.why);
     });
     const actBtn = w.querySelector("[data-gact]");
     if (actBtn) actBtn.onclick = () => { S.activeGeneral = +actBtn.dataset.gi; toast("Генерал активен"); closeModal(); };

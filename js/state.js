@@ -295,6 +295,10 @@ function load() {
     for (const g of s.generals || []) {
       g.equip = g.equip || {};
       g.history = g.history || [{ text: "Вступил в строй", ts: Date.now() }];
+      // v14: стили дыхания — старые генералы получают случайный стиль
+      if (!g.style && typeof BREATHING_STYLES !== "undefined" && BREATHING_STYLES.length) {
+        g.style = BREATHING_STYLES[Math.floor(Math.random() * BREATHING_STYLES.length)].id;
+      }
     }
     // V6: эпоха, классы героев, флот, колода, Бездна
     if (typeof ensureV6 === "function") ensureV6(s);

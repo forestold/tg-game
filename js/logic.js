@@ -545,12 +545,16 @@ function trainGeneral(s) {
   if (!canAfford(s, cost)) return { ok: false, why: "Не хватает ресурсов", cost };
   payCost(s, cost);
   const g = pool[Math.floor(Math.random() * pool.length)];
+  // v14: случайный стиль дыхания при найме
+  const st = (typeof BREATHING_STYLES !== "undefined" && BREATHING_STYLES.length)
+    ? BREATHING_STYLES[Math.floor(Math.random() * BREATHING_STYLES.length)] : null;
   s.generals.push({
     name: g.name, title: g.title, rarity: g.rarity, faction: f.id,
     lvl: 1, xp: 0, alive: true, params: { ...g.params },
     equip: {},
+    style: st ? st.id : null,
     cls: (typeof HERO_CLASSES !== "undefined" && HERO_CLASSES.length) ? HERO_CLASSES[Math.floor(Math.random() * HERO_CLASSES.length)].id : null,
-    history: [{ text: "Вступил в строй", ts: Date.now() }],
+    history: [{ text: st ? `Вступил в строй · стиль: ${st.icon} ${st.name}` : "Вступил в строй", ts: Date.now() }],
   });
   s.activeGeneral = s.generals.length - 1;
   return { ok: true };
@@ -590,6 +594,22 @@ function reviveGeneral(s, gi) {
   payCost(s, cost);
   g.alive = true;
   return { ok: true };
+}
+
+/* v14: смена стиля дыхания генерала (за золото). */
+function setGeneralStyle(s, gi, styleId) {
+  const g = s.generals[gi];
+  if (!g || !g.alive) return { ok: false, why: "Генерал недоступен" };
+  const st = styleDef(styleId);
+  if (!st) return { ok: false, why: "Стиль не найден" };
+  if (g.style === styleId) return { ok: false, why: "Этот стиль уже освоен" };
+  const cost = BREATHING_STYLE_COST;
+  if (!canAfford(s, cost)) return { ok: false, why: `Нужно 💰${cost.gold}`, cost };
+  payCost(s, cost);
+  g.style = styleId;
+  g.history = g.history || [];
+  g.history.push({ text: `Освоен стиль: ${st.icon} ${st.name}`, ts: Date.now() });
+  return { ok: true, style: st };
 }
 
 /* ---- Марши армий на карту мира ---- */
@@ -922,6 +942,22 @@ function completeTimers(s, now = Date.now()) {
 
 /* ================= ПОДЗЕМЕЛЬЯ ГЕНЕРАЛОВ (пошаговая боевка) ================= */
 
+/* v14: стили дыхания — определение стиля, текст пассивки, полный список боевых приёмов генерала. */
+function styleDef(styleId) {
+  if (typeof BREATHING_STYLES === "undefined" || !styleId) return null;
+  return BREATHING_STYLES.find(x => x.id === styleId) || null;
+}
+function stylePassiveText(st) {
+  if (!st || !st.passive) return "";
+  const names = { atk: "атака", def: "защита", hp: "HP" };
+  return Object.entries(st.passive).map(([k, v]) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}% ${names[k] || k}`).join(", ");
+}
+function generalSkillList(g) {
+  const race = (typeof DUNGEON_SKILLS !== "undefined") ? (DUNGEON_SKILLS[(g && g.faction) || ""] || []) : [];
+  const st = styleDef(g && g.style);
+  return race.concat(st ? st.skills : []);
+}
+
 /* Боевые характеристики генерала: HP/мана/атака/защита из параметров, уровня, редкости и снаряжения. */
 function generalCombatStats(s, g) {
   const p = g.params;
@@ -939,6 +975,12 @@ function generalCombatStats(s, g) {
   // v7.2: оседланный снаряд (процентные бонусы)
   const mnb = (typeof mntBonus === "function") ? mntBonus(s, s.generals.indexOf(g)) : null;
   if (mnb) out = { maxHp: Math.round(out.maxHp * (1 + (mnb.hp || 0))), maxMp: out.maxMp, atk: Math.round(out.atk * (1 + (mnb.atk || 0))), def: Math.round(out.def * (1 + (mnb.def || 0))) };
+  // v14: пассивный бонус стиля дыхания
+  const stl = styleDef(g.style);
+  if (stl && stl.passive) {
+    const pv = stl.passive;
+    out = { maxHp: Math.max(1, Math.round(out.maxHp * (1 + (pv.hp || 0)))), maxMp: out.maxMp, atk: Math.round(out.atk * (1 + (pv.atk || 0))), def: Math.round(out.def * (1 + (pv.def || 0))) };
+  }
   return out;
 }
 
@@ -1172,7 +1214,7 @@ function dungeonAction(s, action, payload) {
     stats.mp = Math.min(stats.maxMp, stats.mp + 10);
     log.push({ who: "gen", text: `${g.name} занимает оборонительную стойку (+10 маны)` });
   } else if (action === "skill") {
-    const skills = DUNGEON_SKILLS[g.faction] || DUNGEON_SKILLS[s.faction] || [];
+    const skills = generalSkillList(g);
     const skill = skills.find(x => x.id === payload.skillId);
     if (!skill) return { ok: false, why: "Умение не найдено" };
     if (stats.mp < skill.mp) return { ok: false, why: "Не хватает маны" };
