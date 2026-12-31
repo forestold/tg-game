@@ -218,7 +218,9 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
   display: flex; gap: 8px; margin-top: 18px;
   position: sticky; bottom: 0; z-index: 5;
   padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, transparent, var(--bg) 35%);
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 30%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 .ob-start input {
   flex: 1; padding: 12px 14px; border-radius: 12px;
