@@ -1,0 +1,1066 @@
+[
+ {
+  "id": "port_kageri_m",
+  "prompt": "portrait bust of a young man, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_kageri_f",
+  "prompt": "portrait bust of a young woman, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_eizen_m",
+  "prompt": "portrait bust of a young man, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_eizen_f",
+  "prompt": "portrait bust of a young woman, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_arkvel_m",
+  "prompt": "portrait bust of a young man, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_arkvel_f",
+  "prompt": "portrait bust of a young woman, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_noktari_m",
+  "prompt": "portrait bust of a young man, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_noktari_f",
+  "prompt": "portrait bust of a young woman, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_hikaris_m",
+  "prompt": "portrait bust of a young man, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "port_hikaris_f",
+  "prompt": "portrait bust of a young woman, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "ren_neutral",
+  "prompt": "portrait of a young traveler hero, simple dark cloak, warm determined eyes, soft light, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "ren_kageri",
+  "prompt": "portrait of the hero protagonist, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, dynamic pose, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "ren_eizen",
+  "prompt": "portrait of the hero protagonist, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, dynamic pose, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "ren_arkvel",
+  "prompt": "portrait of the hero protagonist, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, dynamic pose, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "ren_noktari",
+  "prompt": "portrait of the hero protagonist, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, dynamic pose, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "ren_hikaris",
+  "prompt": "portrait of the hero protagonist, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, dynamic pose, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   640,
+   800
+  ]
+ },
+ {
+  "id": "gen_kageri_1",
+  "prompt": "portrait bust of shadow clan jonin with fox half-mask, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_kageri_2",
+  "prompt": "portrait bust of kunoitsubaki elder woman, chakra blades on her back, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_kageri_3",
+  "prompt": "portrait bust of young shadow assassin, twin short blades, smoke cloak, shadow ninja clan, flowing purple chakra aura, fox-mask motifs, dark shinobi garb with long scarf, violet glowing eyes, night shadows, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_eizen_1",
+  "prompt": "portrait bust of spirit flame swordmaster, burning katana, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_eizen_2",
+  "prompt": "portrait bust of imperial blade sage with spirit-fire topknot, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_eizen_3",
+  "prompt": "portrait bust of duelist with two crimson soulfire blades, spirit blade warrior, crimson ancestral katana wreathed in spirit flames, red-orange soulfire, proud imperial stance, ember particles, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_arkvel_1",
+  "prompt": "portrait bust of great beast hunter with clawed gauntlets, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_arkvel_2",
+  "prompt": "portrait bust of guild master in trophy-fur armor, boar skull helm, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_arkvel_3",
+  "prompt": "portrait bust of young tracker with giant bow and beast companion, beast hunter, emerald aura, trophy armor with beast claw pendants, wild fur cloak, feral confident eyes, jungle hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_noktari_1",
+  "prompt": "portrait bust of aether archmage with floating crystal grimoire, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_noktari_2",
+  "prompt": "portrait bust of ethereal enchantress, runes orbiting her hands, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_noktari_3",
+  "prompt": "portrait bust of star-scholar with azure crystal staff, ethereal mage, azure crystal aether magic, floating arcane runes, scholar robes woven with starlight, serene mystic gaze, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_hikaris_1",
+  "prompt": "portrait bust of dawn paladin with sunburst shield, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_hikaris_2",
+  "prompt": "portrait bust of light weaver priestess, golden halo crown, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "gen_hikaris_3",
+  "prompt": "portrait bust of  templar commander in radiant gold armor, eternal dawn knight, golden holy light, sunburst emblem armor, radiant halo motifs, warm life-breath glow, noble bearing, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   680
+  ]
+ },
+ {
+  "id": "cap_kageri",
+  "prompt": "hidden shinobi capital in a misty valley, pagoda roofs with fox-mask spires, purple chakra lanterns, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   512
+  ]
+ },
+ {
+  "id": "city_kageri",
+  "prompt": "hidden shinobi capital in a misty valley, pagoda roofs with fox-mask spires, purple chakra lanterns, wide view, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "cap_eizen",
+  "prompt": "imperial capital of spirit blades, towers shaped like crossed katana, crimson spirit-fire braziers, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   512
+  ]
+ },
+ {
+  "id": "city_eizen",
+  "prompt": "imperial capital of spirit blades, towers shaped like crossed katana, crimson spirit-fire braziers, wide view, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "cap_arkvel",
+  "prompt": "hunter guild capital in giant trees, rope bridges, trophy totems, emerald aura lamps, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   512
+  ]
+ },
+ {
+  "id": "city_arkvel",
+  "prompt": "hunter guild capital in giant trees, rope bridges, trophy totems, emerald aura lamps, wide view, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "cap_noktari",
+  "prompt": "floating ethereal academy city, crystal spires, azure aether streams between buildings, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   512
+  ]
+ },
+ {
+  "id": "city_noktari",
+  "prompt": "floating ethereal academy city, crystal spires, azure aether streams between buildings, wide view, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "cap_hikaris",
+  "prompt": "dawn citadel on a golden cliff, radiant sun temple, eternal sunrise halo over the city, low-angle panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   512
+  ]
+ },
+ {
+  "id": "city_hikaris",
+  "prompt": "dawn citadel on a golden cliff, radiant sun temple, eternal sunrise halo over the city, wide view, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "mon_wolf",
+  "prompt": "spectral shadow wolf with purple chakra flames, multiple glowing eyes, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "mon_spider",
+  "prompt": "cursed weaver spider, extra arms, shadow-energy webs, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "mon_golem",
+  "prompt": "ancient stone golem, glowing violet runes across its body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "mon_drake",
+  "prompt": "spirit drake, crimson soulfire breath, ember wings, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "mon_wraith",
+  "prompt": "cursed wraith in tattered robes, green curse energy, hollow glowing eyes, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "mon_kraken",
+  "prompt": "abyssal kraken, tentacles with glowing sucker runes, deep-sea horror, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "dg_goblin",
+  "prompt": "goblin warrior with rusty blade, green skin, anime dungeon boss, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "dg_orc",
+  "prompt": "orc chieftain with massive club, war paint, anime dungeon boss, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "dg_wyvern",
+  "prompt": "wyvern beast, leathery wings, venom tail, anime dungeon boss, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "dg_beacon",
+  "prompt": "mysterious beacon tower with cursed green flame on a cliff, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cover_main",
+  "prompt": "epic anime key visual, five fantasy factions united against a dark fantasy threat, purple-crimson-emerald-azure-gold color accents, dramatic sky, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   576
+  ]
+ },
+ {
+  "id": "map_world",
+  "prompt": "anime fantasy world map illustration, five kingdom regions, mountains forests deserts seas, painterly, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   576
+  ]
+ },
+ {
+  "id": "onb_1",
+  "prompt": "anime style hero choosing between glowing faction crests, magical light, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "onb_2",
+  "prompt": "anime style first castle at dawn, banner rising, hopeful atmosphere, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "ev_victory",
+  "prompt": "anime victory scene, heroes under golden dawn light, triumphant, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "ev_defeat",
+  "prompt": "anime defeat scene, lone hero kneeling in rain, moody blue tones, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "seas_banner",
+  "prompt": "midnight season banner, full moon over dark fantasy castle, purple night sky, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   420
+  ]
+ },
+ {
+  "id": "pet_wolf",
+  "prompt": "adorable spectral wolf, purple chakra fur, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_falcon",
+  "prompt": "adorable storm falcon, golden eyes, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_boar",
+  "prompt": "adorable armored boar, tusked, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_owl",
+  "prompt": "adorable moon owl, silver feathers, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_cat",
+  "prompt": "adorable mystic cat, nine tails hint, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_horse",
+  "prompt": "adorable wind horse, flowing mane, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_lion",
+  "prompt": "adorable pride lion, golden mane, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_drake",
+  "prompt": "adorable young drake, emerald scales, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_unicorn",
+  "prompt": "adorable dawn unicorn, radiant horn, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "pet_dragon",
+  "prompt": "adorable anime dragon, violet-purple scales, chakra flames, fantasy pet, full body, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   384,
+   384
+  ]
+ },
+ {
+  "id": "cls_necromancer",
+  "prompt": "full body anime character, necromancer with green soul-flame, skeletal minions behind, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_tamer",
+  "prompt": "full body anime character, beast tamer with a young drake, hunter gear, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_chrono",
+  "prompt": "full body anime character, time mage, floating clock runes, azure energy, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_summoner",
+  "prompt": "full body anime character, summoner with a glowing summoning circle, spirit beast emerging, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_warlord",
+  "prompt": "full body anime character, warlord in heavy crimson armor, great axe, spirit flames, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_guardian",
+  "prompt": "full body anime character, guardian with tower shield and dawn emblem, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_alchemist",
+  "prompt": "full body anime character, alchemist with bubbling purple elixirs, crystal vials, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cls_shadow",
+  "prompt": "full body anime character, shadow assassin dissolving into smoke, twin blades, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   512,
+   512
+  ]
+ },
+ {
+  "id": "cmp01",
+  "prompt": "anime campaign illustration: dark forest ambush, first battle, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp02",
+  "prompt": "anime campaign illustration: shadowy ninja duel on a bridge at night, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp03",
+  "prompt": "anime campaign illustration: burning village, spirit flames, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp04",
+  "prompt": "anime campaign illustration: hunt through a giant jungle, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp05",
+  "prompt": "anime campaign illustration: ethereal academy at night, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp06",
+  "prompt": "anime campaign illustration: desert storm caravan, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp07",
+  "prompt": "anime campaign illustration: siege of a crystal tower, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp08",
+  "prompt": "anime campaign illustration: curse spreading over a town, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp09",
+  "prompt": "anime campaign illustration: dragon lair in volcanic caves, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp10",
+  "prompt": "anime campaign illustration: alliance council under dawn sky, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp11",
+  "prompt": "anime campaign illustration: final battle against the curse lord, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp12",
+  "prompt": "anime campaign illustration: peace dawn over the united kingdoms, dark fantasy, cinematic, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   320
+  ]
+ },
+ {
+  "id": "cmp2_banner",
+  "prompt": "anime campaign chapter two banner, epic march of five factions, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "gd_vanguard",
+  "prompt": "vanguard guild banner, crossed swords emblem, crimson, anime guild crest illustration, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "gd_harvest",
+  "prompt": "harvest guild banner, wheat emblem, gold-green, anime guild crest illustration, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "gd_arcane",
+  "prompt": "arcane guild banner, crystal eye emblem, azure, anime guild crest illustration, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "gd_merchants",
+  "prompt": "merchants guild banner, coin scale emblem, amber, anime guild crest illustration, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "gd_wardens",
+  "prompt": "wardens guild banner, tower shield emblem, violet, anime guild crest illustration, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "gem_ruby",
+  "prompt": "crimson ruby gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "gem_sapphire",
+  "prompt": "azure sapphire gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "gem_emerald",
+  "prompt": "emerald gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "gem_amethyst",
+  "prompt": "purple amethyst gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "gem_topaz",
+  "prompt": "golden topaz gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "gem_diamond",
+  "prompt": "radiant diamond gem, glowing, dark fantasy item icon, anime style, centered, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   256,
+   256
+  ]
+ },
+ {
+  "id": "age_tribal",
+  "prompt": "tribal age, primitive settlements, bone totems, primitive anime fantasy, wide panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   432
+  ]
+ },
+ {
+  "id": "age_feudal",
+  "prompt": "feudal age, castles and samurai-like warriors, anime fantasy, wide panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   432
+  ]
+ },
+ {
+  "id": "age_magic",
+  "prompt": "magic age, floating towers, arcane energy, anime fantasy, wide panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   432
+  ]
+ },
+ {
+  "id": "age_arcane",
+  "prompt": "arcane age, crystal technology, radiant aether civilization, anime fantasy, wide panorama, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   432
+  ]
+ },
+ {
+  "id": "ship_sloop",
+  "prompt": "small fast sloop, anime fantasy ship, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "ship_galleon",
+  "prompt": "grand galleon with rune sails, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "ship_mystic",
+  "prompt": "mystic ship, floating crystal hull, azure glow, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "cont_map",
+  "prompt": "naval campaign map, anime fantasy seas, islands and trade routes, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   768,
+   512
+  ]
+ },
+ {
+  "id": "townhall_tribal",
+  "prompt": "tribal town hall, hide tents and totem building, anime fantasy game building art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "townhall_feudal",
+  "prompt": "feudal town hall, wooden keep with banner building, anime fantasy game building art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "townhall_magic",
+  "prompt": "magic town hall, floating rune roof building, anime fantasy game building art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "townhall_arcane",
+  "prompt": "arcane town hall, crystal spire building, anime fantasy game building art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "city_wall",
+  "prompt": "fantasy city wall segment, anime game building, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "city_tower",
+  "prompt": "watchtower, anime game building, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "plot_grass",
+  "prompt": "grass building plot tile, anime game, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "city_moat",
+  "prompt": "city moat with water, anime game, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "city_gate",
+  "prompt": "city gate with portcullis, anime game building, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "city_banner",
+  "prompt": "faction banner cloth, anime game item, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "city_garden",
+  "prompt": "city garden, anime game building, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   384,
+   280
+  ]
+ },
+ {
+  "id": "exp_gate",
+  "prompt": "dark expedition gate, cursed archway, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "exp_boss",
+  "prompt": "expedition boss, huge cursed guardian, anime monster, anime monster design, cel shading, dark fantasy creature, dramatic lighting, detailed scales and fur, original design, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "exp_relief",
+  "prompt": "ancient relief wall, glowing runes, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   512,
+   384
+  ]
+ },
+ {
+  "id": "card_back",
+  "prompt": "tarot card back, dark fantasy crest, anime style, ornate, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   384,
+   540
+  ]
+ },
+ {
+  "id": "card_pack",
+  "prompt": "sealed card pack, glowing runes, anime fantasy item, masterpiece anime illustration, cel shading, dark fantasy, dramatic rim lighting, highly detailed face, original character design, clean composition, no text, no watermark",
+  "size": [
+   384,
+   540
+  ]
+ },
+ {
+  "id": "dr_lair",
+  "prompt": "dragon lair inside a volcanic cave, violet treasure glow, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "wb_boss",
+  "prompt": "world boss colossus rising over a ruined city, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "dip_hall",
+  "prompt": "diplomacy hall, round table with five faction crests, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "spy_net",
+  "prompt": "spy network, shadow figures exchanging secrets on rooftops, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "af_forge",
+  "prompt": "dwarven forge, molten metal sparks, rune anvil, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "cd_defense",
+  "prompt": "castle defense, barricades and mage towers under siege, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "tac_arena",
+  "prompt": "tactical arena, colosseum with magic barriers, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "rp_raid",
+  "prompt": "raid party, heroes charging a dungeon gate, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ },
+ {
+  "id": "nb_clan",
+  "prompt": "clan neighborhood, cozy fantasy houses with faction banners, anime fantasy banner art, anime background art, cel shading, epic dark fantasy, dramatic sky, atmospheric depth, painterly detail, no text, no watermark",
+  "size": [
+   1024,
+   342
+  ]
+ }
+]
