@@ -353,7 +353,7 @@ function renderBestiary(host) {
         return `
         <div class="bst-cell ${seen ? "hunted" : "locked"}" style="--mc:${m.color}">
           <div class="bst-badge">${seen ? "⚔️ ×" + k : "🔒"}</div>
-          <div class="bst-art wild-emoji">${seen ? m.icon : "❓"}</div>
+          <div class="bst-art wild-emoji">${seen ? artImg("wild_" + m.id, m.icon) : "❓"}</div>
           <div class="bst-name">${seen ? m.name : "???"}</div>
           <div class="bst-tier">${"★".repeat(m.tier)}${"☆".repeat(Math.max(0, 7 - m.tier))}</div>
           ${seen ? `
@@ -1936,6 +1936,7 @@ function renderResearch(host) {
   const done = S.researchDone || [];
 
   host.innerHTML = `
+    ${featureBanner("ban_research", "Исследования", "🔬")}
     <section class="panel">
       <div class="panel-head">📚 Ячейки исследований: ${active.length}/${slots}</div>
       ${slots === 0 ? `<p class="empty">Построй Академию, чтобы начать исследования.</p>` : ""}
@@ -2088,7 +2089,7 @@ function renderUnitList(body) {
           const cls = UNIT_CLASSES[u.cls];
           const holo = /_u8$/.test(u.id) ? " holo-card holo-legend" : /_u7$/.test(u.id) ? " holo-card holo-epic" : "";
           return `<div class="ucard ${avail ? "" : "locked"}${holo}" data-ucard="${u.id}">
-            <div class="uart">${unitArtSVG(S.faction, u.cls, u.id)}</div>
+            <div class="uart">${artImg("unit_" + u.id, unitArtSVG(S.faction, u.cls, u.id))}</div>
             <div class="uc-info">
               <div class="uc-top"><b>${u.name}</b><span class="uc-cls">${cls.icon} ${cls.name}</span></div>
               <div class="uc-stats">
@@ -2139,7 +2140,7 @@ function trainModalEl() {
   const c = canTrain(S, u.id, n);
   const inner = `
     <div class="tm-head" style="--fc:${factionOf(S).color}">
-      <div class="tm-art">${unitArtSVG(S.faction, u.cls, u.id)}</div>
+      <div class="tm-art">${artImg("unit_" + u.id, unitArtSVG(S.faction, u.cls, u.id))}</div>
       <div>
         <div class="bm-name">${u.name}</div>
         <div class="bm-sub">${UNIT_CLASSES[u.cls].name} · тренировка ×${n}</div>
@@ -3092,6 +3093,7 @@ function renderHall(host) {
     { icon: "🎖️", name: "Титул сезона", val: S.seasonTitle || "—" },
   ];
   host.innerHTML = `
+    ${featureBanner("ban_hall", "Зал славы", "🏆")}
     <section class="panel hall-panel">
       <div class="hall-crest">
         <div class="hall-laurel">🏆</div>
@@ -3245,6 +3247,7 @@ function renderQuests(body) {
     </div>`;
   };
   body.innerHTML = `
+    ${featureBanner("ban_quests", "Задания", "📜")}
     <section class="panel">
       <div class="panel-head">☀️ Ежедневные задания <span class="head-note">${dDone.length}/3</span></div>
       <div class="qlist">${daily.map(q => qRow(q, "day", dDone)).join("")}</div>
@@ -3398,6 +3401,7 @@ function renderEvents(body) {
   const artEntries = Object.entries(S.artifacts || {});
 
   body.innerHTML = `
+    ${featureBanner("ban_events", "События", "🎪")}
     <section class="panel">
       <div class="panel-head">📜 Квесты советника</div>
       <div class="qlist">
@@ -3683,6 +3687,7 @@ function renderRaids(host) {
   const lb = leaderboard(S);
   const myP = playerPower(S);
   host.innerHTML = `
+    ${featureBanner("ban_raids", "Рейды владык", "🔥")}
     <section class="panel" style="--fc:${factionOf(S).color}">
       <div class="panel-head">🔥 Рейды владык <span class="head-note">набегов сегодня: ${att.used}/${att.max}</span></div>
       <p class="city-hint">Ваша сила: <b>${myP}</b>. Атакуйте соперников — победа приносит часть их склада. Цели обновляются раз в неделю, на один владыку — набег раз в 12 часов.</p>

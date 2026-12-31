@@ -156,6 +156,9 @@ const BATTLE_WEATHER = {
 
 function battleBgHTML(dungeonId, weatherId) {
   const bg = BATTLE_BG[dungeonId] || BATTLE_BG.dg_goblin;
+  // v9: сгенерированный арт подземелья фоном боя (если есть в манифесте)
+  const bbArt = (typeof ART !== "undefined" && typeof artUrl === "function" && ART[dungeonId])
+    ? `<img class="bb-art" src="${artUrl(dungeonId)}" alt="" onerror="this.remove()">` : "";
   const sil = bg.sil.map((s, i) =>
     `<span class="bb-sil" style="left:${6 + i * 22}%;animation-delay:${(i * 1.3).toFixed(1)}s">${s}</span>`).join("");
   let wx = "";
@@ -169,6 +172,7 @@ function battleBgHTML(dungeonId, weatherId) {
   }
   return `<div class="battle-bg ${bg.cls}" style="--bb-tint:${bg.tint}">
     <div class="bb-sky"></div>
+    ${bbArt}
     <div class="bb-sils">${sil}</div>
     <div class="bb-ground"></div>
     ${wx}

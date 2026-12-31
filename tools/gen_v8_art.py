@@ -83,6 +83,14 @@ def category(pid: str) -> str:
         return "townhall"
     if pid.startswith(("map_", "cover_", "onb_", "ev_", "seas_")):
         return "screens"
+    if pid.startswith("wild_"):
+        return "wild"
+    if pid.startswith("unit_"):
+        return "units"
+    if pid.startswith("sc_"):
+        return "scenes"
+    if pid.startswith("ban_"):
+        return "banners"
     raise ValueError(f"неизвестный id: {pid}")
 
 
@@ -133,10 +141,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="id через запятую")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--prompts", default=None, help="JSON с промптами (по умолчанию v8)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))
+    prompts_path = Path(args.prompts) if args.prompts else PROMPTS
+    prompts = json.loads(prompts_path.read_text(encoding="utf-8"))
     only = set(args.only.split(",")) if args.only else None
 
     jobs = []

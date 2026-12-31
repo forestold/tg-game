@@ -14,7 +14,12 @@ from gen_v8_art import category, ART_DIR  # noqa: E402
 
 
 def main():
-    prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--prompts", default=None, help="JSON с промптами (по умолчанию v8)")
+    args = ap.parse_args()
+    prompts_path = Path(args.prompts) if args.prompts else PROMPTS
+    prompts = json.loads(prompts_path.read_text(encoding="utf-8"))
     ok = missing = bad_size = watermark = 0
     problems = []
     for item in prompts:

@@ -52,4 +52,6 @@
   // а <img> внутри SVG — breakout-тег, парсер ломает всю структуру карты.
   // Фон карты рендерится в ui.js как нативный SVG-<image>.
   _wrap("generalPortraitSVG", _generalId);
+  // v9: сцены экранов фич — sc_{screenId} (рыбалка, алхимия, рынок, ...)
+  _wrap("sceneArtSVG", function (screenId) { return screenId ? "sc_" + screenId : null; });
 })();
