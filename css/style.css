@@ -928,7 +928,14 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .ip-monster-art svg { width: 132px; height: 132px; border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); display: block; }
 
 /* === AI-арт: размеры <img class="art-img"> повторяют SVG-контейнеры (art-wiring.js) === */
-.art-img { display: block; }
+.art-img {
+  display: block;
+  /* shimmer-заглушка пока картинка грузится (133 арта — важно для восприятия) */
+  background: linear-gradient(100deg, var(--panel2) 30%, var(--panel3) 50%, var(--panel2) 70%);
+  background-size: 200% 100%;
+  animation: art-shimmer 1.4s ease infinite;
+}
+@keyframes art-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .art-result .art-img, .dr-art .art-img { width: 100%; max-height: 170px; object-fit: cover; border-radius: var(--radius); }
 .dr-emoji-fb { font-size: 54px; line-height: 1; }
 /* v7.3: баннеры экранов фич (генеративный арт + фолбэк) */
