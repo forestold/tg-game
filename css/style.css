@@ -214,7 +214,12 @@ h1, h2, h3 { font-weight: 800; letter-spacing: .02em; }
 .fc-energy { font-size: 12px; color: var(--fc); margin-bottom: 6px; font-weight: 700; }
 .fc-bonus { font-size: 12px; color: var(--ok); margin-bottom: 3px; }
 .fc-penalty { font-size: 12px; color: var(--danger); }
-.ob-start { display: flex; gap: 8px; margin-top: 18px; }
+.ob-start {
+  display: flex; gap: 8px; margin-top: 18px;
+  position: sticky; bottom: 0; z-index: 5;
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, transparent, var(--bg) 35%);
+}
 .ob-start input {
   flex: 1; padding: 12px 14px; border-radius: 12px;
   background: var(--panel); border: 1px solid var(--line); color: var(--text);

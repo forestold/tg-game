@@ -119,11 +119,9 @@ def fetch_image(prompt: str, width: int, height: int, seed: int,
 
 def to_webp(data: bytes, width: int, height: int) -> bytes:
     img = Image.open(io.BytesIO(data)).convert("RGB")
-    # обрезаем водяной знак pollinations (нижние ~7% кадра), потом ресайзим
+    # ВСЕГДА обрезаем нижние 12% кадра — watermark pollinations начинается с ~90% высоты
     w0, h0 = img.size
-    crop_bottom = int(h0 * 0.07)
-    if crop_bottom > 0 and h0 - crop_bottom > height:
-        img = img.crop((0, 0, w0, h0 - crop_bottom))
+    img = img.crop((0, 0, w0, max(1, int(h0 * 0.88))))
     if img.size != (width, height):
         img = img.resize((width, height), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
