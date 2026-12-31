@@ -38,8 +38,9 @@ def main():
         # watermark-проверка: белые пиксели в нижних 8%
         g = im.convert("L")
         gw, gh = g.size
-        bright = sum(1 for y in range(int(gh * 0.92), gh)
-                     for x in range(gw) if g.getpixel((x, y)) > 210)
+        bottom = g.crop((0, int(gh * 0.92), gw, gh))
+        hist = bottom.histogram()  # 256 уровней серого
+        bright = sum(hist[211:])   # пикселей ярче 210
         if bright > 30:
             watermark += 1
             problems.append(f"WATERMARK {pid}: {bright} bright px")
