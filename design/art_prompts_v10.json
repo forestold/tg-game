@@ -1,0 +1,354 @@
+[
+ {
+  "id": "build_castle",
+  "prompt": "Building illustration, majestic fantasy castle keep, tall stone towers with faction banners, central gatehouse, torchlit. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_townhall",
+  "prompt": "Building illustration, fantasy town hall with clock tower, wood and stone, merchant guild emblem, busy square. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_farm",
+  "prompt": "Building illustration, fantasy farmstead, golden wheat fields, red barn, windmill, haystacks, warm light. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_lumber",
+  "prompt": "Building illustration, fantasy lumber camp, sawmill, stacked pine logs, axe and timber, forest edge. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_quarry",
+  "prompt": "Building illustration, fantasy stone quarry, cut granite blocks, mining carts and crane, rocky pit. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_ironmine",
+  "prompt": "Building illustration, fantasy iron mine entrance, dark shaft, ore cart, glowing forge embers, pickaxes. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_quarters",
+  "prompt": "Building illustration, fantasy barracks dormitory, stone longhouse, shield racks, soldiers banners. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_warehouse",
+  "prompt": "Building illustration, fantasy warehouse, large storage hall, stacked crates and barrels, heavy doors. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_treasury",
+  "prompt": "Building illustration, fantasy treasury vault, piles of gold coins and gems, iron-bound chest, warm glow. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_barracks",
+  "prompt": "Building illustration, fantasy military barracks, weapon racks, training dummies, armor stands, drill yard. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_stable",
+  "prompt": "Building illustration, fantasy horse stable, wooden stalls, saddles and tack, horses peeking out. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_archery",
+  "prompt": "Building illustration, fantasy archery range, targets with arrows, bow racks, open field. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_academy",
+  "prompt": "Building illustration, fantasy magical academy, spired tower, floating runes, scholars, arcane glow. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_university",
+  "prompt": "Building illustration, fantasy grand university, grand library, floating tomes, knowledge aura. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_smithy",
+  "prompt": "Building illustration, fantasy blacksmith forge, glowing anvil, hammer and tongs, sparks, molten metal. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_hospital",
+  "prompt": "Building illustration, fantasy healing temple, white tent and herb garden, potion shelves, gentle light. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_wall",
+  "prompt": "Building illustration, fantasy fortress wall, stone battlements, murder holes, watch platforms. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_cannon",
+  "prompt": "Building illustration, fantasy cannon bastion, massive siege cannon, gunpowder barrels, stone emplacement. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_watchtower",
+  "prompt": "Building illustration, fantasy watchtower, tall lookout tower, signal fire beacon at top. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_market",
+  "prompt": "Building illustration, fantasy marketplace, colorful stalls, merchants and goods, bustling crowd. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_mage_guild",
+  "prompt": "Building illustration, fantasy mage guild, arcane tower with floating crystal, rune circles, mystical glow. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_hq",
+  "prompt": "Building illustration, fantasy command headquarters, war room with strategy map, throne, war banners. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "build_vault",
+  "prompt": "Building illustration, fantasy underground vault, reinforced door, treasure hoard, magical lock glow. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "drag_kageri",
+  "prompt": "Dragon portrait, fearsome black shadow dragon, obsidian scales, breathing purple shadow-flame, glowing violet eyes, volcanic lair. Dramatic close-up, fantasy creature art. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "drag_eizen",
+  "prompt": "Dragon portrait, majestic white ice dragon, frost crystal horns, blizzard aura, icy blue eyes, frozen mountains. Dramatic close-up, fantasy creature art. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "drag_arkvel",
+  "prompt": "Dragon portrait, powerful emerald forest dragon, leafy mane, antler-like horns, earth-green scales, primeval woods. Dramatic close-up, fantasy creature art. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "drag_noktari",
+  "prompt": "Dragon portrait, ethereal blue aether dragon, starlight between scales, floating arcane crystals, cosmic void. Dramatic close-up, fantasy creature art. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "drag_hikaris",
+  "prompt": "Dragon portrait, radiant golden light dragon, blazing sun-ray mane, holy halo glow, dawn sky. Dramatic close-up, fantasy creature art. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_ironblade",
+  "prompt": "Magic item icon, iron sword, simple sturdy blade, leather-wrapped hilt, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_oakshield",
+  "prompt": "Magic item icon, oak wood shield, reinforced rim, carved emblem, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_boneamulet",
+  "prompt": "Magic item icon, bone amulet, skull pendant, faint necrotic glow, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_hunterbow",
+  "prompt": "Magic item icon, hunter bow, curved yew, leather grip, feathered arrow, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_leatherarmor",
+  "prompt": "Magic item icon, studded leather armor, chest piece, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_flamebrand",
+  "prompt": "Magic item icon, flaming sword, fiery blade with ember trail, glowing, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_guardwall",
+  "prompt": "Magic item icon, massive tower shield, iron bands, reinforced, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_moonpendant",
+  "prompt": "Magic item icon, silver crescent moon pendant gem, soft glow, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_stormboots",
+  "prompt": "Magic item icon, winged boots crackling with lightning, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_drakescale",
+  "prompt": "Magic item icon, dragon-scale armor, overlapping iridescent scales, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_kingsblade",
+  "prompt": "Magic item icon, ornate golden king's sword, royal gem pommel, crown motif, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_aegis",
+  "prompt": "Magic item icon, divine golden shield, eagle emblem, radiant glow, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_heartmountain",
+  "prompt": "Magic item icon, heart of the mountain, glowing red gem core in rocky frame, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_phoenixfeather",
+  "prompt": "Magic item icon, boots of blazing phoenix feathers, fire trail, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_voidreaper",
+  "prompt": "Magic item icon, dark curved void reaper blade, purple void energy, soul wisps, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ },
+ {
+  "id": "artf_worldtree",
+  "prompt": "Magic item icon, world-tree armor, living wood and leaves, nature magic glow, centered on dark background, game inventory icon. Painted fantasy strategy-game art, rich painterly detail, dramatic lighting, dark-fantasy palette, cohesive art style, no text, no watermark, no UI frame.",
+  "size": [
+   1024,
+   1024
+  ]
+ }
+]

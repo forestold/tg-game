@@ -1806,7 +1806,7 @@ function renderCastleCity(body) {
           const c = canBuild(S, b.id);
           const cost = c.ok ? c.cost : costFor(b, Math.min(lvl + 1, b.max));
           return `<div class="bcard ${lvl ? "built" : ""}" data-bcard="${b.id}">
-            <div class="bc-top"><span class="bc-icon">${b.icon}</span><b>${b.name}</b><span class="bc-lvl">${lvl ? "ур. " + lvl : "не построено"}</span></div>
+            <div class="bc-top"><span class="bc-icon">${artImg("build_" + b.id, b.icon)}</span><b>${b.name}</b><span class="bc-lvl">${lvl ? "ур. " + lvl : "не построено"}</span></div>
             <div class="bc-desc">${b.desc || ""}</div>
             ${lvl < b.max ? `<div class="bc-cost">${resLine(cost)}</div>
             <button class="btn sm ${c.ok ? "primary" : "ghost dis"}" data-build="${b.id}" ${c.ok ? "" : "disabled"}>

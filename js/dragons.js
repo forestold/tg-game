@@ -116,7 +116,7 @@ function renderDragons(host) {
         const fed = (dr.fedDay[d.id] || {}).n || 0;
         const feedsLeft = d.stage < 2 ? DR_FEED_PER_DAY - fed : 0;
         return `<div class="dr-card" style="--dc:${sp ? sp.color : "#888"}">
-          <span class="dr-ico big">${sp ? sp.icon : "🐉"}</span>
+          <span class="dr-ico big">${sp ? artImg("drag_" + sp.id.replace(/^dr_/, ""), sp.icon) : "🐉"}</span>
           <div class="dr-info"><b>${sp ? sp.name : d.species}</b>
             <div class="muted">${stage} · XP ${d.xp}/${d.stage === 1 ? DR_XP_TO_ADULT : "∞"} · +${Math.round((sp && sp.bonus ? sp.bonus.atk : 0) * 100 * (d.stage >= 2 ? 1 : 0.3))}% ⚔️${d.stage >= 2 ? "" : " (частично)"}</div>
             ${d.stage < 2 ? `<button class="btn ghost sm" data-drfeed="${d.id}" ${feedsLeft > 0 ? "" : "disabled"}>🍖 Покормить (${feedsLeft}/3)</button>` : `<span class="dr-proud">👑 Грозен в бою</span>`}

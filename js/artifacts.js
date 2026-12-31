@@ -112,7 +112,7 @@ function renderForge(host) {
           const costStr = Object.entries(a.cost).map(([r, v]) => `${RES_ICON[r] || r}${v}`).join(" ");
           const effStr = Object.entries(a.effects).map(([k, v]) => `+${v} ${{ atk: "⚔️", def: "🛡️", hp: "❤️" }[k] || k}`).join(" ");
           return `<div class="af-card r-${a.rarity} ${owned ? "owned" : ""}">
-            <div class="af-ico">${a.icon}</div>
+            <div class="af-ico">${artImg("artf_" + a.id.replace(/^af_/, ""), a.icon)}</div>
             <div class="af-info"><b>${a.name}</b> <small>${AF_RARITY_NAME[a.rarity]} · ${AF_SLOT_NAME[a.slot]}</small>
               <div class="muted">${effStr}</div>
               <div class="muted af-lore">${a.lore}</div>

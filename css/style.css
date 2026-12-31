@@ -2840,6 +2840,10 @@ body::after {
 .af-card.r-epic { border-left-color: #c084fc; }
 .af-card.owned { opacity: 0.75; border-left-color: #4ade80; }
 .af-ico { font-size: 28px; min-width: 34px; text-align: center; }
+/* v10: арты зданий, драконов и артефактов (artImg подхватывает из манифеста) */
+.bc-icon .art-img { width: 38px; height: 38px; object-fit: cover; border-radius: 8px; display: block; }
+.dr-ico .art-img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; display: block; }
+.af-ico .art-img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; display: block; }
 .af-info { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .af-info small { color: var(--dim); }
 .af-lore { font-style: italic; font-size: 12px; }

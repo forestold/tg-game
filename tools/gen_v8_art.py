@@ -91,6 +91,12 @@ def category(pid: str) -> str:
         return "scenes"
     if pid.startswith("ban_"):
         return "banners"
+    if pid.startswith("build_"):
+        return "buildings"
+    if pid.startswith("drag_"):
+        return "dragons"
+    if pid.startswith("artf_"):
+        return "artifacts"
     raise ValueError(f"неизвестный id: {pid}")
 
 
