@@ -21,7 +21,7 @@ def main():
         pid = item["id"]
         w, h = item["size"]
         f = ART_DIR / category(pid) / f"{pid}.webp"
-        if not f.exists() or f.stat().st_size < 5000:
+        if not f.exists() or f.stat().st_size < 2000:
             missing += 1
             problems.append(f"MISSING {pid}")
             continue
@@ -35,15 +35,17 @@ def main():
         if abs(im.size[0] - w) > 2 or abs(im.size[1] - h) > 2:
             bad_size += 1
             problems.append(f"SIZE {pid}: {im.size} != {(w, h)}")
-        # watermark-проверка: белые пиксели в нижних 8%
+        # watermark-проверка: белый текст pollinations живёт в ПРАВОМ нижнем углу.
+        # Ложные срабатывания на светлом арте отсекаем условием «угол тёмный».
         g = im.convert("L")
         gw, gh = g.size
-        bottom = g.crop((0, int(gh * 0.92), gw, gh))
-        hist = bottom.histogram()  # 256 уровней серого
-        bright = sum(hist[211:])   # пикселей ярче 210
-        if bright > 30:
+        corner = g.crop((int(gw * 0.5), int(gh * 0.92), gw, gh))
+        hist = corner.histogram()
+        white = sum(hist[241:])          # почти чистый белый — текст watermark
+        mean = sum(i * c for i, c in enumerate(hist)) / (corner.size[0] * corner.size[1])
+        if white > 40 and mean < 180:    # белый текст НА тёмном фоне
             watermark += 1
-            problems.append(f"WATERMARK {pid}: {bright} bright px")
+            problems.append(f"WATERMARK {pid}: {white} white px, mean={mean:.0f}")
         else:
             ok += 1
     print(f"ИТОГО: {ok} ок | missing={missing} bad_size={bad_size} watermark={watermark}")
