@@ -2006,13 +2006,20 @@ check("v7.2: совет — максимум уровня блокируется
 
 // ================= v7.3: Аниме-визуал — сцены и арт-интеграция =================
 
-check("v7.3: 6 аниме-сцен генерируют валидный SVG", run(`(function(){
+check("v7.3: 6 аниме-сцен рендерят арт (webp-img приоритет, SVG-фолбэк)", run(`(function(){
   var ids = ["fishing", "alchemy", "market", "mounts", "duels", "council"];
   for (var i = 0; i < ids.length; i++) {
-    var svg = sceneArtSVG(ids[i]);
-    if (!svg || svg.indexOf("<svg") !== 0) return "сцена " + ids[i] + " не SVG";
-    if (svg.indexOf("</svg>") < 0) return "сцена " + ids[i] + " незакрыта";
-    if (svg.indexOf("NaN") >= 0) return "сцена " + ids[i] + " содержит NaN";
+    var out = sceneArtSVG(ids[i]);
+    if (!out) return "сцена " + ids[i] + " пуста";
+    var isImg = out.indexOf("<img") === 0;
+    var isSvg = out.indexOf("<svg") === 0;
+    if (!isImg && !isSvg) return "сцена " + ids[i] + " не img/svg";
+    if (isImg) {
+      if (out.indexOf("sc_" + ids[i]) < 0) return "сцена " + ids[i] + " ведёт не на свой webp";
+    } else {
+      if (out.indexOf("</svg>") < 0) return "сцена " + ids[i] + " незакрыта";
+      if (out.indexOf("NaN") >= 0) return "сцена " + ids[i] + " содержит NaN";
+    }
   }
   return true;
 })()`) === true);

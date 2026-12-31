@@ -1483,6 +1483,12 @@ const SCENE_ART = {
 };
 
 function sceneArtSVG(screenId) {
+  // v9: раскрашенная webp-сцена приоритетна; инлайн-SVG — фолбэк (onerror / нет арта)
   const fn = SCENE_ART[screenId];
-  return fn ? fn() : "";
+  const svg = fn ? fn() : "";
+  const webpId = "sc_" + screenId;
+  if (typeof artImg === "function" && typeof ART !== "undefined" && ART[webpId]) {
+    return artImg(webpId, svg);
+  }
+  return svg;
 }
