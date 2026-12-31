@@ -153,6 +153,35 @@ ART_IDS.push(
   "artf_worldtree"
 );
 
+// v11: 25 уникальных зданий фракций
+ART_IDS.push(
+  "build_hall_seals",
+  "build_covert_ops",
+  "build_elemental_shrine",
+  "build_shadow_blades",
+  "build_spatial_tower",
+  "build_spirit_temple",
+  "build_pressure_tower",
+  "build_release_hall",
+  "build_memory_necropolis",
+  "build_elder_court",
+  "build_trial_guild",
+  "build_beast_lab",
+  "build_aura_hall",
+  "build_hunting_armory",
+  "build_beast_nursery",
+  "build_crystal_spire",
+  "build_aether_workshop",
+  "build_mirror_hall",
+  "build_echo_observatory",
+  "build_rift_gate",
+  "build_dawn_temple",
+  "build_eternal_flame",
+  "build_stance_monastery",
+  "build_sword_shrine",
+  "build_first_light_tower"
+);
+
 const ART_DIR_OVERRIDE = { city_wall: "city", city_tower: "city", cont_map: "fleet",
   plot_grass: "city", city_moat: "city", city_gate: "city", city_banner: "city", city_garden: "city" };
 const ART = {};
