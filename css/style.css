@@ -3046,3 +3046,16 @@ body::after {
 .uart .art-img, .tm-art .art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scene-art .art-img { display: block; width: 100%; height: 132px; object-fit: cover; }
 .bb-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+
+/* ===== Полировка UI: кен-бёрнс баннера, ховер-отклик карточек, свечение ===== */
+/* Кен-бёрнс: баннер столицы медленно «дышит» — главный экран оживает */
+.capital-art { overflow: hidden; }
+.capital-art .art-img { animation: kbpolish 26s ease-in-out infinite alternate; will-change: transform; }
+@keyframes kbpolish { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+/* Ховер-подъём интерактивных карточек (десктоп/веб; на тач работает :active) */
+.bcard, .ucard, .res-item, .ally-item, .wrow, .gen-card { transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+.bcard:hover, .ucard:hover, .res-item:hover, .ally-item:hover, .wrow:hover, .gen-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.38); }
+
+/* Мягкое свечение полосы энергии в цвет фракции (inset-блик сохранён) */
+.energy-bar div { box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 10px color-mix(in srgb, var(--fc) 55%, transparent); }
