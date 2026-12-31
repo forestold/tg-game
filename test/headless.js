@@ -1727,6 +1727,37 @@ check("v7.1: кузница — ковка, дубликат, экипировк
   return true;
 })()`) === true);
 
+check("v13: пробуждение клинка — ступени, бонус в статах, только оружие", run(`(function(){
+  var s = newState('Пробуждённый','arkvel');
+  s.res.iron = 5000; s.res.gold = 5000; s.res.wood = 5000; s.res.stone = 5000; s.res.food = 5000;
+  if (!afForge(s, 'af_ironblade').ok) return "оружие не выковано";
+  if (!afForge(s, 'af_oakshield').ok) return "броня не выкована";
+  if (afAwaken(s, 'af_oakshield').ok) return "пробуждение брони должно блокироваться";
+  if (afAwakenBonus(s, 'af_ironblade').atk !== 0) return "до пробуждения бонус духа не 0";
+  var ironBefore = s.res.iron;
+  var r1 = afAwaken(s, 'af_ironblade');
+  if (!r1.ok) return "ступень 1 не сработала: " + r1.why;
+  if (r1.stage !== 1) return "ступень не 1: " + r1.stage;
+  if (s.res.iron >= ironBefore) return "ресурсы не списаны";
+  var b1 = afAwakenBonus(s, 'af_ironblade');
+  if (!(b1.atk > 0)) return "бонус духа ступени 1 не начислен";
+  s.buildings.hq = 1;
+  var hg = trainGeneral(s);
+  if (!hg.ok) return "генерал не нанят: " + hg.why;
+  if (!afEquip(s, 0, 'af_ironblade').ok) return "экипировка не сработала";
+  var b = afBonus(s, 0);
+  if (!(b.atk > 0)) return "afBonus не включает пробуждение";
+  var st = generalCombatStats(s, s.generals[0]);
+  if (!(st.atk > 0 && st.maxHp > 0)) return "боевые статы сломаны";
+  var r2 = afAwaken(s, 'af_ironblade');
+  if (!r2.ok) return "ступень 2 не сработала: " + r2.why;
+  if (afAwakenStage(s, 'af_ironblade') !== 2) return "ступень не 2";
+  var b2 = afAwakenBonus(s, 'af_ironblade');
+  if (!(b2.atk > b1.atk)) return "ступень 2 не дала прирост";
+  if (afAwaken(s, 'af_ironblade').ok) return "третье пробуждение должно блокироваться";
+  return true;
+})()`) === true);
+
 check("v7.1: драконы — яйцо, вылупление, кормление, взросление", run(`(function(){
   var s = newState('Дракон','noktari');
   var sp = drGrantEgg(s, 'raid');

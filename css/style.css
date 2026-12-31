@@ -2849,6 +2849,7 @@ body::after {
 .af-lore { font-style: italic; font-size: 12px; }
 .af-cost { font-size: 13px; color: var(--gold); }
 .af-owned { color: #4ade80; font-size: 13px; }
+.af-stars { color: #fbbf24; letter-spacing: 1px; text-shadow: 0 0 6px rgba(251,191,36,.5); }
 .af-gen { border-top: 1px solid var(--line-soft); padding: 10px 0; }
 .af-gen:first-of-type { border-top: none; }
 .af-slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }

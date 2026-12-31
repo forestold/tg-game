@@ -27,6 +27,16 @@ const FORGE_ARTS = [
 const AF_RARITY_NAME = { common: "обычный", rare: "редкий", epic: "эпический" };
 const AF_SLOT_NAME = { weapon: "оружие", armor: "доспех", trinket: "безделушка" };
 
+/* ── v13: Пробуждение клинка (← Блич: дзенкай → банкай) ──
+   Оружие-артефакт несёт духа. Дух пробуждается в двух ступенях; каждая даёт
+   постоянный бонус к боевым статам генерала. Бонус масштабируется редкостью
+   оружия и суммируется в afBonus → generalCombatStats (интеграция в бой автоматом). */
+const AF_AWAKEN_STAGES = [
+  { name: "Пробуждение",  icon: "✨", cost: { iron: 300, gold: 400 },              atk: 6,  def: 0, hp: 0,  lore: "Клинок отзывается на зов владельца." },
+  { name: "Высшая форма", icon: "🔥", cost: { iron: 700, stone: 400, gold: 1200 }, atk: 12, def: 5, hp: 40, lore: "Дух оружия раскрыл истинную силу." },
+];
+const AF_AWAKEN_RARITY = { common: 1.0, rare: 1.6, epic: 2.4 };
+
 function afState(s) {
   if (!s.af) s.af = { owned: [], equipped: {} };
   return s.af;
@@ -78,7 +88,52 @@ function afUnequip(s, genIdx, slot) {
   return { ok: true };
 }
 
-/* Суммарный бонус генерала от артефактов */
+/* ── Пробуждение клинка (v13) ── */
+function afAwakenStage(s, artId) {
+  const af = afState(s);
+  return (af.awakened && af.awakened[artId]) || 0;
+}
+
+function afAwakenCheck(s, artId) {
+  const af = afState(s);
+  const a = afById(artId);
+  if (!a) return { ok: false, why: "Артефакт не найден" };
+  if (a.slot !== "weapon") return { ok: false, why: "Пробуждению подлежит лишь оружие" };
+  if (!af.owned.includes(artId)) return { ok: false, why: "Сначала выкуйте это оружие" };
+  const stage = afAwakenStage(s, artId);
+  if (stage >= AF_AWAKEN_STAGES.length) return { ok: false, why: "Дух уже раскрыт полностью" };
+  const next = AF_AWAKEN_STAGES[stage];
+  if (!canAfford(s, next.cost)) return { ok: false, why: "Не хватает материалов" };
+  return { ok: true, stage, next, a };
+}
+
+function afAwaken(s, artId) {
+  const chk = afAwakenCheck(s, artId);
+  if (!chk.ok) return chk;
+  const af = afState(s);
+  if (!af.awakened) af.awakened = {};
+  payCost(s, chk.next.cost);
+  af.awakened[artId] = (af.awakened[artId] || 0) + 1;
+  return { ok: true, stage: af.awakened[artId], name: chk.next.name, icon: chk.next.icon };
+}
+
+/* Суммарный бонус пробуждения для оружия (плоские atk/def/hp), масштабируется редкостью */
+function afAwakenBonus(s, artId) {
+  const stage = afAwakenStage(s, artId);
+  const out = { atk: 0, def: 0, hp: 0 };
+  if (stage <= 0) return out;
+  const a = afById(artId);
+  if (!a) return out;
+  const rm = AF_AWAKEN_RARITY[a.rarity] || 1;
+  for (let i = 0; i < stage && i < AF_AWAKEN_STAGES.length; i++) {
+    out.atk += Math.round(AF_AWAKEN_STAGES[i].atk * rm);
+    out.def += Math.round(AF_AWAKEN_STAGES[i].def * rm);
+    out.hp  += Math.round(AF_AWAKEN_STAGES[i].hp * rm);
+  }
+  return out;
+}
+
+/* Суммарный бонус генерала от артефактов (включая пробуждение оружия) */
 function afBonus(s, genIdx) {
   const out = { atk: 0, def: 0, hp: 0 };
   const eq = afState(s).equipped[genIdx];
@@ -87,8 +142,28 @@ function afBonus(s, genIdx) {
     const a = afById(artId);
     if (!a) continue;
     for (const [k, v] of Object.entries(a.effects)) out[k] = (out[k] || 0) + v;
+    const aw = afAwakenBonus(s, artId); // v13: дух оружия
+    for (const [k, v] of Object.entries(aw)) out[k] = (out[k] || 0) + v;
   }
   return out;
+}
+
+/* Карточка «выковано» для оружия: ступени духа + кнопка пробуждения (v13) */
+function afAwakenCardHtml(s, a, af) {
+  if (a.slot !== "weapon") return `<div class="af-owned">✅ выкован</div>`;
+  const stage = afAwakenStage(s, a.id);
+  const total = AF_AWAKEN_STAGES.length;
+  const stars = "★".repeat(stage) + "☆".repeat(total - stage);
+  let html = `<div class="af-owned">✅ выкован · Дух: <span class="af-stars">${stars}</span></div>`;
+  if (stage < total) {
+    const next = AF_AWAKEN_STAGES[stage];
+    const costStr = Object.entries(next.cost).map(([r, v]) => `${RES_ICON[r] || r}${v}`).join(" ");
+    const can = canAfford(s, next.cost);
+    html += `<button class="btn ghost sm" data-afawaken="${a.id}" ${can ? "" : "disabled"}>${next.icon} ${next.name} · ${costStr}</button>`;
+  } else {
+    html += `<div class="muted">Дух раскрыт полностью</div>`;
+  }
+  return html;
 }
 
 /* Рендер кузницы */
@@ -116,7 +191,7 @@ function renderForge(host) {
             <div class="af-info"><b>${a.name}</b> <small>${AF_RARITY_NAME[a.rarity]} · ${AF_SLOT_NAME[a.slot]}</small>
               <div class="muted">${effStr}</div>
               <div class="muted af-lore">${a.lore}</div>
-              ${owned ? `<div class="af-owned">✅ выкован</div>` : `<div class="af-cost">${costStr}</div><button class="btn ghost sm" data-afforge="${a.id}" ${can ? "" : "disabled"}>Выковать</button>`}
+              ${owned ? afAwakenCardHtml(s, a, af) : `<div class="af-cost">${costStr}</div><button class="btn ghost sm" data-afforge="${a.id}" ${can ? "" : "disabled"}>Выковать</button>`}
             </div>
           </div>`;
         }).join("")}
@@ -131,7 +206,8 @@ function renderForge(host) {
           <div class="af-slots">${["weapon", "armor", "trinket"].map(slot => {
             const artId = eq[slot];
             const a = artId ? afById(artId) : null;
-            return `<div class="af-slot ${a ? "filled" : ""}">${a ? `${a.icon} ${a.name}` : `— ${AF_SLOT_NAME[slot]} —`}${a ? ` <button class="btn ghost sm" data-afunequip="${gi}:${slot}">✕</button>` : ""}</div>`;
+            const awStars = (a && a.slot === "weapon" && afAwakenStage(s, a.id) > 0) ? ` <span class="af-stars">${"★".repeat(afAwakenStage(s, a.id))}</span>` : "";
+            return `<div class="af-slot ${a ? "filled" : ""}">${a ? `${a.icon} ${a.name}${awStars}` : `— ${AF_SLOT_NAME[slot]} —`}${a ? ` <button class="btn ghost sm" data-afunequip="${gi}:${slot}">✕</button>` : ""}</div>`;
           }).join("")}</div>
           <div class="muted">Бонус: ⚔️+${bonus.atk || 0} 🛡️+${bonus.def || 0} ❤️+${bonus.hp || 0}</div>
           <div class="af-equiprow">${af.owned.filter(id => !Object.values(eq).includes(id)).slice(0, 6).map(id => {
@@ -160,6 +236,12 @@ function renderForge(host) {
   host.querySelectorAll("[data-afunequip]").forEach(b => b.onclick = () => {
     const [gi, slot] = b.dataset.afunequip.split(":");
     afUnequip(s, +gi, slot);
+    render();
+  });
+  host.querySelectorAll("[data-afawaken]").forEach(b => b.onclick = () => {
+    const r = afAwaken(s, b.dataset.afawaken);
+    if (!r.ok) { toast(r.why); return; }
+    toast(`${r.icon} ${r.name}! Дух оружия пробуждён.`);
     render();
   });
 }
