@@ -1,10 +1,17 @@
-/* telegram.js — обёртка над Telegram Web App API. Глобальная: TG */
+/* telegram.js — обёртка над Telegram Web App API. Глобальная: TG.
+   SDK подключается с async (не блокирует отрисовку игры при медленном
+   telegram.org); если он приехал позже — init() перечитывает webapp и
+   донастраивает тему/кнопку «назад»/cloudStorage. */
 const TG = (() => {
-  const webapp = window.Telegram?.WebApp;
-  const isBrowser = !webapp;
+  let webapp = window.Telegram?.WebApp;
+  let inited = false;
+  const isBrowser = () => !webapp;
 
   const init = () => {
+    webapp = window.Telegram?.WebApp || webapp;
     if (!webapp) { console.warn("[TG] браузерный режим"); return; }
+    if (inited) return;
+    inited = true;
     webapp.ready();
     webapp.expand();
     const applyTheme = () => {
@@ -51,7 +58,16 @@ const TG = (() => {
       cs.getItem(key, (v) => res(v ? JSON.parse(v) : null)));
   };
 
-  return { webapp, isBrowser, init, haptic, user, cloudSave, cloudLoad };
+  return { get webapp() { return webapp; }, isBrowser, init, haptic, user, cloudSave, cloudLoad };
 })();
 
 TG.init();
+/* Если SDK (async) ещё не загрузился — ловим его появление до 5 секунд
+   и доинициализируем, чтобы тема/BackButton/cloudStorage заработали. */
+if (!window.Telegram?.WebApp) {
+  const tgCatchUpStart = Date.now();
+  const tgCatchUp = setInterval(() => {
+    if (window.Telegram?.WebApp) { clearInterval(tgCatchUp); TG.init(); }
+    else if (Date.now() - tgCatchUpStart > 5000) clearInterval(tgCatchUp);
+  }, 100);
+}
