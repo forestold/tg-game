@@ -27,8 +27,8 @@ function check(name, cond) {
 }
 
 /* ---- 1. Структура данных ---- */
-check("4 слота артефактов", g("ARTIFACT_SLOTS.length") === 4);
-check("уникальные id слотов", new Set(g("ARTIFACT_SLOTS.map(s=>s.id)")).size === 4);
+check("14 слотов артефактов (paper-doll HoMM3)", g("ARTIFACT_SLOTS.length") === 14);
+check("уникальные id слотов", new Set(g("ARTIFACT_SLOTS.map(s=>s.id)")).size === 14);
 check("10 навыков определено", g("SKILLS.length") === 10);
 check("уникальные id навыков", new Set(g("SKILLS.map(s=>s.id)")).size === 10);
 check("у каждого навыка 3 уровня", g("SKILLS.every(s=>s.effects.length===3 && s.maxLevel===3)"));
@@ -40,41 +40,61 @@ check("лимит навыков = 8", g("SKILL_MAX_COUNT") === 8);
   const s = run(`newState('Г','kageri')`);
   s.generals.push({ name:'Тест', title:'—', rarity:'common', faction:'kageri', lvl:10, xp:900, alive:true,
     params:{ atk:1,def:1,cmdAtk:1,cmdDef:1,medicine:1,career:1,war:1 }, equip:{}, history:[] });
-  s.artifacts = { shield: 1, chalice: 1, sword: 1 };
+  s.artifacts = { shield: 1, chalice: 1, sword: 1, orb: 1 };
   run(`globalThis.STATE = ${JSON.stringify(s)}`);
   run(`globalThis.GI = 0`);
 
-  check("артSlots создаются пустыми", run(`JSON.stringify(artSlotsOf(STATE.generals[0]))`) === '{"weapon":null,"armor":null,"accessory":null,"relic":null}');
+  const slots0 = run(`artSlotsOf(STATE.generals[0])`);
+  check("артSlots создаются пустыми (14 слотов)",
+    Object.keys(slots0).length === 14 && Object.values(slots0).every(v => v === null));
 
-  const eq = run(`equipArtifact(STATE, GI, 'weapon', 'sword')`);
-  check("экипировка артефакта в слот", eq.ok === true && run(`STATE.generals[0].artSlots.weapon`) === 'sword');
+  const eq = run(`equipArtifact(STATE, GI, 'right', 'sword')`);   // sword.slot === 'right'
+  check("экипировка артефакта в слот", eq.ok === true && run(`STATE.generals[0].artSlots.right`) === 'sword');
 
-  const eq2 = run(`equipArtifact(STATE, GI, 'armor', 'shield')`);
-  check("экипировка второго артефакта", eq2.ok === true && run(`STATE.generals[0].artSlots.armor`) === 'shield');
+  const eq2 = run(`equipArtifact(STATE, GI, 'left', 'shield')`);   // shield.slot === 'left'
+  check("экипировка второго артефакта", eq2.ok === true && run(`STATE.generals[0].artSlots.left`) === 'shield');
 
-  // замена в занятом слоте
-  run(`equipArtifact(STATE, GI, 'weapon', 'chalice')`);
-  check("замена в занятом слоте", run(`STATE.generals[0].artSlots.weapon`) === 'chalice');
+  // замена в занятом слоте: два «разное»-артефакта (chalice/orb — slot 'misc') в misc1
+  run(`equipArtifact(STATE, GI, 'misc1', 'chalice')`);
+  run(`equipArtifact(STATE, GI, 'misc1', 'orb')`);
+  check("замена в занятом слоте", run(`STATE.generals[0].artSlots.misc1`) === 'orb');
+
+  // слот не того типа — отказ (chalice это misc, не right)
+  const mismatch = run(`equipArtifact(STATE, GI, 'right', 'chalice')`);
+  check("несовпадение типа слота — отказ", mismatch.ok === false);
 
   // артефакта нет в коллекции — отказ
-  const bad = run(`equipArtifact(STATE, GI, 'relic', 'nonexistent')`);
+  const bad = run(`equipArtifact(STATE, GI, 'head', 'nonexistent')`);
   check("экипировка отсутствующего артефакта запрещена", bad.ok === false);
 
-  // heroEquipBonus суммирует надетые
+  // heroEquipBonus суммирует надетые: sword(atk) + shield(def) + orb(def)
   const bonus = run(`heroEquipBonus(STATE.generals[0])`);
-  const chalice = g(`ARTIFACTS.find(a=>a.id==='chalice').effect`);
-  const shield = g(`ARTIFACTS.find(a=>a.id==='shield').effect`);
-  check("heroEquipBonus учитывает надетые", Math.abs(bonus.atk - (chalice.atk||0)) < 1e-9 && Math.abs(bonus.def - (shield.def||0)) < 1e-9);
+  const swordE = g(`ARTIFACTS.find(a=>a.id==='sword').effect`);
+  const shieldE = g(`ARTIFACTS.find(a=>a.id==='shield').effect`);
+  const orbE = g(`ARTIFACTS.find(a=>a.id==='orb').effect`);
+  check("heroEquipBonus учитывает надетые",
+    Math.abs((bonus.atk || 0) - (swordE.atk || 0)) < 1e-9 &&
+    Math.abs((bonus.def || 0) - ((shieldE.def || 0) + (orbE.def || 0))) < 1e-9);
+
+  // авто-слот: slotId=null → первый свободный совместимый
+  run(`unequipArtifact(STATE, GI, 'misc1')`);
+  const auto = run(`equipArtifact(STATE, GI, null, 'chalice')`);
+  check("авто-слот (null) ставит в первый совместимый", auto.ok === true && auto.slot === 'misc1');
 
   // снятие
-  run(`unequipArtifact(STATE, GI, 'weapon')`);
-  check("снятие артефакта", run(`STATE.generals[0].artSlots.weapon`) === null);
-  const empty = run(`unequipArtifact(STATE, GI, 'weapon')`);
+  run(`unequipArtifact(STATE, GI, 'right')`);
+  check("снятие артефакта", run(`STATE.generals[0].artSlots.right`) === null);
+  const empty = run(`unequipArtifact(STATE, GI, 'right')`);
   check("снятие пустого слота — отказ", empty.ok === false);
 
-  // equippedArtifactIds
-  run(`equipArtifact(STATE, GI, 'weapon', 'sword')`);
-  check("equippedArtifactIds возвращает надетые", run(`equippedArtifactIds(STATE.generals[0]).length`) === 2);
+  // equippedArtifactIds: right=sword, left=shield, misc1=chalice
+  run(`equipArtifact(STATE, GI, 'right', 'sword')`);
+  check("equippedArtifactIds возвращает надетые", run(`equippedArtifactIds(STATE.generals[0]).length`) === 3);
+
+  // миграция старых сейвов: weapon/armor/accessory/relic → right/torso/ring1/misc1
+  run(`(function(){ var g2={artSlots:{weapon:'sword',armor:'shield',accessory:'ring',relic:'orb'}}; artSlotsOf(g2); })()`);
+  const mig = run(`(function(){ var g2={artSlots:{weapon:'sword',armor:'shield',accessory:'ring',relic:'orb'}}; artSlotsOf(g2); return g2.artSlots; })()`);
+  check("миграция старых слотов", mig.right === 'sword' && mig.torso === 'shield' && mig.ring1 === 'ring' && mig.misc1 === 'orb' && mig.weapon === undefined);
 }
 
 /* ---- 3. Навыки: очки, изучение, ограничения ---- */
@@ -129,7 +149,7 @@ check("лимит навыков = 8", g("SKILL_MAX_COUNT") === 8);
 
   // навык атаки + экипированный артефакт атаки
   run(`learnSkill(STATE, GI, 'blade')`);            // +atk
-  run(`equipArtifact(STATE, GI, 'weapon', 'sword')`); // +atk (sword.effect.atk)
+  run(`equipArtifact(STATE, GI, 'right', 'sword')`); // +atk (sword.effect.atk)
   const atkAfter = run(`effectMult(STATE).atk`);
   const sword = g(`ARTIFACTS.find(a=>a.id==='sword').effect`);
   const bladeL1 = g(`SKILLS.find(s=>s.id==='blade').effects[0]`);
@@ -180,7 +200,7 @@ check("лимит навыков = 8", g("SKILL_MAX_COUNT") === 8);
     params:{ atk:1,def:1,cmdAtk:0,cmdDef:0,medicine:0,career:0,war:0 }, equip:{}, history:[] });
   s.artifacts = { sword: 1 };
   run(`globalThis.STATE = ${JSON.stringify(s)}`);
-  run(`equipArtifact(STATE, 0, 'weapon', 'sword'); learnSkill(STATE, 0, 'blade');`);
+  run(`equipArtifact(STATE, 0, 'right', 'sword'); learnSkill(STATE, 0, 'blade');`);
   const tb = run(`heroTotalBonus(STATE.generals[0])`);
   const sword = g(`ARTIFACTS.find(a=>a.id==='sword').effect`);
   const bladeL1 = g(`SKILLS.find(s=>s.id==='blade').effects[0]`);

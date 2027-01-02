@@ -5,8 +5,12 @@
 //  - constants defined in ui.js itself (TABS, ARMY_TABS, SPEC_CLS) are recognised
 //  - comments are stripped before extraction, so words inside comments aren't read as code
 const fs = require('fs');
+const path = require('path');
 const read = f => fs.readFileSync(__dirname + '/../' + f, 'utf8');
-const files = ['js/data.js', 'js/hero.js', 'js/logic.js', 'js/state.js', 'js/assets.js', 'js/dungeonmap.js'];
+// Движок = все js-модули игры кроме ui.js (ui.js вызовы из него проверяются).
+// Список расширен после перехода на модульную структуру (visuals/fx/tactics/raidparty/...).
+const jsDir = path.join(__dirname, '..', 'js');
+const files = fs.readdirSync(jsDir).filter(f => f.endsWith('.js') && f !== 'ui.js').map(f => 'js/' + f);
 
 // Remove /* */ block comments and // line comments (but keep https:// intact).
 const stripComments = s => s
@@ -43,8 +47,8 @@ for (const name of called) {
 const refs = new Set([...ui.matchAll(/\b([A-Z][A-Z0-9_]{2,}|[A-Z][a-zA-Z]*_(?:DEF|DATA)|FACTIONS|UNITS|TECHS|ACTIONS|QUESTS|ARTIFACTS|EXPEDITIONS|MAP_TYPES|MAP_FILTERS|RES|RES_ICON|RES_NAME|UNIT_CLASSES|ENERGY_MAX|EQUIP_SLOTS|EQUIP_ITEMS|GENERAL_ABILITIES|GENERAL_PASSIVES|GENERAL_PARAMS|CAPTURABLE_TYPES|CAPITAL_POS)\b/g)].map(m => m[1]));
 const missingRefs = [];
 for (const name of refs) {
-  if (definedInUi.has(name) || textWords.has(name)) continue; // ui.js-local const / flavour text
-  const re = new RegExp(`(?:const|let|var)\\s+${name}\\b`);
+  if (builtin.has(name) || definedInUi.has(name) || textWords.has(name)) continue; // ui.js-local const / builtin / flavour text
+  const re = new RegExp(`(?:const|let|var)\\s+${name}\\b|function\\s+${name}\\b|class\\s+${name}\\b`);
   if (!re.test(engine)) missingRefs.push(name);
 }
 

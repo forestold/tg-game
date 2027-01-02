@@ -11,7 +11,7 @@ const sandbox = {
   Date, Math, JSON, Object, Array, parseInt, parseFloat, isNaN,
 };
 vm.createContext(sandbox);
-for (const f of ["data.js", "state.js", "logic.js"]) {
+for (const f of ["data.js", "hero.js", "state.js", "logic.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 const g = (name) => vm.runInContext(name, sandbox);

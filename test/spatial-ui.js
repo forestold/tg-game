@@ -33,6 +33,7 @@ const sandbox = {
   String, Number, Boolean, Set, Map, RegExp,
   setTimeout: () => {}, clearTimeout: () => {},
   setInterval: () => {}, clearInterval: () => {},
+  requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
   localStorage: (() => { const st = {}; return { getItem: k => st[k] ?? null, setItem: (k, v) => st[k] = v, removeItem: k => delete st[k] }; })(),
   document: documentShim,
   window: { addEventListener: () => {}, setInterval: () => {}, clearInterval: () => {} },
@@ -40,8 +41,8 @@ const sandbox = {
 sandbox.window.document = documentShim;
 vm.createContext(sandbox);
 
-// грузим реальные скрипты (порядок как в index.html) + dungeonmap.js
-for (const f of ["data.js", "hero.js", "state.js", "logic.js", "assets.js", "dungeonmap.js", "ui.js"]) {
+// грузим реальные скрипты (порядок как в index.html) + dungeonmap.js + visuals (battleBgHTML для боёв)
+for (const f of ["data.js", "hero.js", "state.js", "logic.js", "assets.js", "dungeonmap.js", "fx.js", "visuals.js", "ui.js"]) {
   vm.runInContext(fs.readFileSync(path.join(base, "js", f), "utf8"), sandbox, { filename: f });
 }
 const run = (code) => vm.runInContext(code, sandbox);

@@ -13,6 +13,8 @@ const ctx = vm.createContext(sandbox);
 for (const f of ['data.js', 'state.js', 'logic.js']) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
+// функции объявлены в vm-контексте — достаём их из sandbox (contextified object)
+const { newState, heroCurrentPos, moveEnergyCost, moveHero, canMoveHero } = sandbox;
 
 let passed = 0, failed = 0;
 function check(name, cond) {
@@ -22,7 +24,7 @@ function check(name, cond) {
 
 const s = newState('Tester', 'kageri');
 s.energy = 100;
-const objs = s.world.objects || [];
+const objs = s.world || [];   // world — массив объектов карты
 check('мир содержит объекты', objs.length > 0);
 
 // Цель — любой не-столичный объект с координатами

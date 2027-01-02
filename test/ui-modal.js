@@ -80,7 +80,7 @@ run(`
   S.generals.push(${fullGeneral('Снаряжённый')});
   S.artifacts = { sword:1, shield:1, chalice:1 };
   S.activeGeneral = 0;
-  equipArtifact(S, 0, 'weapon', 'sword');
+  equipArtifact(S, 0, 'right', 'sword');
   learnSkill(S, 0, 'blade');
 `);
 let m1;
@@ -88,7 +88,7 @@ try { m1 = run(`generalModal(0)`); } catch (e) { m1 = null; console.log("  ERROR
 check("модалка генерала рендерится", m1 && typeof m1.innerHTML === "string" && m1.innerHTML.length > 0);
 const h1 = m1 ? m1.innerHTML : "";
 check("есть paper-doll слоты (gm-aslot)", h1.includes("gm-aslot"));
-check("paper-doll содержит 4 слота", (h1.match(/gm-aslot /g) || []).length === 4);
+check("paper-doll содержит 14 слотов", (h1.match(/gm-aslot /g) || []).length === 14);
 check("есть дерево навыков (gm-skilltree)", h1.includes("gm-skilltree"));
 check("дерево содержит 10 навыков", (h1.match(/gm-skill-head/g) || []).length === 10);
 check("надетый артефакт показывает «Снять»", h1.includes("data-unequipart"));
@@ -116,7 +116,7 @@ check("bare: дерево навыков всё равно рендерится"
 check("bare: свободных очков >= 1 (lvl1 даёт 1 очко)", h2.includes("свободно очков"));
 
 /* ---- 3. После экипировки «Снять» появляется у занятого слота ---- */
-run(`S.artifacts = { sword: 1 }; equipArtifact(S, 0, 'weapon', 'sword');`);
+run(`S.artifacts = { sword: 1 }; equipArtifact(S, 0, 'right', 'sword');`);
 let m3;
 try { m3 = run(`generalModal(0)`); } catch (e) { m3 = null; }
 check("bare+артефакт: «Снять» появляется", m3 && m3.innerHTML.includes("data-unequipart"));
