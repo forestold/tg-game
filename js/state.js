@@ -167,7 +167,7 @@ function newState(nickname, factionId) {
     version: VERSION,
     nickname: nickname || "Владыка",
     faction: factionId,
-    res: { wood: 1000, stone: 1000, iron: 500, food: 1000, gold: 50 },
+    res: { wood: 1000, stone: 1000, iron: 500, food: 1000, gold: 250 },
     buildings: { castle: 1, farm: 1, lumber: 1, quarters: 1 },
     build: null,
     train: null,
