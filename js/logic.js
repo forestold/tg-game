@@ -231,12 +231,7 @@ function armyPower(s) {
   return { atk: Math.round(atk), def: Math.round(def) };
 }
 
-function playerPower(s) {
-  const p = armyPower(s);
-  let bsum = 0;
-  for (const lvl of Object.values(s.buildings)) bsum += lvl * 15;
-  return Math.round((p.atk + p.def) / 2 + bsum + s.generals.length * 50 + (s.researchDone || []).length * 30);
-}
+/* playerPower — единая версия ниже (учитывает героев и артефакты). */
 
 function applyLosses(s, rate) {
   let lost = 0;
